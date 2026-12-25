@@ -528,21 +528,27 @@ window.unblockUser = uid => {
   window.showToast('Kullanıcı engeli kaldırıldı');
 };
 window.adminAddGift = function() {
-  const name = (document.getElementById('adm-g-name')?.value || '').trim();
-  const icon = (document.getElementById('adm-g-icon')?.value || '💎').trim();
-  const cost = Math.max(10, parseInt(document.getElementById('adm-g-cost')?.value || '300', 10));
+  const name = (document.getElementById('adm-g-name')?.value || '').trim().slice(0, 40);
+  const icon = (document.getElementById('adm-g-icon')?.value || '💎').trim().slice(0, 8);
+  const cost = Math.min(100000, Math.max(10, parseInt(document.getElementById('adm-g-cost')?.value || '300', 10) || 300));
   if (!name) { window.showToast('Hediye adı gerekli'); return; }
+  const check = window.SENTINEL.analyzeContentRisk(name);
+  if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
   window.VEXONA_GIFTS.push({ id: 'g_' + Date.now(), name, icon, cost, popularity: cost * 2, protection: Math.round(cost * 0.5), desc: 'Yönetici tarafından eklendi' });
   window.addLog(`Mağazaya yeni hediye eklendi: ${name} (${cost} Orb)`);
+  window.SENTINEL.logSecurityEvent('ADMIN_GIFT_ADDED', 'DÜŞÜK', `Yeni hediye eklendi (${cost} Orb)`);
   window.renderApp();
   window.showToast(`🎁 ${name} mağazaya eklendi!`);
 };
 window.adminAddQuest = function() {
-  const title = (document.getElementById('adm-q-title')?.value || '').trim();
-  const reward = Math.max(10, parseInt(document.getElementById('adm-q-reward')?.value || '400', 10));
+  const title = (document.getElementById('adm-q-title')?.value || '').trim().slice(0, 60);
+  const reward = Math.min(10000, Math.max(10, parseInt(document.getElementById('adm-q-reward')?.value || '400', 10) || 400));
   if (!title) { window.showToast('Etkinlik başlığı gerekli'); return; }
+  const check = window.SENTINEL.analyzeContentRisk(title);
+  if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
   window.state.quests.unshift({ id: 'q_' + Date.now(), title, reward, progress: 0, target: 1, claimed: false, icon: '🌟' });
   window.addLog(`Yeni etkinlik/görev yayınlandı: ${title}`);
+  window.SENTINEL.logSecurityEvent('ADMIN_EVENT_ADDED', 'DÜŞÜK', `Yeni etkinlik yayınlandı (${reward} Orb)`);
   window.renderOverlays();
   window.saveVexonaState();
   window.showToast(`🌟 Etkinlik yayınlandı: ${title}`);
@@ -550,11 +556,15 @@ window.adminAddQuest = function() {
 
 window.saveProfileEdit = function() {
   const me = window.getMe();
-  const name = (document.getElementById('ep-name')?.value || '').trim();
-  const user = (document.getElementById('ep-user')?.value || '').trim();
-  const bio = (document.getElementById('ep-bio')?.value || '').trim();
+  const name = (document.getElementById('ep-name')?.value || '').trim().slice(0, 32);
+  const user = (document.getElementById('ep-user')?.value || '').trim().slice(0, 24);
+  const bio = (document.getElementById('ep-bio')?.value || '').trim().slice(0, 160);
+  if (bio) {
+    const check = window.SENTINEL.analyzeContentRisk(bio);
+    if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
+  }
   if (name) me.name = name;
-  if (user) me.username = user.startsWith('@') ? user : '@' + user;
+  if (user) me.username = user.startsWith('@') ? user : '@' + user.replace(/[^a-zA-Z0-9_]/g, '');
   if (bio) me.bio = bio;
   window.addLog('Profil bilgileri güncellendi: ' + me.name);
   window.closeModal();
@@ -617,11 +627,14 @@ window.testMediaFile = async function(file) {
   window.renderOverlays();
   window.showToast(res.ok ? `✅ Geçerli ${res.format} dosya imzası` : `⛔ ${res.reason}`);
 };
-window.unlockAdminPanel = function() {
+const ADMIN_DEMO_SALT = 'vx_adm_s1';
+const ADMIN_DEMO_HASH = 'ccd6989ffb6af0f569cc03db07238830f3e62a1cbd4d0e3afc7cd9e2035d152e';
+window.unlockAdminPanel = async function() {
   const rl = window.SENTINEL.checkRateLimit('admin_pin', 5, 30000);
   if (!rl.allowed) { window.showToast('Çok fazla hatalı deneme! Lütfen bekle.'); return; }
   const pin = (document.getElementById('adm-pin')?.value || '').trim();
-  if (pin === '2026') {
+  const check = await window.SENTINEL.hashRoomSecret(pin, ADMIN_DEMO_SALT);
+  if (check.hash === ADMIN_DEMO_HASH) {
     const sec = window.SENTINEL.ensureSecurityState();
     sec.adminUnlocked = true;
     window.SENTINEL.logSecurityEvent('ADMIN_UNLOCKED', 'ORTA', 'Yönetici paneli yeniden doğrulama ile açıldı');

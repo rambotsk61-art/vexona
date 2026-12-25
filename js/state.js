@@ -5,12 +5,30 @@ function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+function safeJsonParse(raw) {
+  return JSON.parse(raw, (key, value) => {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') return undefined;
+    return value;
+  });
+}
+
 window.loadVexonaState = function() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      return { ...clone(window.VEXONA_INITIAL_STATE), ...parsed };
+      const parsed = safeJsonParse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const base = clone(window.VEXONA_INITIAL_STATE);
+        const merged = { ...base, ...parsed };
+        if (!Array.isArray(merged.users) || !merged.users.length) merged.users = base.users;
+        if (!Array.isArray(merged.rooms)) merged.rooms = base.rooms;
+        if (!Array.isArray(merged.posts)) merged.posts = base.posts;
+        if (!Array.isArray(merged.conversations)) merged.conversations = base.conversations;
+        if (!Array.isArray(merged.quests)) merged.quests = base.quests;
+        if (!Array.isArray(merged.exchangeListings)) merged.exchangeListings = base.exchangeListings;
+        if (!Array.isArray(merged.blockedUsers)) merged.blockedUsers = [];
+        return merged;
+      }
     }
   } catch (e) {
     console.warn('State restore failed:', e);
@@ -126,7 +144,8 @@ setInterval(() => {
       changed = true;
     }
   });
-  if (changed && !document.activeElement?.classList?.contains('room-chat-input')) {
+  const chatInp = document.getElementById('room-chat-input');
+  if (changed && document.activeElement !== chatInp && !(chatInp && chatInp.value.length > 0)) {
     window.renderOverlays();
   }
 }, 2400);

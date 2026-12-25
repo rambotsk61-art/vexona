@@ -314,7 +314,7 @@ window.renderFeedScreen = function() {
             <button class="post-action-btn ${p.liked ? 'active' : ''}" onclick="window.togglePostLike('${p.id}')">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
             <button class="post-action-btn" onclick="window.openCommentsModal('${p.id}')">💬 ${p.comments.length}</button>
             <button class="post-action-btn ${p.saved ? 'saved' : ''}" onclick="window.togglePostSave('${p.id}')">${p.saved ? '🔖 Kayıtlı' : '📑 Kaydet'}</button>
-            <button class="post-action-btn" onclick="window.reportContent('${window.esc(u.username)}','Gönderi şikâyeti')">🚩</button>
+            <button class="post-action-btn" onclick="window.reportContent('${window.SENTINEL.escAttr(u.username)}','Gönderi şikâyeti')">🚩</button>
           </div>
         </article>`;
       }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12.5px;">${ftab === 'saved' ? 'Henüz kaydettiğin bir gönderi yok.' : 'Bu sekmede gösterilecek gönderi yok.'}</span></div>`}

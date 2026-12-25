@@ -46,15 +46,19 @@ window.VEXONA_ICONS = {
   close: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
 };
 
+function safeHex(c, fallback) {
+  return /^#[0-9a-fA-F]{3,8}$/.test(String(c || '')) ? c : fallback;
+}
+
 /* Generates an original customizable digital character SVG (full body or portrait) */
 window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
-  const skin = cfg.skin || '#f1c29b';
-  const hairColor = cfg.hairColor || '#6d28d9';
+  const skin = safeHex(cfg.skin, '#f1c29b');
+  const hairColor = safeHex(cfg.hairColor, '#6d28d9');
   const hairStyle = cfg.hairStyle || 'spiky';
-  const eyeColor = cfg.eyeColor || '#22d3ee';
-  const topColor = cfg.topColor || '#4f46e5';
-  const bottomColor = cfg.bottomColor || '#1e293b';
-  const shoeColor = cfg.shoeColor || '#22d3ee';
+  const eyeColor = safeHex(cfg.eyeColor, '#22d3ee');
+  const topColor = safeHex(cfg.topColor, '#4f46e5');
+  const bottomColor = safeHex(cfg.bottomColor, '#1e293b');
+  const shoeColor = safeHex(cfg.shoeColor, '#22d3ee');
   const accessory = cfg.accessory || 'none';
   const hat = cfg.hat || 'none';
   const wings = cfg.wings || 'none';

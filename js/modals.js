@@ -61,7 +61,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
         ${(isOwner || isMod) ? `<button class="icon-btn" onclick="window.openModal('room_admin','${room.id}')" title="Oda Yönetimi">⚙️</button>` : ''}
-        <button class="icon-btn" onclick="window.reportContent('${window.esc(room.name)}','Oda şikâyeti')" title="Şikâyet Et">🚩</button>
+        <button class="icon-btn" onclick="window.reportContent('${window.SENTINEL.escAttr(room.name)}','Oda şikâyeti')" title="Şikâyet Et">🚩</button>
       </div>
     </header>
 
@@ -326,7 +326,7 @@ window.renderActiveModal = function(modal) {
         🛡️ Yalnızca ilgili oyunların kullanım koşullarına uygun, devredilmesine izin verilen dijital varlıklar listelenir. Escrow & yönetici onay mekanizması aktiftir.
       </div>
       <div class="pill-tabs" style="margin-bottom:0;">
-        ${exCats.map(c => `<button class="pill-tab ${ef === c ? 'active' : ''}" onclick="window.setExchangeFilter('${window.esc(c)}')">${window.esc(c)}</button>`).join('')}
+        ${exCats.map(c => `<button class="pill-tab ${ef === c ? 'active' : ''}" onclick="window.setExchangeFilter('${window.SENTINEL.escAttr(c)}')">${window.esc(c)}</button>`).join('')}
       </div>
       <button class="btn-primary" onclick="window.openModal('new_listing')">+ Yeni İlan Oluştur</button>
       <div style="display:flex;flex-direction:column;gap:10px;">
@@ -344,7 +344,7 @@ window.renderActiveModal = function(modal) {
               <div class="room-footer">
                 <span style="font-family:var(--font-display);font-size:16px;font-weight:700;color:#fde68a;">${window.esc(ex.price)}</span>
                 <div style="display:flex;gap:5px;">
-                  <button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.reportContent('${window.esc(ex.title)}','Exchange ilanı şikâyeti')" title="Raporla">🚩</button>
+                  <button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.reportContent('${window.SENTINEL.escAttr(ex.title)}','Exchange ilanı şikâyeti')" title="Raporla">🚩</button>
                   <button class="btn-secondary" style="padding:5px 9px;font-size:11px;" onclick="window.toggleFavListing('${ex.id}')">${ex.fav ? '★' : '☆'}</button>
                   <button class="btn-primary" style="padding:5px 10px;font-size:11px;" onclick="window.openDirectChat('${seller.id}')">Satıcıya Yaz</button>
                 </div>
@@ -432,7 +432,7 @@ window.renderActiveModal = function(modal) {
         ${window.state.auditLogs.slice(0, 5).map(l => `<div class="list-card" style="padding:8px 10px;"><span style="font-size:11.5px;color:var(--text-secondary);">[${l.time}] ${window.esc(l.text)}</span></div>`).join('')}
       ` : at === 'users' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
-          ${window.state.users.map(u => `<div class="list-card"><div class="list-card-left">${window.renderUserAvatar(u, 32, false)}<div><div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • ${u.orbs ?? 0} Orb</div></div></div><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.showToast('${window.esc(u.name)} hesabı denetlendi')">İncele</button></div>`).join('')}
+          ${window.state.users.map(u => `<div class="list-card"><div class="list-card-left">${window.renderUserAvatar(u, 32, false)}<div><div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • ${u.orbs ?? 0} Orb</div></div></div><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.showToast('${window.SENTINEL.escAttr(u.name)} hesabı denetlendi')">İncele</button></div>`).join('')}
         </div>
       ` : at === 'reports' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
