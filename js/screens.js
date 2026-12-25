@@ -28,7 +28,7 @@ window.renderDiscoverScreen = function() {
     <div style="display:flex;align-items:center;gap:8px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-pill);padding:7px 12px;">
       <span style="opacity:0.7;">🔍</span>
       <input id="discover-search" type="text" placeholder="Oda, kategori veya kullanıcı ara..." value="${window.esc(window.ui.searchQuery || '')}" oninput="window.setSearchQuery(this.value)" style="flex:1;font-size:12.5px;color:#fff;background:transparent;" />
-      ${q ? `<button style="font-size:12px;color:var(--text-muted);" onclick="window.setSearchQuery('')">✕</button>` : ''}
+      ${q ? `<button aria-label="Aramayı temizle" style="font-size:12px;color:var(--text-muted);" onclick="window.setSearchQuery('')">✕</button>` : ''}
     </div>
 
     <!-- Daily Reward Hero Banner -->
@@ -427,10 +427,10 @@ window.renderProfileScreen = function() {
             </div>
           </div>
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
-          <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
-            <button class="btn-primary" style="padding:5px 11px;font-size:11.5px;" onclick="window.setProfileSubTab('avatar')">Avatarı Düzenle</button>
-            <button class="btn-secondary" style="padding:5px 10px;font-size:11.5px;" onclick="window.openModal('edit_profile')">✏️ Düzenle</button>
-            <button class="btn-secondary" style="padding:5px 10px;font-size:11.5px;" onclick="window.openModal('security')">Güvenlik</button>
+          <div style="display:flex;gap:5px;margin-top:4px;flex-wrap:nowrap;">
+            <button class="btn-primary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.setProfileSubTab('avatar')">Avatar</button>
+            <button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('edit_profile')">✏️ Düzenle</button>
+            <button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('security')">Güvenlik</button>
           </div>
         </div>
         <div class="avatar-showcase" title="Özgün Dijital Karakterin" onclick="window.setProfileSubTab('avatar')" style="cursor:pointer;">

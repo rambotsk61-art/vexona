@@ -1,0 +1,16 @@
+# Android build artifacts & secrets
+android/build/
+android/assets/www/
+android/debug.keystore
+*.keystore
+*.jks
+*.apk
+*.idsig
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

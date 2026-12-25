@@ -135,7 +135,7 @@ window.renderActiveModal = function(modal) {
     const cat = window.getCat(payload);
     const matchingRooms = window.state.rooms.filter(r => r.categoryId === cat.id);
     body = `
-      <div class="sheet-header"><div class="sheet-title">${cat.emoji} ${window.esc(cat.name)}</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">${cat.emoji} ${window.esc(cat.name)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="border-radius:16px;overflow:hidden;height:110px;position:relative;">
         <img src="${cat.img}" style="width:100%;height:100%;object-fit:cover;" alt="" />
         <div class="cat-overlay"></div>
@@ -154,7 +154,7 @@ window.renderActiveModal = function(modal) {
   } else if (type === 'create_room') {
     const defCat = payload || 'battle_arena';
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>Oda Adı</label><input id="cr-name" type="text" placeholder="Örn: Gece Strateji Sohbeti" /></div>
       <div class="field"><label>Açıklama</label><input id="cr-desc" type="text" placeholder="Kısa oda açıklaması..." /></div>
       <div class="grid-2">
@@ -177,7 +177,7 @@ window.renderActiveModal = function(modal) {
     const room = window.state.rooms.find(r => r.id === payload);
     if (!room) return '';
     body = `
-      <div class="sheet-header"><div class="sheet-title">⚙️ Oda Yönetimi</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">⚙️ Oda Yönetimi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${room.locked ? '🔓 Kilidi Aç' : '🔒 Odayı Kilitle'}</button>
         <button class="btn-secondary" onclick="window.toggleRoomMatch('${room.id}')">${room.autoMatch ? '⏸ Eşleşmeyi Durdur' : '⚡ Eşleşmeyi Başlat'}</button>
@@ -217,7 +217,7 @@ window.renderActiveModal = function(modal) {
     const me = window.getMe();
     const targets = window.state.users.filter(u => u.id !== me.id);
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎁 Dijital Hediye Gönder</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🎁 Dijital Hediye Gönder</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>Alıcı</label>
         <select id="gift-target">${targets.map(u => `<option value="${u.id}">${window.esc(u.name)} (${window.esc(u.username)})</option>`).join('')}</select>
       </div>
@@ -241,7 +241,7 @@ window.renderActiveModal = function(modal) {
         <div class="list-card-left">${window.renderUserAvatar(u, 36, true)}<div><div class="sheet-title" style="font-size:15px;">${window.esc(u.name)}</div><div style="font-size:11px;color:#6ee7b7;">${u.online ? 'Çevrimiçi' : 'Çevrimdışı'}</div></div></div>
         <div style="display:flex;gap:6px;">
           <button class="icon-btn" onclick="window.blockUser('${u.id}')" title="Engelle">🚫</button>
-          <button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+          <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
         </div>
       </div>
       <div class="dm-thread" id="dm-scroll">
@@ -257,7 +257,7 @@ window.renderActiveModal = function(modal) {
     const me = window.getMe();
     const isFollowing = (me.followingIds || []).includes(u.id);
     body = `
-      <div class="sheet-header"><div class="sheet-title">${window.esc(u.name)}</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">${window.esc(u.name)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;align-items:center;gap:14px;">
         <div class="avatar-showcase" style="width:94px;height:112px;">${window.renderAvatarSVG(u.avatarConfig || {}, 'full')}</div>
         <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
@@ -280,7 +280,7 @@ window.renderActiveModal = function(modal) {
     `;
   } else if (type === 'new_post') {
     body = `
-      <div class="sheet-header"><div class="sheet-title">✍️ Yeni Gönderi</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">✍️ Yeni Gönderi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>Ne düşünüyorsun?</label><textarea id="np-text" rows="3" placeholder="Toplulukla paylaş..."></textarea></div>
       <div class="field"><label>Kapak Görseli (Opsiyonel)</label>
         <select id="np-img">
@@ -294,7 +294,7 @@ window.renderActiveModal = function(modal) {
     const p = window.state.posts.find(x => x.id === payload);
     if (!p) return '';
     body = `
-      <div class="sheet-header"><div class="sheet-title">💬 Yorumlar (${p.comments.length})</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">💬 Yorumlar (${p.comments.length})</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;">
         ${p.comments.length ? p.comments.map(c => `<div class="list-card"><div><div class="list-card-title" style="font-size:12px;color:var(--accent-cyan);">${window.esc(c.author)}</div><div style="font-size:12.5px;">${window.esc(c.text)}</div></div></div>`).join('') : `<div style="font-size:12px;color:var(--text-secondary);">Henüz yorum yok. İlk yorumu sen yaz!</div>`}
       </div>
@@ -305,7 +305,7 @@ window.renderActiveModal = function(modal) {
     `;
   } else if (type === 'quests') {
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎯 Günlük Görevler & Etkinlikler</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🎯 Günlük Görevler & Etkinlikler</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;flex-direction:column;gap:9px;">
         ${window.state.quests.map(q => {
           const done = q.progress >= q.target;
@@ -321,7 +321,7 @@ window.renderActiveModal = function(modal) {
     const exCats = ['Tümü', ...new Set(window.state.exchangeListings.map(x => x.category))];
     const list = ef === 'Tümü' ? window.state.exchangeListings : window.state.exchangeListings.filter(x => x.category === ef);
     body = `
-      <div class="sheet-header"><div class="sheet-title">🔄 GAME EXCHANGE</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🔄 GAME EXCHANGE</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.3);border-radius:12px;padding:9px 11px;font-size:11.5px;color:#cffafe;">
         🛡️ Yalnızca ilgili oyunların kullanım koşullarına uygun, devredilmesine izin verilen dijital varlıklar listelenir. Escrow & yönetici onay mekanizması aktiftir.
       </div>
@@ -356,7 +356,7 @@ window.renderActiveModal = function(modal) {
     `;
   } else if (type === 'new_listing') {
     body = `
-      <div class="sheet-header"><div class="sheet-title">📝 Yeni Pazar İlanı</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">📝 Yeni Pazar İlanı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>İlan Başlığı</label><input id="ex-title" type="text" placeholder="Örn: Devredilebilir Koleksiyon Paketi" /></div>
       <div class="grid-2">
         <div class="field"><label>Kategori</label><select id="ex-cat">${window.VEXONA_CATEGORIES.map(c => `<option>${window.esc(c.name)}</option>`).join('')}</select></div>
@@ -369,7 +369,7 @@ window.renderActiveModal = function(modal) {
     const blocked = window.state.blockedUsers || [];
     const sec = window.SENTINEL.ensureSecurityState();
     body = `
-      <div class="sheet-header"><div class="sheet-title">🛡️ SENTINEL X — Güvenlik Merkezi</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🛡️ SENTINEL X — Güvenlik Merkezi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.32);border-radius:12px;padding:9px 11px;font-size:11.5px;color:#d1fae5;">
         ✅ İstemci koruma katmanı aktif (CSP, XSS kaçışı, hız sınırı, oltalama & spam filtresi, bot analizi ve SHA-256 hash-zincirli kayıt). Sunucu tarafı kontroller <code>SECURITY_ARCHITECTURE.md</code> içinde belgelenmiştir.
       </div>
@@ -404,7 +404,7 @@ window.renderActiveModal = function(modal) {
     const sec = window.SENTINEL.ensureSecurityState();
     if (!sec.adminUnlocked) {
       body = `
-        <div class="sheet-header"><div class="sheet-title">🔐 Yönetici Yeniden Doğrulama</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+        <div class="sheet-header"><div class="sheet-title">🔐 Yönetici Yeniden Doğrulama</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
         <p style="font-size:12.5px;color:var(--text-secondary);">Sentinel X gereği yönetici işlemleri için ek doğrulama gerekir. (Demo doğrulama kodu: <b>2026</b> — üretimde sunucu tarafı RBAC + Passkey/TOTP kullanılır.)</p>
         <div class="field"><label>2FA / Güvenlik Kodu</label><input id="adm-pin" type="password" placeholder="••••" onkeydown="if(event.key==='Enter')window.unlockAdminPanel()" /></div>
         <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.unlockAdminPanel()">Doğrula ve Paneli Aç</button>
@@ -412,7 +412,7 @@ window.renderActiveModal = function(modal) {
     } else {
     const at = window.state.adminTab || 'overview';
     body = `
-      <div class="sheet-header"><div class="sheet-title">🛡️ Yönetici Kontrol Paneli</div><div style="display:flex;gap:6px;"><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.lockAdminPanel()">🔒 Kilitle</button><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div></div>
+      <div class="sheet-header"><div class="sheet-title">🛡️ Yönetici Kontrol Paneli</div><div style="display:flex;gap:6px;"><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.lockAdminPanel()">🔒 Kilitle</button><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div></div>
       <div class="pill-tabs" style="margin-bottom:0;">
         <button class="pill-tab ${at === 'overview' ? 'active' : ''}" onclick="window.setAdminTab('overview')">Özet</button>
         <button class="pill-tab ${at === 'users' ? 'active' : ''}" onclick="window.setAdminTab('users')">Kullanıcılar</button>
@@ -459,7 +459,7 @@ window.renderActiveModal = function(modal) {
   } else if (type === 'edit_profile') {
     const me = window.getMe();
     body = `
-      <div class="sheet-header"><div class="sheet-title">✏️ Profili Düzenle</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">✏️ Profili Düzenle</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>Görünen Ad</label><input id="ep-name" type="text" value="${window.esc(me.name)}" /></div>
       <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" value="${window.esc(me.username)}" /></div>
       <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="3">${window.esc(me.bio)}</textarea></div>
@@ -469,7 +469,7 @@ window.renderActiveModal = function(modal) {
     const unreadTx = window.state.transactions.slice(0, 4);
     const logs = window.state.auditLogs.slice(0, 4);
     body = `
-      <div class="sheet-header"><div class="sheet-title">🔔 Bildirim Merkezi</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🔔 Bildirim Merkezi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <button class="btn-gold" style="width:100%;" onclick="window.openModal('quests')">🎯 Günlük Görevleri Aç</button>
       <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Cüzdan & Ödül Hareketleri</div>
       <div style="display:flex;flex-direction:column;gap:7px;">
@@ -484,7 +484,7 @@ window.renderActiveModal = function(modal) {
     const room = window.state.rooms.find(r => r.id === payload);
     if (!room) return '';
     body = `
-      <div class="sheet-header"><div class="sheet-title">🔒 Şifreli Oda</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🔒 Şifreli Oda</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <p style="font-size:12.5px;color:var(--text-secondary);"><b>${window.esc(room.name)}</b> odasına katılmak için oda şifresini gir.</p>
       <div class="field"><label>Oda Şifresi</label><input id="rp-input" type="password" placeholder="Şifre..." onkeydown="if(event.key==='Enter')window.verifyRoomPassword('${room.id}')" /></div>
       <button class="btn-primary" onclick="window.verifyRoomPassword('${room.id}')">Giriş Yap</button>
