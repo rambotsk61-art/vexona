@@ -10,13 +10,15 @@
 .app-shell {
   width: 100%;
   max-width: var(--app-max-width);
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   background: var(--bg-canvas);
   position: relative;
   display: flex;
   flex-direction: column;
   box-shadow: 0 0 80px rgba(0, 0, 0, 0.65);
-  overflow-x: hidden;
+  overflow: hidden;
 }
 
 @media (min-width: 640px) {
@@ -24,11 +26,11 @@
     padding: 18px 0;
   }
   .app-shell {
+    height: calc(100vh - 36px);
     min-height: calc(100vh - 36px);
     max-height: calc(100vh - 36px);
     border-radius: 30px;
     border: 1px solid var(--border-subtle);
-    overflow: hidden;
   }
 }
 
@@ -503,9 +505,11 @@
   display: flex;
   gap: 10px;
   overflow-x: auto;
-  padding-bottom: 4px;
+  padding: 2px 14px 6px 2px;
+  scroll-padding-inline: 12px;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 .h-scroll::-webkit-scrollbar { display: none; }
 
@@ -516,7 +520,10 @@
   overflow-x: auto;
   flex-shrink: 0;
   scrollbar-width: none;
-  margin-bottom: 10px;
+  padding: 3px 14px 7px 3px;
+  margin: -3px -14px 7px -3px;
+  scroll-padding-inline: 14px;
+  -webkit-overflow-scrolling: touch;
 }
 .pill-tabs::-webkit-scrollbar { display: none; }
 

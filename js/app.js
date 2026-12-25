@@ -75,10 +75,24 @@ window.setTab = function(tab) {
   const main = document.getElementById('app-main');
   if (main) main.scrollTop = 0;
 };
-window.setDiscoverFilter = f => { window.state.discoverFilter = f; window.renderApp(); };
-window.setStoreTab = t => { window.state.storeTab = t; window.renderApp(); };
-window.setProfileSubTab = t => { window.state.profileSubTab = t; window.renderApp(); };
-window.setMessagesFilter = f => { window.ui.messagesFilter = f; window.renderApp(); };
+window.scrollActiveTabsIntoView = function() {
+  requestAnimationFrame(() => {
+    document.querySelectorAll('.pill-tabs').forEach(bar => {
+      const active = bar.querySelector('.pill-tab.active');
+      if (!active || bar.scrollWidth <= bar.clientWidth) return;
+      const barRect = bar.getBoundingClientRect();
+      const actRect = active.getBoundingClientRect();
+      if (actRect.left < barRect.left + 8 || actRect.right > barRect.right - 8) {
+        bar.scrollLeft += (actRect.left - barRect.left) - (bar.clientWidth / 2 - actRect.width / 2);
+      }
+    });
+  });
+};
+
+window.setDiscoverFilter = f => { window.state.discoverFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setStoreTab = t => { window.state.storeTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setProfileSubTab = t => { window.state.profileSubTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setMessagesFilter = f => { window.ui.messagesFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.setAdminTab = t => { window.state.adminTab = t; window.renderOverlays(); };
 
 /* Modals */
