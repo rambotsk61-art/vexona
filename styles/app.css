@@ -38,7 +38,7 @@
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-bottom: calc(var(--nav-height) + 22px);
+  padding-bottom: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px) + 22px);
   scroll-behavior: smooth;
 }
 
@@ -131,8 +131,8 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  height: var(--topbar-height);
-  padding: 0 14px;
+  height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 14px 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -255,13 +255,13 @@
   left: 0;
   right: 0;
   z-index: 35;
-  height: var(--nav-height);
+  height: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
   background: rgba(9, 12, 26, 0.92);
   backdrop-filter: blur(22px);
   border-top: 1px solid var(--border-subtle);
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  padding: 6px 6px 8px;
+  padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px));
 }
 
 .nav-item {
@@ -886,6 +886,8 @@
   background: var(--bg-void);
   display: flex;
   flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   animation: fadeSlideUp 0.22s ease;
 }
 
