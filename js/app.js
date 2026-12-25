@@ -143,14 +143,15 @@ window.autoMatchRoom = function(catId = null) {
   window.showToast('⚡ Eşleşme bulundu: ' + target.name);
 };
 
-window.submitCreateRoom = function() {
+window.submitCreateRoom = async function() {
   const name = (document.getElementById('cr-name')?.value || '').trim() || 'VEXONA Sesli Oda';
   const desc = (document.getElementById('cr-desc')?.value || '').trim() || 'Keyifli sohbet ve oyun odası';
   const catId = document.getElementById('cr-cat')?.value || 'battle_arena';
   const maxUsers = parseInt(document.getElementById('cr-max')?.value || '8', 10);
   const rules = (document.getElementById('cr-rules')?.value || '').trim() || 'Saygılı iletişim.';
   const isPrivate = !!document.getElementById('cr-private')?.checked;
-  const password = isPrivate ? (document.getElementById('cr-password')?.value || '').trim() : '';
+  const rawPw = isPrivate ? (document.getElementById('cr-password')?.value || '').trim() : '';
+  const pwObj = rawPw ? await window.SENTINEL.hashRoomSecret(rawPw) : null;
   const autoMatch = !!document.getElementById('cr-match')?.checked;
   const cat = window.getCat(catId);
   const me = window.getMe();
@@ -158,12 +159,15 @@ window.submitCreateRoom = function() {
   const seats = Array.from({ length: maxUsers }, (_, i) => i === 0 ? { userId: me.id, micOn: true, speaking: false, muted: false } : null);
   const room = {
     id: 'rm_' + Date.now(), name, desc, categoryId: catId, cover: cat.img,
-    ownerId: me.id, modIds: [], maxUsers, isPrivate, password, autoMatch, locked: false, isNew: true,
+    ownerId: me.id, modIds: [], maxUsers, isPrivate,
+    passwordHash: pwObj?.hash || '', passwordSalt: pwObj?.salt || '',
+    autoMatch, locked: false, isNew: true,
     rules, seats,
     messages: [{ id: 'ms_' + Date.now(), type: 'system', text: 'Oda kuruldu! Sen oda sahibisin.' }]
   };
   window.state.rooms.unshift(room);
   window.addLog(`Yeni oda açıldı: ${name}`);
+  window.SENTINEL.logSecurityEvent('ROOM_CREATED', 'DÜŞÜK', `Oda oluşturuldu (${isPrivate ? 'özel' : 'açık'})`);
   window.closeModal();
   window.ui.activeRoomId = room.id;
   window.progressQuest('q2');
@@ -175,7 +179,7 @@ window.joinVoiceRoom = function(roomId, bypassed = false) {
   const room = window.state.rooms.find(r => r.id === roomId);
   if (!room) return;
   if (room.locked) { window.showToast('Bu oda kilitli!'); return; }
-  if (room.isPrivate && room.password && room.ownerId !== window.state.currentUserId && !bypassed) {
+  if (room.isPrivate && (room.passwordHash || room.password) && room.ownerId !== window.state.currentUserId && !bypassed) {
     window.openModal('room_password', room.id);
     return;
   }
@@ -185,15 +189,28 @@ window.joinVoiceRoom = function(roomId, bypassed = false) {
   window.saveVexonaState();
 };
 
-window.verifyRoomPassword = function(roomId) {
+window.verifyRoomPassword = async function(roomId) {
+  const rl = window.SENTINEL.checkRateLimit('room_pw_' + roomId, 5, 30000);
+  if (!rl.allowed) {
+    window.showToast('Çok fazla deneme! 30 sn sonra tekrar dene.');
+    return;
+  }
   const room = window.state.rooms.find(r => r.id === roomId);
   const inp = (document.getElementById('rp-input')?.value || '').trim();
   if (!room) return;
-  if (inp === room.password) {
+  let ok = false;
+  if (room.passwordHash && room.passwordSalt) {
+    const check = await window.SENTINEL.hashRoomSecret(inp, room.passwordSalt);
+    ok = check.hash === room.passwordHash;
+  } else if (room.password) {
+    ok = inp === room.password;
+  }
+  if (ok) {
     window.closeModal();
     window.joinVoiceRoom(roomId, true);
     window.showToast('🔓 Odaya giriş yapıldı!');
   } else {
+    window.SENTINEL.logSecurityEvent('ROOM_PW_FAIL', 'ORTA', `Başarısız oda şifresi denemesi (${roomId})`);
     window.showToast('Hatalı oda şifresi!');
   }
 };
@@ -271,6 +288,10 @@ window.sendRoomMessage = function(roomId) {
   const input = document.getElementById('room-chat-input');
   const text = (input?.value || '').trim();
   if (!text) return;
+  const rl = window.SENTINEL.checkRateLimit('room_msg', 6, 8000);
+  if (!rl.allowed) { window.showToast('🛡️ Çok hızlı mesaj gönderiyorsun. Biraz bekle.'); return; }
+  const check = window.SENTINEL.analyzeContentRisk(text);
+  if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
   const room = window.state.rooms.find(r => r.id === roomId);
   if (!room) return;
   room.messages.push({ id: 'rm_' + Date.now(), author: window.getMe().name, text });
@@ -409,6 +430,8 @@ window.activateVIP = function() {
 
 /* Social Actions */
 window.toggleFollow = function(uid) {
+  const bh = window.SENTINEL.recordBehavior('follow', 6, 15000);
+  if (bh.suspicious) { window.showToast('🛡️ ' + bh.message); return; }
   const me = window.getMe();
   me.followingIds = me.followingIds || [];
   const idx = me.followingIds.indexOf(uid);
@@ -417,12 +440,19 @@ window.toggleFollow = function(uid) {
   window.renderApp();
 };
 
-window.togglePostLike = pid => { const p = window.state.posts.find(x => x.id === pid); if (p) { p.liked = !p.liked; p.likes += p.liked ? 1 : -1; window.renderApp(); } };
+window.togglePostLike = pid => {
+  const bh = window.SENTINEL.recordBehavior('like', 10, 15000);
+  if (bh.suspicious) { window.showToast('🛡️ ' + bh.message); return; }
+  const p = window.state.posts.find(x => x.id === pid);
+  if (p) { p.liked = !p.liked; p.likes += p.liked ? 1 : -1; window.renderApp(); }
+};
 window.togglePostSave = pid => { const p = window.state.posts.find(x => x.id === pid); if (p) { p.saved = !p.saved; window.renderApp(); window.showToast(p.saved ? 'Gönderi kaydedildi' : 'Kayıttan çıkarıldı'); } };
 window.submitNewPost = function() {
   const text = (document.getElementById('np-text')?.value || '').trim();
   const img = document.getElementById('np-img')?.value || '';
   if (!text) return;
+  const check = window.SENTINEL.analyzeContentRisk(text);
+  if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
   window.state.posts.unshift({ id: 'p_' + Date.now(), userId: window.state.currentUserId, time: 'Şimdi', text, img, likes: 1, liked: true, saved: false, comments: [] });
   window.progressQuest('q5');
   window.closeModal();
@@ -433,6 +463,8 @@ window.submitComment = function(pid) {
   const inp = document.getElementById('cm-input');
   const text = (inp?.value || '').trim();
   if (!text) return;
+  const check = window.SENTINEL.analyzeContentRisk(text);
+  if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'Yorum engellendi')); return; }
   const p = window.state.posts.find(x => x.id === pid);
   if (p) { p.comments.push({ author: window.getMe().name, text }); window.renderOverlays(); window.saveVexonaState(); }
 };
@@ -442,6 +474,10 @@ window.sendDirectMessage = function(targetId) {
   const inp = document.getElementById('dm-input');
   const text = (inp?.value || '').trim();
   if (!text) return;
+  const rl = window.SENTINEL.checkRateLimit('dm_msg', 6, 8000);
+  if (!rl.allowed) { window.showToast('🛡️ Çok hızlı mesaj gönderiyorsun.'); return; }
+  const check = window.SENTINEL.analyzeContentRisk(text);
+  if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'Mesaj engellendi')); return; }
   let conv = window.state.conversations.find(c => c.userId === targetId);
   if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
   conv.request = false;
@@ -547,8 +583,71 @@ window.randomizeAvatar = function() {
   window.showToast('🎲 Yeni rastgele karakter oluşturuldu!');
 };
 
+window.toggle2FA = function() {
+  const sec = window.SENTINEL.ensureSecurityState();
+  sec.twoFAEnabled = !sec.twoFAEnabled;
+  window.SENTINEL.logSecurityEvent('2FA_CHANGED', sec.twoFAEnabled ? 'DÜŞÜK' : 'ORTA', `2FA ${sec.twoFAEnabled ? 'etkinleştirildi' : 'kapatıldı'}`);
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast(`2FA ${sec.twoFAEnabled ? 'aktif edildi' : 'kapatıldı'}`);
+};
+window.toggleMinorProtection = function() {
+  const sec = window.SENTINEL.ensureSecurityState();
+  sec.minorProtection = !sec.minorProtection;
+  window.SENTINEL.logSecurityEvent('PRIVACY_POLICY', 'DÜŞÜK', `Çocuk/gizlilik koruması ${sec.minorProtection ? 'açıldı' : 'kapatıldı'}`);
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+window.revokeSession = function(sid) {
+  if (window.SENTINEL.terminateSession(sid)) {
+    window.renderOverlays();
+    window.saveVexonaState();
+    window.showToast('Oturum sonlandırıldı');
+  }
+};
+window.revokeOtherSessions = function() {
+  const n = window.SENTINEL.terminateOtherSessions();
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast(`${n} diğer oturum sonlandırıldı`);
+};
+window.testMediaFile = async function(file) {
+  if (!file) return;
+  const res = await window.SENTINEL.validateMediaSignature(file);
+  window.renderOverlays();
+  window.showToast(res.ok ? `✅ Geçerli ${res.format} dosya imzası` : `⛔ ${res.reason}`);
+};
+window.unlockAdminPanel = function() {
+  const rl = window.SENTINEL.checkRateLimit('admin_pin', 5, 30000);
+  if (!rl.allowed) { window.showToast('Çok fazla hatalı deneme! Lütfen bekle.'); return; }
+  const pin = (document.getElementById('adm-pin')?.value || '').trim();
+  if (pin === '2026') {
+    const sec = window.SENTINEL.ensureSecurityState();
+    sec.adminUnlocked = true;
+    window.SENTINEL.logSecurityEvent('ADMIN_UNLOCKED', 'ORTA', 'Yönetici paneli yeniden doğrulama ile açıldı');
+    window.renderOverlays();
+    window.saveVexonaState();
+  } else {
+    window.SENTINEL.logSecurityEvent('ADMIN_AUTH_FAIL', 'YÜKSEK', 'Başarısız yönetici yeniden doğrulama denemesi');
+    window.showToast('Hatalı güvenlik kodu!');
+  }
+};
+window.lockAdminPanel = function() {
+  window.SENTINEL.ensureSecurityState().adminUnlocked = false;
+  window.SENTINEL.logSecurityEvent('ADMIN_LOCKED', 'DÜŞÜK', 'Yönetici paneli kilitlendi');
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+window.checkAuthPassword = function(val) {
+  const el = document.getElementById('auth-pw-hint');
+  if (!el) return;
+  const res = window.SENTINEL.validatePassword(val);
+  el.style.color = res.ok ? '#6ee7b7' : '#fde68a';
+  el.textContent = res.ok ? '✅ Güçlü parola (Skor: 5/5)' : `⚠️ Eksik: ${res.issues.join(', ')}`;
+};
+
 window.approveListing = id => { const x = window.state.exchangeListings.find(l => l.id === id); if (x) { x.status = 'Onaylı'; window.addLog('İlan onaylandı: ' + x.title); window.renderOverlays(); window.saveVexonaState(); } };
-window.reportContent = (target, reason) => { window.state.reports.unshift({ id: 'rep_' + Date.now(), target, reason, status: 'İnceleniyor', date: 'Şimdi ' + window.nowTime() }); window.addLog(`Şikâyet alındı: ${target}`); window.showToast('🚩 Şikâyetin moderasyon ekibine iletildi'); window.saveVexonaState(); };
+window.reportContent = (target, reason) => { window.state.reports.unshift({ id: 'rep_' + Date.now(), target, reason, status: 'İnceleniyor', date: 'Şimdi ' + window.nowTime() }); window.addLog(`Şikâyet alındı: ${target}`); window.SENTINEL.logSecurityEvent('USER_REPORT', 'ORTA', `Şikâyet kaydı oluşturuldu`); window.showToast('🚩 Şikâyetin moderasyon ekibine iletildi'); window.saveVexonaState(); };
 window.resolveReport = id => { window.state.reports = window.state.reports.filter(r => r.id !== id); window.renderOverlays(); window.saveVexonaState(); window.showToast('Şikâyet çözüldü'); };
 
 document.addEventListener('DOMContentLoaded', () => window.renderApp());

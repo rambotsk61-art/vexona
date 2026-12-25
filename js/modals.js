@@ -367,21 +367,52 @@ window.renderActiveModal = function(modal) {
     `;
   } else if (type === 'security') {
     const blocked = window.state.blockedUsers || [];
+    const sec = window.SENTINEL.ensureSecurityState();
     body = `
-      <div class="sheet-header"><div class="sheet-title">🔐 Güvenlik & Gizlilik</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div class="list-card"><div><div class="list-card-title">E-posta Doğrulama</div><div class="list-card-sub">k***@vexona.app</div></div><span class="badge-pill emerald">Doğrulandı</span></div>
-      <div class="list-card"><div><div class="list-card-title">Telefon Doğrulama (2FA)</div><div class="list-card-sub">+90 5** *** ** 42</div></div><span class="badge-pill cyan">Aktif</span></div>
-      <div class="list-card"><div><div class="list-card-title">Anti-Spam & Yaş Politikası</div><div class="list-card-sub">Otomatik içerik filtresi ve 18+ oda kontrolü</div></div><span class="badge-pill emerald">Açık</span></div>
+      <div class="sheet-header"><div class="sheet-title">🛡️ SENTINEL X — Güvenlik Merkezi</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.32);border-radius:12px;padding:9px 11px;font-size:11.5px;color:#d1fae5;">
+        ✅ İstemci koruma katmanı aktif (CSP, XSS kaçışı, hız sınırı, oltalama & spam filtresi, bot analizi ve SHA-256 hash-zincirli kayıt). Sunucu tarafı kontroller <code>SECURITY_ARCHITECTURE.md</code> içinde belgelenmiştir.
+      </div>
+      <div class="list-card"><div><div class="list-card-title">İki Aşamalı Doğrulama (2FA)</div><div class="list-card-sub">Authenticator / Passkey / SMS (Demo)</div></div><button class="${sec.twoFAEnabled ? 'badge-pill emerald' : 'badge-pill rose'}" onclick="window.toggle2FA()">${sec.twoFAEnabled ? 'Aktif' : 'Kapalı'}</button></div>
+      <div class="list-card"><div><div class="list-card-title">Çocuk & Hassas Kullanıcı Koruması</div><div class="list-card-sub">Varsayılan sıkı gizlilik ve mesaj filtresi</div></div><button class="${sec.minorProtection ? 'badge-pill cyan' : 'badge-pill'}" onclick="window.toggleMinorProtection()">${sec.minorProtection ? 'Açık' : 'Kapalı'}</button></div>
+      <div class="list-card"><div><div class="list-card-title">Dosya İmza Kontrolü Testi</div><div class="list-card-sub">PNG / JPEG / GIF / WebP magic-byte doğrulama</div></div><label class="btn-secondary" style="padding:5px 9px;font-size:11px;cursor:pointer;">Test Et<input type="file" hidden accept="image/*" onchange="window.testMediaFile(this.files[0])" /></label></div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Aktif Oturumlar (${sec.sessions.length})</span>
+        ${sec.sessions.length > 1 ? `<button style="font-size:11px;color:var(--accent-rose);font-weight:700;" onclick="window.revokeOtherSessions()">Diğerlerini Kapat</button>` : ''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${sec.sessions.map(s => `<div class="list-card" style="padding:8px 11px;"><div><div class="list-card-title" style="font-size:12px;">${window.esc(s.device)} ${s.current ? '<span class="badge-pill emerald">Bu Cihaz</span>' : ''}</div><div class="list-card-sub">${window.esc(s.location)} • ${window.esc(s.lastActive)}</div></div>${s.current ? '' : `<button class="btn-danger" style="padding:4px 8px;font-size:10.5px;" onclick="window.revokeSession('${s.id}')">Kapat</button>`}</div>`).join('')}
+      </div>
+
       ${blocked.length ? `
         <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Engellenen Kullanıcılar (${blocked.length})</div>
         ${blocked.map(uid => { const bu = window.getUser(uid); return `<div class="list-card"><span style="font-size:12.5px;">${window.esc(bu.name)}</span><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.unblockUser('${uid}')">Engeli Kaldır</button></div>`; }).join('')}
       ` : ''}
-      <button class="btn-danger" onclick="window.resetVexonaState()">Tüm Verileri Sıfırla</button>
+
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Hash-Zincirli Güvenlik Günlüğü</div>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:150px;overflow-y:auto;">
+        ${sec.events.slice(0, 6).map(ev => `<div class="list-card" style="padding:7px 10px;"><div style="min-width:0;"><div style="font-size:11px;font-weight:700;color:${ev.severity === 'YÜKSEK' ? '#fda4af' : ev.severity === 'ORTA' ? '#fde68a' : '#a5f3fc'};">[${ev.time}] ${window.esc(ev.type)} • ${window.esc(ev.severity)}</div><div class="list-card-sub" style="white-space:normal;">${window.esc(ev.summary)}</div><div style="font-size:9.5px;color:var(--text-muted);font-family:monospace;">sha256:${window.esc(ev.hash)}</div></div></div>`).join('')}
+      </div>
+
+      <div class="grid-2">
+        <button class="btn-secondary" onclick="window.SENTINEL.exportUserDataKVKK()">📥 KVKK Veri İndir</button>
+        <button class="btn-danger" onclick="window.resetVexonaState()">🗑️ Verileri Sil</button>
+      </div>
     `;
   } else if (type === 'admin') {
+    const sec = window.SENTINEL.ensureSecurityState();
+    if (!sec.adminUnlocked) {
+      body = `
+        <div class="sheet-header"><div class="sheet-title">🔐 Yönetici Yeniden Doğrulama</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+        <p style="font-size:12.5px;color:var(--text-secondary);">Sentinel X gereği yönetici işlemleri için ek doğrulama gerekir. (Demo doğrulama kodu: <b>2026</b> — üretimde sunucu tarafı RBAC + Passkey/TOTP kullanılır.)</p>
+        <div class="field"><label>2FA / Güvenlik Kodu</label><input id="adm-pin" type="password" placeholder="••••" onkeydown="if(event.key==='Enter')window.unlockAdminPanel()" /></div>
+        <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.unlockAdminPanel()">Doğrula ve Paneli Aç</button>
+      `;
+    } else {
     const at = window.state.adminTab || 'overview';
     body = `
-      <div class="sheet-header"><div class="sheet-title">🛡️ Yönetici Kontrol Paneli</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🛡️ Yönetici Kontrol Paneli</div><div style="display:flex;gap:6px;"><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.lockAdminPanel()">🔒 Kilitle</button><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div></div>
       <div class="pill-tabs" style="margin-bottom:0;">
         <button class="pill-tab ${at === 'overview' ? 'active' : ''}" onclick="window.setAdminTab('overview')">Özet</button>
         <button class="pill-tab ${at === 'users' ? 'active' : ''}" onclick="window.setAdminTab('users')">Kullanıcılar</button>
@@ -424,6 +455,7 @@ window.renderActiveModal = function(modal) {
         </div>
       `}
     `;
+    }
   } else if (type === 'edit_profile') {
     const me = window.getMe();
     body = `
@@ -476,7 +508,8 @@ window.renderAuthOverlay = function() {
       <div style="font-family:var(--font-display);font-size:17px;font-weight:700;">Hesabına Giriş Yap / Kayıt Ol</div>
       <div class="field"><label>Kullanıcı Adı</label><input id="auth-name" type="text" value="KuzeyNova" /></div>
       <div class="field"><label>E-posta veya Telefon</label><input id="auth-email" type="email" value="kuzey@vexona.app" /></div>
-      <div class="field"><label>Şifre</label><input id="auth-pass" type="password" value="••••••••" /></div>
+      <div class="field"><label>Şifre</label><input id="auth-pass" type="password" placeholder="En az 10 karakter, büyük/küçük, rakam, sembol" oninput="window.checkAuthPassword(this.value)" /></div>
+      <div id="auth-pw-hint" style="font-size:11px;color:var(--text-secondary);">Güçlü parola politikası aktif (Argon2id üretim hedefi).</div>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.completeAuth()">Giriş Yap & Keşfet</button>
     </div>
   </div>`;
