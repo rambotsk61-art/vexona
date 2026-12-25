@@ -167,9 +167,10 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="field"><label>Oda Kuralları</label><input id="cr-rules" type="text" value="Saygılı iletişim, spam yasak." /></div>
       <div class="grid-2">
-        <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-private" type="checkbox" style="width:auto;" /> 🔒 Şifreli / Özel Oda</label>
+        <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-private" type="checkbox" style="width:auto;" onchange="document.getElementById('cr-pass-wrap').style.display=this.checked?'flex':'none'" /> 🔒 Şifreli / Özel Oda</label>
         <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-match" type="checkbox" checked style="width:auto;" /> ⚡ Otomatik Eşleşme</label>
       </div>
+      <div class="field" id="cr-pass-wrap" style="display:none;"><label>Oda Şifresi</label><input id="cr-password" type="text" placeholder="Örn: 1234" /></div>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitCreateRoom()">Odayı Oluştur ve Katıl</button>
     `;
   } else if (type === 'room_admin') {
@@ -205,6 +206,10 @@ window.renderActiveModal = function(modal) {
               </div>` : `<span class="badge-pill amber">Sen</span>`}
           </div>`;
         }).join('')}
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Son Yönetim Kayıtları</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${window.state.auditLogs.slice(0, 3).map(l => `<div class="list-card" style="padding:7px 10px;"><span style="font-size:11px;color:var(--text-secondary);">[${l.time}] ${window.esc(l.text)}</span></div>`).join('')}
       </div>
     `;
   } else if (type === 'send_gift') {
@@ -418,6 +423,39 @@ window.renderActiveModal = function(modal) {
           ${window.state.exchangeListings.map(ex => `<div class="list-card"><div><div class="list-card-title" style="font-size:12px;">${window.esc(ex.title)}</div><div class="list-card-sub">${ex.status} • ${ex.price}</div></div>${ex.status !== 'Onaylı' ? `<button class="btn-primary" style="padding:5px 10px;font-size:11px;" onclick="window.approveListing('${ex.id}')">Onayla</button>` : `<span class="badge-pill emerald">Onaylı</span>`}</div>`).join('')}
         </div>
       `}
+    `;
+  } else if (type === 'edit_profile') {
+    const me = window.getMe();
+    body = `
+      <div class="sheet-header"><div class="sheet-title">✏️ Profili Düzenle</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="field"><label>Görünen Ad</label><input id="ep-name" type="text" value="${window.esc(me.name)}" /></div>
+      <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" value="${window.esc(me.username)}" /></div>
+      <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="3">${window.esc(me.bio)}</textarea></div>
+      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.saveProfileEdit()">Değişiklikleri Kaydet</button>
+    `;
+  } else if (type === 'notifications') {
+    const unreadTx = window.state.transactions.slice(0, 4);
+    const logs = window.state.auditLogs.slice(0, 4);
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🔔 Bildirim Merkezi</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <button class="btn-gold" style="width:100%;" onclick="window.openModal('quests')">🎯 Günlük Görevleri Aç</button>
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Cüzdan & Ödül Hareketleri</div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${unreadTx.map(tx => `<div class="list-card" style="padding:9px 11px;"><div><div class="list-card-title" style="font-size:12px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div><span style="font-weight:700;color:${tx.amount>=0?'#6ee7b7':'#fda4af'};">${tx.amount>=0?'+':''}${tx.amount} Orb</span></div>`).join('')}
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Topluluk & Sistem Bildirimleri</div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${logs.map(l => `<div class="list-card" style="padding:8px 11px;"><span style="font-size:11.5px;color:var(--text-secondary);">[${l.time}] ${window.esc(l.text)}</span></div>`).join('')}
+      </div>
+    `;
+  } else if (type === 'room_password') {
+    const room = window.state.rooms.find(r => r.id === payload);
+    if (!room) return '';
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🔒 Şifreli Oda</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <p style="font-size:12.5px;color:var(--text-secondary);"><b>${window.esc(room.name)}</b> odasına katılmak için oda şifresini gir.</p>
+      <div class="field"><label>Oda Şifresi</label><input id="rp-input" type="password" placeholder="Şifre..." onkeydown="if(event.key==='Enter')window.verifyRoomPassword('${room.id}')" /></div>
+      <button class="btn-primary" onclick="window.verifyRoomPassword('${room.id}')">Giriş Yap</button>
     `;
   }
 

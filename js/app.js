@@ -17,7 +17,7 @@ window.renderTopbar = function() {
         <span>${me.orbs.toLocaleString('tr-TR')}</span>
         <span class="coin-plus">+</span>
       </button>
-      <button class="icon-btn" onclick="window.openModal('quests')" title="Görevler & Bildirimler">
+      <button class="icon-btn" onclick="window.openModal('notifications')" title="Bildirim Merkezi">
         ${window.VEXONA_ICONS.bell}
         <span class="notif-dot"></span>
       </button>
@@ -150,6 +150,7 @@ window.submitCreateRoom = function() {
   const maxUsers = parseInt(document.getElementById('cr-max')?.value || '8', 10);
   const rules = (document.getElementById('cr-rules')?.value || '').trim() || 'Saygılı iletişim.';
   const isPrivate = !!document.getElementById('cr-private')?.checked;
+  const password = isPrivate ? (document.getElementById('cr-password')?.value || '').trim() : '';
   const autoMatch = !!document.getElementById('cr-match')?.checked;
   const cat = window.getCat(catId);
   const me = window.getMe();
@@ -157,7 +158,7 @@ window.submitCreateRoom = function() {
   const seats = Array.from({ length: maxUsers }, (_, i) => i === 0 ? { userId: me.id, micOn: true, speaking: false, muted: false } : null);
   const room = {
     id: 'rm_' + Date.now(), name, desc, categoryId: catId, cover: cat.img,
-    ownerId: me.id, modIds: [], maxUsers, isPrivate, password: '', autoMatch, locked: false, isNew: true,
+    ownerId: me.id, modIds: [], maxUsers, isPrivate, password, autoMatch, locked: false, isNew: true,
     rules, seats,
     messages: [{ id: 'ms_' + Date.now(), type: 'system', text: 'Oda kuruldu! Sen oda sahibisin.' }]
   };
@@ -170,14 +171,31 @@ window.submitCreateRoom = function() {
   window.showToast('🎙️ Odan açıldı!');
 };
 
-window.joinVoiceRoom = function(roomId) {
+window.joinVoiceRoom = function(roomId, bypassed = false) {
   const room = window.state.rooms.find(r => r.id === roomId);
   if (!room) return;
   if (room.locked) { window.showToast('Bu oda kilitli!'); return; }
+  if (room.isPrivate && room.password && room.ownerId !== window.state.currentUserId && !bypassed) {
+    window.openModal('room_password', room.id);
+    return;
+  }
   window.ui.activeRoomId = room.id;
   window.progressQuest('q2');
   window.renderOverlays();
   window.saveVexonaState();
+};
+
+window.verifyRoomPassword = function(roomId) {
+  const room = window.state.rooms.find(r => r.id === roomId);
+  const inp = (document.getElementById('rp-input')?.value || '').trim();
+  if (!room) return;
+  if (inp === room.password) {
+    window.closeModal();
+    window.joinVoiceRoom(roomId, true);
+    window.showToast('🔓 Odaya giriş yapıldı!');
+  } else {
+    window.showToast('Hatalı oda şifresi!');
+  }
 };
 
 window.leaveVoiceRoom = function() {
@@ -492,6 +510,41 @@ window.adminAddQuest = function() {
   window.renderOverlays();
   window.saveVexonaState();
   window.showToast(`🌟 Etkinlik yayınlandı: ${title}`);
+};
+
+window.saveProfileEdit = function() {
+  const me = window.getMe();
+  const name = (document.getElementById('ep-name')?.value || '').trim();
+  const user = (document.getElementById('ep-user')?.value || '').trim();
+  const bio = (document.getElementById('ep-bio')?.value || '').trim();
+  if (name) me.name = name;
+  if (user) me.username = user.startsWith('@') ? user : '@' + user;
+  if (bio) me.bio = bio;
+  window.addLog('Profil bilgileri güncellendi: ' + me.name);
+  window.closeModal();
+  window.renderApp();
+  window.showToast('Profilin güncellendi ✓');
+};
+
+window.randomizeAvatar = function() {
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const me = window.getMe();
+  me.avatarConfig = {
+    skin: pick(['#fae0cb', '#f1c29b', '#e5b288', '#d9a074', '#a8724e']),
+    hairColor: pick(['#6d28d9', '#ec4899', '#0ea5e9', '#f59e0b', '#10b981', '#1e293b', '#f43f5e']),
+    hairStyle: pick(['spiky', 'long', 'bob', 'curl']),
+    eyeColor: pick(['#22d3ee', '#a855f7', '#fbbf24', '#10b981', '#ec4899']),
+    topColor: pick(['#4f46e5', '#be185d', '#0f766e', '#7c3aed', '#0f172a', '#d97706']),
+    bottomColor: '#1e293b',
+    shoeColor: pick(['#22d3ee', '#f472b6', '#fbbf24', '#a855f7']),
+    accessory: pick(['none', 'visor', 'glasses', 'headset']),
+    hat: pick(['none', 'cap', 'crown', 'beanie']),
+    wings: pick(['none', 'cyber', 'astral']),
+    aura: pick(['none', 'neon', 'solar', 'void']),
+    pose: pick(['idle', 'wave', 'hero'])
+  };
+  window.renderApp();
+  window.showToast('🎲 Yeni rastgele karakter oluşturuldu!');
 };
 
 window.approveListing = id => { const x = window.state.exchangeListings.find(l => l.id === id); if (x) { x.status = 'Onaylı'; window.addLog('İlan onaylandı: ' + x.title); window.renderOverlays(); window.saveVexonaState(); } };

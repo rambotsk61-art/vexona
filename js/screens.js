@@ -429,6 +429,7 @@ window.renderProfileScreen = function() {
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
           <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
             <button class="btn-primary" style="padding:5px 11px;font-size:11.5px;" onclick="window.setProfileSubTab('avatar')">Avatarı Düzenle</button>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:11.5px;" onclick="window.openModal('edit_profile')">✏️ Düzenle</button>
             <button class="btn-secondary" style="padding:5px 10px;font-size:11.5px;" onclick="window.openModal('security')">Güvenlik</button>
           </div>
         </div>
@@ -576,6 +577,9 @@ window.renderAvatarEditor = function(me) {
         </select>
       </div>
     </div>
-    <button class="btn-primary" onclick="window.progressQuest('q4');window.saveVexonaState();window.showToast('Avatar görünümün kaydedildi ✨')">Kaydet</button>
+    <div class="grid-2">
+      <button class="btn-secondary" onclick="window.randomizeAvatar()">🎲 Rastgele</button>
+      <button class="btn-primary" onclick="window.progressQuest('q4');window.saveVexonaState();window.showToast('Avatar görünümün kaydedildi ✨')">Kaydet</button>
+    </div>
   </div>`;
 };
