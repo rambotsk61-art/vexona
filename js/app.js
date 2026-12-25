@@ -1,0 +1,501 @@
+/* Main Application Controller & Interactive Actions for VEXONA */
+
+window.renderTopbar = function() {
+  const me = window.getMe();
+  const top = document.getElementById('topbar');
+  if (!top) return;
+  top.innerHTML = `
+    <div class="topbar-left">
+      <button class="brand-mark" onclick="window.setTab('discover')" aria-label="VEXONA Ana Sayfa">
+        ${window.VEXONA_ICONS.logo(27)}
+        <span>VEXONA</span>
+      </button>
+    </div>
+    <div class="topbar-right">
+      <button class="coin-pill" onclick="window.state.storeTab='orbs';window.setTab('store')" title="Orb Bakiyesi & Yükle">
+        ${window.VEXONA_ICONS.orb(14)}
+        <span>${me.orbs.toLocaleString('tr-TR')}</span>
+        <span class="coin-plus">+</span>
+      </button>
+      <button class="icon-btn" onclick="window.openModal('quests')" title="Görevler & Bildirimler">
+        ${window.VEXONA_ICONS.bell}
+        <span class="notif-dot"></span>
+      </button>
+      <button class="user-mini-btn" onclick="window.setTab('profile')" title="Profilim">
+        ${window.renderUserAvatar(me, 36, true)}
+        <span class="level-tiny-badge">Sv.${me.level}</span>
+      </button>
+    </div>`;
+};
+
+window.renderBottomNav = function() {
+  const nav = document.getElementById('bottom-nav');
+  if (!nav) return;
+  const unread = window.state.conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+  const items = [
+    { id: 'discover', label: 'Keşfet', icon: window.VEXONA_ICONS.discover },
+    { id: 'messages', label: 'Mesajlar', icon: window.VEXONA_ICONS.messages, badge: unread },
+    { id: 'feed', label: 'Akış', icon: window.VEXONA_ICONS.feed },
+    { id: 'store', label: 'Mağaza', icon: window.VEXONA_ICONS.store },
+    { id: 'profile', label: 'Profilim', icon: window.VEXONA_ICONS.profile }
+  ];
+  nav.innerHTML = items.map(it => `
+    <button class="nav-item ${window.state.activeTab === it.id ? 'active' : ''}" onclick="window.setTab('${it.id}')" id="nav-${it.id}">
+      ${it.icon}
+      <span>${it.label}</span>
+      ${it.badge ? `<span class="nav-badge">${it.badge}</span>` : ''}
+    </button>
+  `).join('');
+};
+
+window.renderApp = function() {
+  const sideLogo = document.getElementById('side-logo-mount');
+  if (sideLogo) sideLogo.innerHTML = window.VEXONA_ICONS.logo(36);
+  window.renderTopbar();
+  window.renderBottomNav();
+
+  const main = document.getElementById('app-main');
+  if (main) {
+    switch (window.state.activeTab) {
+      case 'messages': main.innerHTML = window.renderMessagesScreen(); break;
+      case 'feed': main.innerHTML = window.renderFeedScreen(); break;
+      case 'store': main.innerHTML = window.renderStoreScreen(); break;
+      case 'profile': main.innerHTML = window.renderProfileScreen(); break;
+      default: main.innerHTML = window.renderDiscoverScreen();
+    }
+  }
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+
+/* Navigation & Filters */
+window.setTab = function(tab) {
+  window.state.activeTab = tab;
+  window.renderApp();
+  const main = document.getElementById('app-main');
+  if (main) main.scrollTop = 0;
+};
+window.setDiscoverFilter = f => { window.state.discoverFilter = f; window.renderApp(); };
+window.setStoreTab = t => { window.state.storeTab = t; window.renderApp(); };
+window.setProfileSubTab = t => { window.state.profileSubTab = t; window.renderApp(); };
+window.setMessagesFilter = f => { window.ui.messagesFilter = f; window.renderApp(); };
+window.setAdminTab = t => { window.state.adminTab = t; window.renderOverlays(); };
+
+/* Modals */
+window.openModal = (type, payload = null) => { window.ui.modal = { type, payload }; window.renderOverlays(); };
+window.closeModal = () => { window.ui.modal = null; window.renderOverlays(); };
+window.openCategoryActionModal = catId => window.openModal('category_action', catId);
+window.openUserProfileModal = uid => window.openModal('user_profile', uid);
+window.openDirectChat = uid => window.openModal('direct_chat', uid);
+window.openSendGiftModal = (giftId, roomId = '') => window.openModal('send_gift', { giftId, roomId });
+window.openCommentsModal = pid => window.openModal('comments', pid);
+window.openAuthScreen = () => { window.state.authenticated = false; window.renderOverlays(); };
+
+window.completeAuth = function() {
+  const name = (document.getElementById('auth-name')?.value || '').trim();
+  const me = window.getMe();
+  if (name) {
+    me.name = name;
+    me.username = '@' + name.toLowerCase().replace(/[^a-z0-9_]/g, '');
+  }
+  window.state.authenticated = true;
+  window.saveVexonaState();
+  window.renderApp();
+  window.showToast('Hoş geldin, ' + me.name + '!');
+};
+
+/* Daily Reward & Quests */
+window.claimDailyReward = function() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (window.state.dailyClaimedDate === today) return;
+  const me = window.getMe();
+  me.orbs += 150;
+  me.level += 0;
+  window.state.dailyClaimedDate = today;
+  window.addTx('Günlük Giriş Ödülü', +150, 'reward');
+  window.progressQuest('q1');
+  window.renderApp();
+  window.showToast('🎁 +150 Orb hesabına eklendi!');
+};
+
+window.claimQuest = function(qid) {
+  const q = window.state.quests.find(x => x.id === qid);
+  if (!q || q.claimed || q.progress < q.target) return;
+  q.claimed = true;
+  window.getMe().orbs += q.reward;
+  window.addTx('Görev: ' + q.title, +q.reward, 'reward');
+  window.renderApp();
+  window.showToast(`+${q.reward} Orb kazandın!`);
+};
+
+/* Voice Rooms & Real-Time Matching */
+window.autoMatchRoom = function(catId = null) {
+  const pool = window.state.rooms.filter(r => !r.locked && !r.isPrivate && r.seats.some(s => !s) && (!catId || r.categoryId === catId));
+  const fallback = window.state.rooms.filter(r => !r.locked && r.seats.some(s => !s));
+  const target = pool[0] || fallback[0];
+  if (!target) {
+    window.showToast('Uygun oda bulunamadı, yeni oda açabilirsin!');
+    window.openModal('create_room', catId);
+    return;
+  }
+  window.closeModal();
+  window.joinVoiceRoom(target.id);
+  window.showToast('⚡ Eşleşme bulundu: ' + target.name);
+};
+
+window.submitCreateRoom = function() {
+  const name = (document.getElementById('cr-name')?.value || '').trim() || 'VEXONA Sesli Oda';
+  const desc = (document.getElementById('cr-desc')?.value || '').trim() || 'Keyifli sohbet ve oyun odası';
+  const catId = document.getElementById('cr-cat')?.value || 'battle_arena';
+  const maxUsers = parseInt(document.getElementById('cr-max')?.value || '8', 10);
+  const rules = (document.getElementById('cr-rules')?.value || '').trim() || 'Saygılı iletişim.';
+  const isPrivate = !!document.getElementById('cr-private')?.checked;
+  const autoMatch = !!document.getElementById('cr-match')?.checked;
+  const cat = window.getCat(catId);
+  const me = window.getMe();
+
+  const seats = Array.from({ length: maxUsers }, (_, i) => i === 0 ? { userId: me.id, micOn: true, speaking: false, muted: false } : null);
+  const room = {
+    id: 'rm_' + Date.now(), name, desc, categoryId: catId, cover: cat.img,
+    ownerId: me.id, modIds: [], maxUsers, isPrivate, password: '', autoMatch, locked: false, isNew: true,
+    rules, seats,
+    messages: [{ id: 'ms_' + Date.now(), type: 'system', text: 'Oda kuruldu! Sen oda sahibisin.' }]
+  };
+  window.state.rooms.unshift(room);
+  window.addLog(`Yeni oda açıldı: ${name}`);
+  window.closeModal();
+  window.ui.activeRoomId = room.id;
+  window.progressQuest('q2');
+  window.renderApp();
+  window.showToast('🎙️ Odan açıldı!');
+};
+
+window.joinVoiceRoom = function(roomId) {
+  const room = window.state.rooms.find(r => r.id === roomId);
+  if (!room) return;
+  if (room.locked) { window.showToast('Bu oda kilitli!'); return; }
+  window.ui.activeRoomId = room.id;
+  window.progressQuest('q2');
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+
+window.leaveVoiceRoom = function() {
+  window.ui.activeRoomId = null;
+  window.renderOverlays();
+};
+
+window.clickSeat = function(roomId, idx) {
+  const room = window.state.rooms.find(r => r.id === roomId);
+  if (!room) return;
+  const me = window.getMe();
+  const seat = room.seats[idx];
+  if (!seat) {
+    // Move from previous seat if seated
+    const prev = room.seats.findIndex(s => s && s.userId === me.id);
+    if (prev >= 0) room.seats[prev] = null;
+    room.seats[idx] = { userId: me.id, micOn: true, speaking: true, muted: false };
+    room.messages.push({ id: 'm_' + Date.now(), type: 'system', text: `${me.name} ${idx + 1}. koltuğa oturdu.` });
+    window.renderOverlays();
+    window.saveVexonaState();
+    window.showToast(`Koltuk ${idx + 1}'e oturdun`);
+  } else if (seat.userId === me.id) {
+    window.toggleMyMic(roomId);
+  } else {
+    window.openUserProfileModal(seat.userId);
+  }
+};
+
+window.standUpSeat = function(roomId) {
+  const room = window.state.rooms.find(r => r.id === roomId);
+  if (!room) return;
+  const me = window.getMe();
+  const idx = room.seats.findIndex(s => s && s.userId === me.id);
+  if (idx >= 0) {
+    room.seats[idx] = null;
+    room.messages.push({ id: 'm_' + Date.now(), type: 'system', text: `${me.name} koltuktan kalktı.` });
+    window.renderOverlays();
+    window.saveVexonaState();
+  }
+};
+
+window.toggleMyMic = async function(roomId) {
+  const room = window.state.rooms.find(r => r.id === roomId);
+  if (!room) return;
+  const me = window.getMe();
+  const seat = room.seats.find(s => s && s.userId === me.id);
+  if (!seat) {
+    window.showToast('Konuşmak için önce boş bir koltuğa otur!');
+    return;
+  }
+  if (seat.muted) { window.showToast('Oda yöneticisi mikrofonunu susturdu'); return; }
+  seat.micOn = !seat.micOn;
+  seat.speaking = seat.micOn;
+
+  // Attempt real microphone stream when turning mic on (fallback silently if unavailable)
+  if (seat.micOn && navigator.mediaDevices?.getUserMedia && !window.ui.realMicStream) {
+    try {
+      window.ui.realMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      window.showToast('🎤 Gerçek mikrofon aktif');
+    } catch {
+      window.showToast('🎤 Mikrofon simülasyonu aktif');
+    }
+  } else if (!seat.micOn && window.ui.realMicStream) {
+    window.ui.realMicStream.getTracks().forEach(t => t.stop());
+    window.ui.realMicStream = null;
+  }
+
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+
+window.sendRoomMessage = function(roomId) {
+  const input = document.getElementById('room-chat-input');
+  const text = (input?.value || '').trim();
+  if (!text) return;
+  const room = window.state.rooms.find(r => r.id === roomId);
+  if (!room) return;
+  room.messages.push({ id: 'rm_' + Date.now(), author: window.getMe().name, text });
+  if (input) input.value = '';
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+
+window.toggleEmojiPicker = function() {
+  window.ui.emojiPickerOpen = !window.ui.emojiPickerOpen;
+  window.renderOverlays();
+};
+
+window.sendRoomEmoji = function(roomId, emoji = '') {
+  const emojis = ['🔥', '🎉', '👏', '💜', '⚡', '🎧', '😂'];
+  const pick = emoji || emojis[Math.floor(Math.random() * emojis.length)];
+  const room = window.state.rooms.find(r => r.id === roomId);
+  if (!room) return;
+  room.messages.push({ id: 'rm_' + Date.now(), author: window.getMe().name, text: pick });
+  window.ui.emojiPickerOpen = false;
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+
+/* Room Moderation */
+window.saveRoomRules = id => {
+  const r = window.state.rooms.find(x => x.id === id);
+  const val = (document.getElementById('ra-rules')?.value || '').trim();
+  if (r && val) {
+    r.rules = val;
+    window.addLog(`${r.name}: oda kuralları güncellendi`);
+    window.renderOverlays();
+    window.saveVexonaState();
+    window.showToast('Oda kuralları kaydedildi');
+  }
+};
+window.toggleRoomLock = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.locked = !r.locked; window.addLog(`${r.name}: kilit ${r.locked ? 'açıldı' : 'kapatıldı'}`); window.renderOverlays(); window.saveVexonaState(); } };
+window.toggleRoomMatch = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.autoMatch = !r.autoMatch; window.renderOverlays(); window.saveVexonaState(); } };
+window.toggleRoomPrivacy = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.isPrivate = !r.isPrivate; window.renderOverlays(); window.saveVexonaState(); } };
+window.closeRoomPermanently = id => {
+  window.state.rooms = window.state.rooms.filter(x => x.id !== id);
+  window.ui.activeRoomId = null;
+  window.closeModal();
+  window.addLog(`Oda kapatıldı (${id})`);
+  window.renderApp();
+  window.showToast('Oda kapatıldı');
+};
+window.modMuteSeat = (id, idx) => { const r = window.state.rooms.find(x => x.id === id); if (r && r.seats[idx]) { r.seats[idx].muted = !r.seats[idx].muted; r.seats[idx].speaking = false; window.addLog(`Moderatör: Koltuk ${idx + 1} susturma değiştirildi`); window.renderOverlays(); window.saveVexonaState(); } };
+window.modToggleRole = (id, uid) => { const r = window.state.rooms.find(x => x.id === id); if (!r) return; r.modIds = r.modIds || []; const i = r.modIds.indexOf(uid); if (i >= 0) r.modIds.splice(i, 1); else r.modIds.push(uid); window.renderOverlays(); window.saveVexonaState(); };
+window.modKickSeat = (id, idx) => { const r = window.state.rooms.find(x => x.id === id); if (r && r.seats[idx]) { const u = window.getUser(r.seats[idx].userId); r.seats[idx] = null; r.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} koltuktan çıkarıldı.` }); window.renderOverlays(); window.saveVexonaState(); } };
+
+/* Gifts, Store & Economy */
+window.buyOrbPack = function(packId) {
+  const pk = window.VEXONA_ORB_PACKS.find(x => x.id === packId);
+  if (!pk) return;
+  window.getMe().orbs += pk.orbs;
+  window.addTx(pk.name + ' Satın Alındı', +pk.orbs, 'reward');
+  window.renderApp();
+  window.showToast(`+${pk.orbs.toLocaleString('tr-TR')} Orb yüklendi!`);
+};
+
+window.sendGift = function(giftId, targetId, roomId = '') {
+  const gift = window.VEXONA_GIFTS.find(g => g.id === giftId);
+  const me = window.getMe();
+  const target = window.getUser(targetId);
+  if (!gift) return;
+  if (me.orbs < gift.cost) {
+    window.showToast('Yetersiz Orb! Mağazadan yükleyebilirsin.');
+    return;
+  }
+  me.orbs -= gift.cost;
+  target.popularity = (target.popularity || 0) + gift.popularity;
+  target.protection = (target.protection || 0) + gift.protection;
+  target.giftsReceived = (target.giftsReceived || 0) + 1;
+  target.giftCollection = target.giftCollection || {};
+  target.giftCollection[gift.id] = (target.giftCollection[gift.id] || 0) + 1;
+  window.state.giftHistory = window.state.giftHistory || [];
+  window.state.giftHistory.unshift({ id: 'gh_' + Date.now(), from: me.name, to: target.name, name: gift.name, icon: gift.icon, cost: gift.cost, time: 'Şimdi ' + window.nowTime() });
+  window.addTx(`${target.name} ← ${gift.name}`, -gift.cost, 'spend');
+  window.progressQuest('q3');
+
+  if (roomId) {
+    const r = window.state.rooms.find(x => x.id === roomId);
+    if (r) r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: me.name, text: `${target.name} kişisine ${gift.icon} ${gift.name} gönderdi!` });
+  }
+  window.closeModal();
+  window.renderApp();
+  window.triggerGiftAnim(gift, me.name, target.name);
+};
+
+window.supportUserProtection = function(targetId) {
+  const me = window.getMe();
+  const target = window.getUser(targetId);
+  if (me.orbs < 50) { window.showToast('Yetersiz Orb!'); return; }
+  me.orbs -= 50;
+  target.protection = (target.protection || 0) + 250;
+  window.addTx(`${target.name} Koruma Desteği`, -50, 'spend');
+  window.renderApp();
+  window.showToast(`🛡️ ${target.name} kişisine +250 Koruma Puanı eklendi!`);
+};
+
+window.buyStoreItem = function(itemId) {
+  const it = window.VEXONA_STORE_ITEMS.find(x => x.id === itemId);
+  const me = window.getMe();
+  if (!it) return;
+  if (me.orbs < it.cost) { window.showToast('Yetersiz Orb bakiyesi!'); return; }
+  me.orbs -= it.cost;
+  me.inventory = me.inventory || [];
+  if (!me.inventory.includes(it.id)) me.inventory.push(it.id);
+  window.addTx('Mağaza: ' + it.name, -it.cost, 'spend');
+  window.equipStoreItem(it.id);
+};
+
+window.equipStoreItem = function(itemId) {
+  const it = window.VEXONA_STORE_ITEMS.find(x => x.id === itemId);
+  const me = window.getMe();
+  if (!it) return;
+  if (it.slot === 'frame') me.frame = it.value;
+  else me.avatarConfig[it.slot] = it.value;
+  window.progressQuest('q4');
+  window.renderApp();
+  window.showToast(`${it.name} kuşanıldı ✨`);
+};
+
+window.activateVIP = function() {
+  const me = window.getMe();
+  if (me.vip) { window.showToast('VIP üyeliğin zaten aktif!'); return; }
+  if (me.orbs < 1000) { window.showToast('VIP için 1.000 Orb gerekli!'); return; }
+  me.orbs -= 1000;
+  me.vip = true;
+  me.frame = 'gold';
+  window.addTx('VEXONA VIP PASS', -1000, 'spend');
+  window.renderApp();
+  window.showToast('👑 Tebrikler! VIP üye oldun.');
+};
+
+/* Social Actions */
+window.toggleFollow = function(uid) {
+  const me = window.getMe();
+  me.followingIds = me.followingIds || [];
+  const idx = me.followingIds.indexOf(uid);
+  if (idx >= 0) { me.followingIds.splice(idx, 1); window.showToast('Takipten çıkıldı'); }
+  else { me.followingIds.push(uid); window.showToast('Takip ediliyor!'); }
+  window.renderApp();
+};
+
+window.togglePostLike = pid => { const p = window.state.posts.find(x => x.id === pid); if (p) { p.liked = !p.liked; p.likes += p.liked ? 1 : -1; window.renderApp(); } };
+window.togglePostSave = pid => { const p = window.state.posts.find(x => x.id === pid); if (p) { p.saved = !p.saved; window.renderApp(); window.showToast(p.saved ? 'Gönderi kaydedildi' : 'Kayıttan çıkarıldı'); } };
+window.submitNewPost = function() {
+  const text = (document.getElementById('np-text')?.value || '').trim();
+  const img = document.getElementById('np-img')?.value || '';
+  if (!text) return;
+  window.state.posts.unshift({ id: 'p_' + Date.now(), userId: window.state.currentUserId, time: 'Şimdi', text, img, likes: 1, liked: true, saved: false, comments: [] });
+  window.progressQuest('q5');
+  window.closeModal();
+  window.renderApp();
+  window.showToast('Gönderin paylaşıldı!');
+};
+window.submitComment = function(pid) {
+  const inp = document.getElementById('cm-input');
+  const text = (inp?.value || '').trim();
+  if (!text) return;
+  const p = window.state.posts.find(x => x.id === pid);
+  if (p) { p.comments.push({ author: window.getMe().name, text }); window.renderOverlays(); window.saveVexonaState(); }
+};
+
+/* Direct Messages */
+window.sendDirectMessage = function(targetId) {
+  const inp = document.getElementById('dm-input');
+  const text = (inp?.value || '').trim();
+  if (!text) return;
+  let conv = window.state.conversations.find(c => c.userId === targetId);
+  if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
+  conv.request = false;
+  conv.messages.push({ from: 'me', text, time: window.nowTime() });
+  if (inp) inp.value = '';
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+
+window.blockUser = uid => {
+  if (!window.state.blockedUsers.includes(uid)) window.state.blockedUsers.push(uid);
+  window.closeModal();
+  window.showToast('Kullanıcı engellendi');
+  window.saveVexonaState();
+};
+
+/* Avatar Editor */
+window.updateAvatarCfg = (key, val) => {
+  window.getMe().avatarConfig[key] = val;
+  window.renderApp();
+};
+
+/* Game Exchange & Reports & Admin */
+window.toggleFavListing = id => { const x = window.state.exchangeListings.find(l => l.id === id); if (x) { x.fav = !x.fav; window.renderOverlays(); window.saveVexonaState(); } };
+window.submitExchangeListing = function() {
+  const title = (document.getElementById('ex-title')?.value || '').trim();
+  const category = document.getElementById('ex-cat')?.value || 'Battle Arena';
+  const price = (document.getElementById('ex-price')?.value || '').trim() || '₺500';
+  const desc = (document.getElementById('ex-desc')?.value || '').trim() || 'Koşullara uygun devir ilanı.';
+  if (!title) { window.showToast('Lütfen ilan başlığı gir'); return; }
+  const cat = window.VEXONA_CATEGORIES.find(c => c.name === category) || window.VEXONA_CATEGORIES[0];
+  window.state.exchangeListings.unshift({ id: 'ex_' + Date.now(), title, category, price, sellerId: window.state.currentUserId, img: cat.img, status: 'Onay Bekliyor', fav: false, desc });
+  window.addLog('Yeni Exchange ilanı gönderildi: ' + title);
+  window.openModal('exchange');
+  window.showToast('İlanın yönetici onayına gönderildi');
+};
+window.setSearchQuery = function(q) {
+  window.ui.searchQuery = q;
+  window.renderApp();
+  const inp = document.getElementById('discover-search');
+  if (inp) { inp.focus(); inp.setSelectionRange(q.length, q.length); }
+};
+window.setFeedFilter = f => { window.ui.feedFilter = f; window.renderApp(); };
+window.setExchangeFilter = f => { window.ui.exchangeFilter = f; window.renderOverlays(); };
+window.unblockUser = uid => {
+  window.state.blockedUsers = (window.state.blockedUsers || []).filter(id => id !== uid);
+  window.renderApp();
+  window.showToast('Kullanıcı engeli kaldırıldı');
+};
+window.adminAddGift = function() {
+  const name = (document.getElementById('adm-g-name')?.value || '').trim();
+  const icon = (document.getElementById('adm-g-icon')?.value || '💎').trim();
+  const cost = Math.max(10, parseInt(document.getElementById('adm-g-cost')?.value || '300', 10));
+  if (!name) { window.showToast('Hediye adı gerekli'); return; }
+  window.VEXONA_GIFTS.push({ id: 'g_' + Date.now(), name, icon, cost, popularity: cost * 2, protection: Math.round(cost * 0.5), desc: 'Yönetici tarafından eklendi' });
+  window.addLog(`Mağazaya yeni hediye eklendi: ${name} (${cost} Orb)`);
+  window.renderApp();
+  window.showToast(`🎁 ${name} mağazaya eklendi!`);
+};
+window.adminAddQuest = function() {
+  const title = (document.getElementById('adm-q-title')?.value || '').trim();
+  const reward = Math.max(10, parseInt(document.getElementById('adm-q-reward')?.value || '400', 10));
+  if (!title) { window.showToast('Etkinlik başlığı gerekli'); return; }
+  window.state.quests.unshift({ id: 'q_' + Date.now(), title, reward, progress: 0, target: 1, claimed: false, icon: '🌟' });
+  window.addLog(`Yeni etkinlik/görev yayınlandı: ${title}`);
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast(`🌟 Etkinlik yayınlandı: ${title}`);
+};
+
+window.approveListing = id => { const x = window.state.exchangeListings.find(l => l.id === id); if (x) { x.status = 'Onaylı'; window.addLog('İlan onaylandı: ' + x.title); window.renderOverlays(); window.saveVexonaState(); } };
+window.reportContent = (target, reason) => { window.state.reports.unshift({ id: 'rep_' + Date.now(), target, reason, status: 'İnceleniyor', date: 'Şimdi ' + window.nowTime() }); window.addLog(`Şikâyet alındı: ${target}`); window.showToast('🚩 Şikâyetin moderasyon ekibine iletildi'); window.saveVexonaState(); };
+window.resolveReport = id => { window.state.reports = window.state.reports.filter(r => r.id !== id); window.renderOverlays(); window.saveVexonaState(); window.showToast('Şikâyet çözüldü'); };
+
+document.addEventListener('DOMContentLoaded', () => window.renderApp());

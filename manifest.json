@@ -1,0 +1,10 @@
+{
+  "name": "VEXONA — Sosyal Sesli Sohbet & Oyun Topluluğu",
+  "short_name": "VEXONA",
+  "description": "Yeni nesil sesli sohbet odaları, oyun toplulukları, kişiselleştirilebilir avatarlar, dijital hediyeler ve Game Exchange platformu.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070913",
+  "theme_color": "#7c3aed",
+  "orientation": "portrait"
+}

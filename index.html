@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="VEXONA — Yeni nesil sosyal keşif, sesli sohbet odaları, oyun toplulukları, kişiselleştirilebilir avatarlar, dijital hediyeler ve Game Exchange platformu." />
+  <meta name="theme-color" content="#7c3aed" />
+  <title>VEXONA — Sosyal Keşif, Sesli Sohbet & Oyun Topluluğu</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='11' fill='%237c3aed'/%3E%3Cellipse cx='20' cy='20' rx='17' ry='6.5' transform='rotate(-24 20 20)' stroke='%2322d3ee' stroke-width='2.6' fill='none'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/app.css" />
+</head>
+<body>
+  <div class="desktop-backdrop">
+    <!-- Desktop Info Side Panel (Hidden on mobile) -->
+    <aside class="desktop-side-info" aria-label="VEXONA Platform Özeti">
+      <div class="side-brand-card">
+        <div class="side-logo-row">
+          <div id="side-logo-mount"></div>
+          <div>
+            <div style="font-family:var(--font-display);font-size:20px;font-weight:700;color:#fff;letter-spacing:0.04em;">VEXONA</div>
+            <div style="font-size:11.5px;color:var(--accent-cyan);font-weight:600;">Sosyal • Sesli Sohbet • Oyun</div>
+          </div>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-secondary);line-height:1.5;">
+          Özgün koyu neon tasarım, yuvarlak koltuklu gerçek zamanlı sesli odalar, kişiselleştirilebilir avatarlar, dijital hediyeler ve Game Exchange pazarı.
+        </p>
+        <div class="side-feature-list">
+          <div class="side-feature-item"><span class="side-dot"></span>10 özgün oyun kategorisi + Otomatik Eşleş</div>
+          <div class="side-feature-item"><span class="side-dot"></span>Ses animasyonlu yuvarlak koltuklu odalar</div>
+          <div class="side-feature-item"><span class="side-dot"></span>Oda sahibi, moderatör yetkileri & şikâyet kaydı</div>
+          <div class="side-feature-item"><span class="side-dot"></span>Orb cüzdanı, animasyonlu hediyeler & VIP</div>
+          <div class="side-feature-item"><span class="side-dot"></span>Popülerlik + ayrı Koruma Puanı sistemi</div>
+          <div class="side-feature-item"><span class="side-dot"></span>Game Exchange & Yönetici Paneli</div>
+        </div>
+      </div>
+
+      <div class="side-brand-card" style="display:flex;flex-direction:column;gap:9px;">
+        <div style="font-family:var(--font-display);font-size:13.5px;font-weight:700;color:#fff;">Hızlı Erişim</div>
+        <button class="side-quick-btn" onclick="window.openModal('exchange')"><span>🔄 Game Exchange Pazarı</span><span>→</span></button>
+        <button class="side-quick-btn" onclick="window.openModal('quests')"><span>🎯 Günlük Görevler & Ödüller</span><span>→</span></button>
+        <button class="side-quick-btn" onclick="window.openModal('admin')"><span>🛡️ Yönetici Paneli</span><span>→</span></button>
+        <button class="side-quick-btn" onclick="window.openAuthScreen()"><span>🔐 Giriş / Kayıt Ekranı</span><span>→</span></button>
+        <button class="side-quick-btn" style="border-color:rgba(244,63,94,0.35);background:rgba(244,63,94,0.08);" onclick="window.resetVexonaState()"><span>↺ Demo Verilerini Sıfırla</span><span>•</span></button>
+      </div>
+    </aside>
+
+    <!-- Main Mobile-First App Shell -->
+    <div class="app-shell" id="app-shell">
+      <div class="toast-container" id="toast-container"></div>
+      <header class="topbar" id="topbar"></header>
+      <main class="app-main" id="app-main"></main>
+      <nav class="bottom-nav" id="bottom-nav" aria-label="Ana navigasyon"></nav>
+      <div id="overlay-root"></div>
+    </div>
+  </div>
+
+  <script src="js/avatar.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/screens.js"></script>
+  <script src="js/modals.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

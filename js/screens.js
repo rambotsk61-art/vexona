@@ -1,0 +1,581 @@
+/* 5 Primary Tab Screens for VEXONA: Discover, Messages, Feed, Store, Profile */
+
+window.renderDiscoverScreen = function() {
+  const me = window.getMe();
+  const today = new Date().toISOString().slice(0, 10);
+  const dailyReady = window.state.dailyClaimedDate !== today;
+
+  // Sort popular users based on active filter
+  const users = [...window.state.users].filter(u => u.id !== me.id || true);
+  if (window.state.discoverFilter === 'weekly') {
+    users.sort((a, b) => (b.popularity + b.protection) - (a.popularity + a.protection));
+  } else if (window.state.discoverFilter === 'gifted') {
+    users.sort((a, b) => (b.giftsReceived || 0) - (a.giftsReceived || 0));
+  } else {
+    users.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+  }
+
+  const q = (window.ui.searchQuery || '').trim().toLowerCase();
+  const activeRooms = window.state.rooms.filter(r => !r.locked && (!q || r.name.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q)));
+  const newRooms = window.state.rooms.filter(r => r.isNew && (!q || r.name.toLowerCase().includes(q)));
+  const visibleCats = q ? window.VEXONA_CATEGORIES.filter(c => c.name.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q)) : window.VEXONA_CATEGORIES;
+  const visibleUsers = q ? users.filter(u => u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) : users;
+  const recommended = window.state.users.filter(u => u.id !== me.id && !(me.followingIds || []).includes(u.id) && !(window.state.blockedUsers || []).includes(u.id)).slice(0, 3);
+
+  return `
+  <div class="screen-pad">
+    <!-- Search Bar -->
+    <div style="display:flex;align-items:center;gap:8px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-pill);padding:7px 12px;">
+      <span style="opacity:0.7;">🔍</span>
+      <input id="discover-search" type="text" placeholder="Oda, kategori veya kullanıcı ara..." value="${window.esc(window.ui.searchQuery || '')}" oninput="window.setSearchQuery(this.value)" style="flex:1;font-size:12.5px;color:#fff;background:transparent;" />
+      ${q ? `<button style="font-size:12px;color:var(--text-muted);" onclick="window.setSearchQuery('')">✕</button>` : ''}
+    </div>
+
+    <!-- Daily Reward Hero Banner -->
+    <section class="daily-banner">
+      <div style="min-width:0;z-index:2;">
+        <div class="daily-banner-title">${dailyReady ? '🎁 Günlük Ödülün Hazır!' : '🔥 Günlük Seri Aktif!'}</div>
+        <div class="daily-banner-sub">${dailyReady ? 'Bugün giriş yaptın — +150 Orb ve 120 XP kazan.' : 'Yarın tekrar gel, ödül katlanarak büyüsün.'}</div>
+      </div>
+      ${dailyReady
+        ? `<button class="btn-gold" onclick="window.claimDailyReward()">Al (+150)</button>`
+        : `<button class="btn-secondary" onclick="window.openModal('quests')">Görevler</button>`
+      }
+    </section>
+
+    <!-- Quick Action Shortcuts -->
+    <section class="quick-row">
+      <button class="quick-chip" onclick="window.openModal('create_room')">
+        <div class="quick-chip-icon" style="background:rgba(139,92,246,0.22);color:#ddd6fe;">➕</div>
+        Oda Aç
+      </button>
+      <button class="quick-chip" onclick="window.autoMatchRoom()">
+        <div class="quick-chip-icon" style="background:rgba(34,211,238,0.18);color:#a5f3fc;">⚡</div>
+        Eşleş
+      </button>
+      <button class="quick-chip" onclick="window.openModal('exchange')">
+        <div class="quick-chip-icon" style="background:rgba(245,158,11,0.18);color:#fde68a;">🔄</div>
+        Exchange
+      </button>
+      <button class="quick-chip" onclick="window.openModal('quests')">
+        <div class="quick-chip-icon" style="background:rgba(16,185,129,0.18);color:#6ee7b7;">🎯</div>
+        Görevler
+      </button>
+    </section>
+
+    <!-- Popular Users Section -->
+    <section>
+      <div class="section-header">
+        <h2 class="section-title">🌟 Popüler Kullanıcılar</h2>
+      </div>
+      <div class="pill-tabs">
+        <button class="pill-tab ${window.state.discoverFilter === 'daily' ? 'active' : ''}" onclick="window.setDiscoverFilter('daily')">Günün Popülerleri</button>
+        <button class="pill-tab ${window.state.discoverFilter === 'weekly' ? 'active' : ''}" onclick="window.setDiscoverFilter('weekly')">Haftanın Liderleri</button>
+        <button class="pill-tab ${window.state.discoverFilter === 'gifted' ? 'active' : ''}" onclick="window.setDiscoverFilter('gifted')">En Çok Hediye Alan</button>
+      </div>
+      <div class="h-scroll">
+        ${visibleUsers.length ? visibleUsers.slice(0, 6).map((u, idx) => `
+          <div class="pop-card" onclick="window.openUserProfileModal('${u.id}')">
+            <span class="rank-ribbon">#${idx + 1}</span>
+            ${window.renderUserAvatar(u, 48, true)}
+            <div class="pop-name">${window.esc(u.name)}</div>
+            <div class="pop-meta">
+              <span style="color:#a5f3fc;font-weight:700;">Sv.${u.level}</span>
+              <span>•</span>
+              <span>${window.state.discoverFilter === 'gifted' ? '🎁 ' + u.giftsReceived : '🔥 ' + window.formatNum(u.popularity)}</span>
+            </div>
+          </div>
+        `).join('') : `<div class="list-card" style="width:100%;"><span style="color:var(--text-secondary);font-size:12px;">Aramanla eşleşen kullanıcı bulunamadı.</span></div>`}
+      </div>
+    </section>
+
+    <!-- 10 Game-Themed Categories Bento Grid -->
+    <section>
+      <div class="section-header">
+        <h2 class="section-title">🎮 Oyun & Topluluk Kategorileri</h2>
+        <span class="badge-pill cyan">${visibleCats.length} Dünya</span>
+      </div>
+      <div class="category-bento">
+        ${visibleCats.length ? visibleCats.map(cat => `
+          <button class="cat-card ${q ? '' : cat.layout}" onclick="window.openCategoryActionModal('${cat.id}')">
+            <img src="${cat.img}" alt="${window.esc(cat.name)}" loading="lazy" />
+            <div class="cat-overlay"></div>
+            <div class="cat-content">
+              <div class="cat-badge">${cat.emoji} ${cat.activeRooms} oda</div>
+              <div class="cat-title">${window.esc(cat.name)}</div>
+              <div class="cat-sub">${window.esc(cat.sub)}</div>
+            </div>
+          </button>
+        `).join('') : `<div class="list-card" style="grid-column:span 2;"><span style="color:var(--text-secondary);font-size:12px;">Aramanla eşleşen kategori bulunamadı.</span></div>`}
+      </div>
+    </section>
+
+    <!-- Active Voice Chat Rooms -->
+    <section>
+      <div class="section-header">
+        <h2 class="section-title">🎙️ En Aktif Sesli Odalar</h2>
+        <button class="section-link" onclick="window.openModal('create_room')">+ Oda Aç</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${activeRooms.map(room => window.renderRoomCard(room)).join('')}
+      </div>
+    </section>
+
+    <!-- New Rooms Strip -->
+    ${newRooms.length ? `
+    <section>
+      <div class="section-header">
+        <h2 class="section-title">✨ Yeni Açılan Odalar</h2>
+      </div>
+      <div class="h-scroll">
+        ${newRooms.map(r => `
+          <div class="room-card" style="min-width:228px;scroll-snap-align:start;" onclick="window.joinVoiceRoom('${r.id}')">
+            <div class="room-card-cover" style="height:74px;">
+              <img src="${r.cover}" alt="${window.esc(r.name)}" />
+              <span class="room-live-tag" style="background:rgba(16,185,129,0.9);">YENİ</span>
+            </div>
+            <div class="room-card-body">
+              <div class="room-title" style="font-size:13px;">${window.esc(r.name)}</div>
+              <div class="room-desc">${window.esc(r.desc)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </section>` : ''}
+
+    <!-- Recommended Friends -->
+    <section>
+      <div class="section-header">
+        <h2 class="section-title">🤝 Önerilen Arkadaşlar</h2>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${recommended.length ? recommended.map(u => `
+          <div class="list-card">
+            <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
+              ${window.renderUserAvatar(u, 42, true)}
+              <div style="min-width:0;">
+                <div class="list-card-title">${window.esc(u.name)} <span class="badge-pill">Sv.${u.level}</span></div>
+                <div class="list-card-sub">${window.esc(u.bio)}</div>
+              </div>
+            </div>
+            <button class="btn-primary" style="padding:6px 12px;font-size:11.5px;" onclick="window.toggleFollow('${u.id}')">Takip Et</button>
+          </div>
+        `).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12.5px;">Tüm önerilen kullanıcıları takip ediyorsun!</span></div>`}
+      </div>
+    </section>
+
+    <!-- Footer shortcuts for Exchange & Admin -->
+    <section style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <button class="list-card" style="justify-content:center;gap:8px;cursor:pointer;" onclick="window.openModal('exchange')">
+        <span>🔄</span><span style="font-weight:700;font-size:12.5px;">Game Exchange</span>
+      </button>
+      <button class="list-card" style="justify-content:center;gap:8px;cursor:pointer;" onclick="window.openModal('admin')">
+        <span>🛡️</span><span style="font-weight:700;font-size:12.5px;">Yönetici Paneli</span>
+      </button>
+    </section>
+  </div>`;
+};
+
+window.renderRoomCard = function(room) {
+  const cat = window.getCat(room.categoryId);
+  const seated = room.seats.filter(Boolean);
+  const emptyCount = room.maxUsers - seated.length;
+  return `
+    <div class="room-card" onclick="window.joinVoiceRoom('${room.id}')">
+      <div class="room-card-cover">
+        <img src="${room.cover}" alt="${window.esc(room.name)}" />
+        <span class="room-live-tag"><span class="live-pulse"></span>CANLI</span>
+        <span class="room-count-tag">👥 ${seated.length}/${room.maxUsers} • ${emptyCount} boş</span>
+      </div>
+      <div class="room-card-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div class="room-title">${room.isPrivate ? '🔒 ' : ''}${window.esc(room.name)}</div>
+          <span class="badge-pill">${cat.emoji} ${window.esc(cat.name)}</span>
+        </div>
+        <div class="room-desc">${window.esc(room.desc)}</div>
+        <div class="room-footer">
+          <div class="avatar-stack">
+            ${seated.slice(0, 4).map(s => window.renderUserAvatar(window.getUser(s.userId), 26, false)).join('')}
+          </div>
+          <span style="font-size:11.5px;font-weight:700;color:var(--accent-cyan);">Odaya Katıl →</span>
+        </div>
+      </div>
+    </div>`;
+};
+
+/* 2. MESSAGES SCREEN */
+window.renderMessagesScreen = function() {
+  const me = window.getMe();
+  const filter = window.ui.messagesFilter || 'chats';
+  const convs = window.state.conversations.filter(c => filter === 'requests' ? c.request : !c.request);
+  const friends = window.state.users.filter(u => u.id !== me.id && (me.followingIds || []).includes(u.id));
+
+  return `
+  <div class="screen-pad">
+    <div class="section-header" style="margin-bottom:0;">
+      <h1 class="section-title" style="font-size:18px;">💬 Mesajlar</h1>
+      <span class="badge-pill emerald">${window.state.users.filter(u => u.online).length} Çevrimiçi</span>
+    </div>
+
+    <div class="pill-tabs" style="margin-bottom:2px;">
+      <button class="pill-tab ${filter === 'chats' ? 'active' : ''}" onclick="window.setMessagesFilter('chats')">Sohbetler</button>
+      <button class="pill-tab ${filter === 'requests' ? 'active' : ''}" onclick="window.setMessagesFilter('requests')">İstekler (${window.state.conversations.filter(c => c.request).length})</button>
+      <button class="pill-tab ${filter === 'friends' ? 'active' : ''}" onclick="window.setMessagesFilter('friends')">Takip Edilenler</button>
+    </div>
+
+    ${filter === 'friends' ? `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${friends.length ? friends.map(u => `
+          <div class="list-card">
+            <div class="list-card-left">
+              <div style="position:relative;">
+                ${window.renderUserAvatar(u, 44, true)}
+                <span style="position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;background:${u.online ? '#10b981' : '#64748b'};border:2px solid var(--bg-surface);"></span>
+              </div>
+              <div>
+                <div class="list-card-title">${window.esc(u.name)}</div>
+                <div class="list-card-sub">${u.online ? 'Çevrimiçi' : 'Son görülme yakın zamanda'}</div>
+              </div>
+            </div>
+            <button class="btn-primary" style="padding:7px 12px;font-size:12px;" onclick="window.openDirectChat('${u.id}')">Yaz</button>
+          </div>
+        `).join('') : `<div class="list-card"><span style="color:var(--text-secondary);">Henüz kimseyi takip etmiyorsun.</span></div>`}
+      </div>
+    ` : `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${convs.length ? convs.map(c => {
+          const u = window.getUser(c.userId);
+          const last = c.messages[c.messages.length - 1] || { text: '', time: '' };
+          return `
+            <div class="list-card" style="cursor:pointer;" onclick="window.openDirectChat('${u.id}')">
+              <div class="list-card-left" style="flex:1;">
+                <div style="position:relative;">
+                  ${window.renderUserAvatar(u, 46, true)}
+                  <span style="position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;background:${u.online ? '#10b981' : '#64748b'};border:2px solid var(--bg-surface);"></span>
+                </div>
+                <div style="min-width:0;flex:1;">
+                  <div class="list-card-title">${window.esc(u.name)} <span style="font-size:10.5px;color:var(--text-muted);font-weight:500;margin-left:auto;">${window.esc(last.time)}</span></div>
+                  <div class="list-card-sub">${last.from === 'me' ? '✓✓ ' : ''}${window.esc(last.text)}</div>
+                </div>
+              </div>
+              ${c.unread ? `<span class="badge-pill rose">${c.unread}</span>` : ''}
+            </div>
+          `;
+        }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);">Bu bölümde mesaj bulunmuyor.</span></div>`}
+      </div>
+    `}
+  </div>`;
+};
+
+/* 3. SOCIAL FEED SCREEN */
+window.renderFeedScreen = function() {
+  const me = window.getMe();
+  const ftab = window.ui.feedFilter || 'all';
+  const blocked = window.state.blockedUsers || [];
+  let posts = window.state.posts.filter(p => !blocked.includes(p.userId));
+  if (ftab === 'popular') {
+    posts = [...posts].sort((a, b) => b.likes - a.likes);
+  } else if (ftab === 'saved') {
+    posts = posts.filter(p => p.saved);
+  }
+
+  return `
+  <div class="screen-pad">
+    <div class="section-header" style="margin-bottom:0;">
+      <h1 class="section-title" style="font-size:18px;">📰 Sosyal Akış</h1>
+      <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openModal('new_post')">+ Paylaş</button>
+    </div>
+
+    <div class="pill-tabs" style="margin-bottom:2px;">
+      <button class="pill-tab ${ftab === 'all' ? 'active' : ''}" onclick="window.setFeedFilter('all')">Keşfet</button>
+      <button class="pill-tab ${ftab === 'popular' ? 'active' : ''}" onclick="window.setFeedFilter('popular')">Popüler</button>
+      <button class="pill-tab ${ftab === 'saved' ? 'active' : ''}" onclick="window.setFeedFilter('saved')">Kayıtlılar</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      ${posts.length ? posts.map(p => {
+        const u = window.getUser(p.userId);
+        const isFollowing = (me.followingIds || []).includes(u.id);
+        return `
+        <article class="post-card">
+          <div class="post-header">
+            <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
+              ${window.renderUserAvatar(u, 38, true)}
+              <div>
+                <div class="list-card-title" style="font-size:13px;">${window.esc(u.name)} <span class="badge-pill">Sv.${u.level}</span></div>
+                <div class="list-card-sub">${window.esc(p.time)}</div>
+              </div>
+            </div>
+            ${u.id !== me.id ? `<button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:5px 10px;font-size:11px;" onclick="window.toggleFollow('${u.id}')">${isFollowing ? 'Takipte' : 'Takip Et'}</button>` : ''}
+          </div>
+          <p class="post-text">${window.esc(p.text)}</p>
+          ${p.img ? `<img class="post-img" src="${p.img}" alt="Gönderi görseli" loading="lazy" />` : ''}
+          <div class="post-actions">
+            <button class="post-action-btn ${p.liked ? 'active' : ''}" onclick="window.togglePostLike('${p.id}')">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
+            <button class="post-action-btn" onclick="window.openCommentsModal('${p.id}')">💬 ${p.comments.length}</button>
+            <button class="post-action-btn ${p.saved ? 'saved' : ''}" onclick="window.togglePostSave('${p.id}')">${p.saved ? '🔖 Kayıtlı' : '📑 Kaydet'}</button>
+            <button class="post-action-btn" onclick="window.reportContent('${window.esc(u.username)}','Gönderi şikâyeti')">🚩</button>
+          </div>
+        </article>`;
+      }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12.5px;">${ftab === 'saved' ? 'Henüz kaydettiğin bir gönderi yok.' : 'Bu sekmede gösterilecek gönderi yok.'}</span></div>`}
+    </div>
+  </div>`;
+};
+
+/* 4. STORE SCREEN */
+window.renderStoreScreen = function() {
+  const me = window.getMe();
+  const tab = window.state.storeTab || 'gifts';
+
+  return `
+  <div class="screen-pad">
+    <div class="section-header" style="margin-bottom:0;">
+      <h1 class="section-title" style="font-size:18px;">🛍️ Mağaza</h1>
+      <span class="coin-pill">${window.VEXONA_ICONS.orb(14)} ${me.orbs.toLocaleString('tr-TR')}</span>
+    </div>
+
+    <div class="pill-tabs" style="margin-bottom:2px;">
+      <button class="pill-tab ${tab === 'orbs' ? 'active' : ''}" onclick="window.setStoreTab('orbs')">Orb Paketleri</button>
+      <button class="pill-tab ${tab === 'gifts' ? 'active' : ''}" onclick="window.setStoreTab('gifts')">Dijital Hediyeler</button>
+      <button class="pill-tab ${tab === 'avatar' ? 'active' : ''}" onclick="window.setStoreTab('avatar')">Avatar & Efekt</button>
+      <button class="pill-tab ${tab === 'vip' ? 'active' : ''}" onclick="window.setStoreTab('vip')">VIP Üyelik</button>
+    </div>
+
+    ${tab === 'orbs' ? `
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        ${window.VEXONA_ORB_PACKS.map(pk => `
+          <div class="list-card" style="padding:13px;">
+            <div class="list-card-left">
+              <div style="width:42px;height:42px;border-radius:14px;background:rgba(245,158,11,0.16);display:flex;align-items:center;justify-content:center;">${window.VEXONA_ICONS.orb(24)}</div>
+              <div>
+                <div class="list-card-title">${window.esc(pk.name)} ${pk.tag ? `<span class="badge-pill amber">${pk.tag}</span>` : ''}</div>
+                <div class="list-card-sub" style="color:#fde68a;font-weight:700;">${pk.orbs.toLocaleString('tr-TR')} Orb <span style="color:#6ee7b7;">${pk.bonus}</span></div>
+              </div>
+            </div>
+            <button class="btn-gold" style="padding:7px 13px;font-size:12px;" onclick="window.buyOrbPack('${pk.id}')">${pk.price}</button>
+          </div>
+        `).join('')}
+        <p style="font-size:11px;color:var(--text-muted);text-align:center;">Demo ortamı: Satın alma işlemleri sunucu doğrulama akışını simüle ederek bakiyeye anında eklenir.</p>
+      </div>
+    ` : tab === 'gifts' ? `
+      <div class="grid-2">
+        ${window.VEXONA_GIFTS.map(g => `
+          <div class="store-card">
+            <div style="font-size:36px;line-height:1.1;filter:drop-shadow(0 0 12px rgba(251,191,36,0.45));">${g.icon}</div>
+            <div style="font-weight:700;font-size:13px;">${window.esc(g.name)}</div>
+            <div style="font-size:11px;color:var(--text-secondary);">${window.esc(g.desc)}</div>
+            <div class="store-price-tag">${window.VEXONA_ICONS.orb(13)} ${g.cost}</div>
+            <button class="btn-primary" style="width:100%;padding:6px 10px;font-size:11.5px;margin-top:4px;" onclick="window.openSendGiftModal('${g.id}')">Hediye Gönder</button>
+          </div>
+        `).join('')}
+      </div>
+    ` : tab === 'avatar' ? `
+      <div class="grid-2">
+        ${window.VEXONA_STORE_ITEMS.map(it => {
+          const owned = (me.inventory || []).includes(it.id);
+          return `
+            <div class="store-card ${owned ? 'owned' : ''}">
+              <span class="badge-pill" style="position:absolute;top:7px;right:7px;">${it.category}</span>
+              <div style="font-size:32px;margin-top:6px;">${it.icon}</div>
+              <div style="font-weight:700;font-size:12.5px;">${window.esc(it.name)}</div>
+              <div class="store-price-tag">${owned ? '<span style="color:#6ee7b7;">Envanterde</span>' : `${window.VEXONA_ICONS.orb(13)} ${it.cost}`}</div>
+              ${owned
+                ? `<button class="btn-secondary" style="width:100%;padding:6px;font-size:11.5px;" onclick="window.equipStoreItem('${it.id}')">Kuşan</button>`
+                : `<button class="btn-primary" style="width:100%;padding:6px;font-size:11.5px;" onclick="window.buyStoreItem('${it.id}')">Satın Al</button>`
+              }
+            </div>`;
+        }).join('')}
+      </div>
+    ` : `
+      <div class="daily-banner" style="flex-direction:column;align-items:flex-start;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+          <div class="daily-banner-title" style="font-size:18px;">👑 VEXONA VIP PASS</div>
+          <span class="badge-pill amber">${me.vip ? 'AKTİF' : 'Aylık'}</span>
+        </div>
+        <div style="font-size:12.5px;color:#e2e8f0;line-height:1.5;">
+          • Profilde özel altın çerçeve ve VIP rozeti<br/>
+          • Sesli odalarda öncelikli eşleşme ve animasyonlu giriş<br/>
+          • Her gün ekstra +100 Orb ve %20 hediye puan bonusu<br/>
+          • Özel avatar efektlerine sınırsız erişim
+        </div>
+        <button class="btn-gold" style="width:100%;" onclick="window.activateVIP()">${me.vip ? 'VIP Üyeliğin Aktif ✓' : 'VIP Ol — 1.000 Orb'}</button>
+      </div>
+    `}
+  </div>`;
+};
+
+/* 5. PROFILE SCREEN */
+window.renderProfileScreen = function() {
+  const me = window.getMe();
+  const sub = window.state.profileSubTab || 'overview';
+  const giftEntries = Object.entries(me.giftCollection || {});
+  const popPct = Math.min(100, Math.round((me.popularity % 20000) / 200));
+  const proPct = Math.min(100, Math.round((me.protection % 10000) / 100));
+
+  return `
+  <div class="screen-pad">
+    <section class="profile-hero">
+      <div class="profile-dual-visual">
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${window.renderUserAvatar(me, 54, true)}
+            <div style="min-width:0;">
+              <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
+                ${window.esc(me.name)} ${me.vip ? '<span class="badge-pill amber">VIP</span>' : ''}
+              </div>
+              <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(me.username)} • Sv.${me.level}</div>
+            </div>
+          </div>
+          <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
+          <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+            <button class="btn-primary" style="padding:5px 11px;font-size:11.5px;" onclick="window.setProfileSubTab('avatar')">Avatarı Düzenle</button>
+            <button class="btn-secondary" style="padding:5px 10px;font-size:11.5px;" onclick="window.openModal('security')">Güvenlik</button>
+          </div>
+        </div>
+        <div class="avatar-showcase" title="Özgün Dijital Karakterin" onclick="window.setProfileSubTab('avatar')" style="cursor:pointer;">
+          ${window.renderAvatarSVG(me.avatarConfig, 'full')}
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-box"><div class="stat-val">${window.formatNum(me.followers)}</div><div class="stat-lbl">Takipçi</div></div>
+        <div class="stat-box"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
+        <div class="stat-box"><div class="stat-val">${me.giftsReceived}</div><div class="stat-lbl">Hediye</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#fde68a;">${window.formatNum(me.orbs)}</div><div class="stat-lbl">Orb</div></div>
+      </div>
+
+      <!-- Separate Popularity & Protection Score Meters -->
+      <div class="score-dual">
+        <div class="score-meter">
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;">
+            <span style="color:#f472b6;">🔥 Popülerlik</span>
+            <span>${me.popularity.toLocaleString('tr-TR')}</span>
+          </div>
+          <div class="meter-track"><div class="meter-fill" style="width:${popPct}%;background:var(--grad-rose);"></div></div>
+        </div>
+        <div class="score-meter">
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;">
+            <span style="color:#22d3ee;">🛡️ Koruma</span>
+            <span>${me.protection.toLocaleString('tr-TR')}</span>
+          </div>
+          <div class="meter-track"><div class="meter-fill" style="width:${proPct}%;background:var(--grad-shield);"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="pill-tabs" style="margin-bottom:2px;">
+      <button class="pill-tab ${sub === 'overview' ? 'active' : ''}" onclick="window.setProfileSubTab('overview')">Genel</button>
+      <button class="pill-tab ${sub === 'avatar' ? 'active' : ''}" onclick="window.setProfileSubTab('avatar')">Avatar Atölyesi</button>
+      <button class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setProfileSubTab('gifts')">Hediyeler</button>
+      <button class="pill-tab ${sub === 'badges' ? 'active' : ''}" onclick="window.setProfileSubTab('badges')">Rozetler</button>
+      <button class="pill-tab ${sub === 'wallet' ? 'active' : ''}" onclick="window.setProfileSubTab('wallet')">Cüzdan</button>
+    </div>
+
+    ${sub === 'avatar' ? window.renderAvatarEditor(me) :
+      sub === 'gifts' ? `
+        <div class="grid-3">
+          ${giftEntries.map(([gid, count]) => {
+            const g = window.VEXONA_GIFTS.find(x => x.id === gid) || { icon: '🎁', name: gid };
+            return `<div class="store-card" style="padding:10px;"><div style="font-size:28px;">${g.icon}</div><div style="font-size:11px;font-weight:700;">${window.esc(g.name)}</div><span class="badge-pill amber">x${count}</span></div>`;
+          }).join('')}
+        </div>
+        <div style="margin-top:6px;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:7px;">Son Hediye Geçmişi</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            ${(window.state.giftHistory || []).length ? window.state.giftHistory.slice(0, 6).map(gh => `
+              <div class="list-card" style="padding:8px 11px;">
+                <div class="list-card-left"><span style="font-size:18px;">${gh.icon}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(gh.from)} → ${window.esc(gh.to)}</div><div class="list-card-sub">${window.esc(gh.name)} • ${window.esc(gh.time)}</div></div></div>
+                <span style="font-size:11.5px;font-weight:700;color:#fde68a;">${gh.cost} Orb</span>
+              </div>
+            `).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz hediye gönderimi yok.</span></div>`}
+          </div>
+        </div>
+      ` :
+      sub === 'badges' ? `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${(me.badges || []).map(b => `<div class="list-card"><div class="list-card-title">${window.esc(b)}</div><span class="badge-pill emerald">Kazanıldı</span></div>`).join('')}
+        </div>
+      ` :
+      sub === 'wallet' ? `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn-gold" style="width:100%;" onclick="window.state.storeTab='orbs';window.setTab('store')">+ Orb Yükle</button>
+          ${window.state.transactions.slice(0, 8).map(tx => `
+            <div class="list-card">
+              <div><div class="list-card-title" style="font-size:12.5px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div>
+              <span style="font-weight:800;color:${tx.amount >= 0 ? '#6ee7b7' : '#fda4af'};">${tx.amount >= 0 ? '+' : ''}${tx.amount} Orb</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('quests')"><div class="list-card-left"><span>🎯</span><div><div class="list-card-title">Günlük Görevler & Etkinlikler</div><div class="list-card-sub">${window.state.quests.filter(q => q.claimed).length}/${window.state.quests.length} tamamlandı</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('exchange')"><div class="list-card-left"><span>🔄</span><div><div class="list-card-title">GAME EXCHANGE Pazarı</div><div class="list-card-sub">Güvenli ilan panosu (${window.state.exchangeListings.length} ilan)</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('admin')"><div class="list-card-left"><span>🛡️</span><div><div class="list-card-title">Yönetici Paneli</div><div class="list-card-sub">Kullanıcı, oda, mağaza ve şikâyet yönetimi</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openAuthScreen()"><div class="list-card-left"><span>🔐</span><div><div class="list-card-title">Hesap & Giriş Değiştir</div><div class="list-card-sub">E-posta ve telefon doğrulama</div></div></div><span>→</span></button>
+        </div>
+      `
+    }
+  </div>`;
+};
+
+window.renderAvatarEditor = function(me) {
+  const cfg = me.avatarConfig;
+  const hairColors = ['#6d28d9', '#ec4899', '#0ea5e9', '#f59e0b', '#10b981', '#1e293b', '#f43f5e'];
+  const topColors = ['#4f46e5', '#be185d', '#0f766e', '#7c3aed', '#0f172a', '#d97706'];
+  const skins = ['#fae0cb', '#f1c29b', '#e5b288', '#d9a074', '#a8724e'];
+
+  return `
+  <div class="post-card" style="gap:12px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div class="section-title">🧑‍🎤 Dijital Karakter Atölyesi</div>
+      <span class="badge-pill cyan">Canlı Önizleme</span>
+    </div>
+    <div style="display:flex;justify-content:center;">
+      <div class="avatar-showcase" style="width:146px;height:172px;">${window.renderAvatarSVG(cfg, 'full')}</div>
+    </div>
+
+    <div class="field"><label>Ten Tonu</label>
+      <div class="swatch-row">${skins.map(c => `<button class="swatch ${cfg.skin === c ? 'active' : ''}" style="background:${c};" onclick="window.updateAvatarCfg('skin','${c}')"></button>`).join('')}</div>
+    </div>
+    <div class="field"><label>Saç Rengi</label>
+      <div class="swatch-row">${hairColors.map(c => `<button class="swatch ${cfg.hairColor === c ? 'active' : ''}" style="background:${c};" onclick="window.updateAvatarCfg('hairColor','${c}')"></button>`).join('')}</div>
+    </div>
+    <div class="field"><label>Üst Kıyafet Rengi</label>
+      <div class="swatch-row">${topColors.map(c => `<button class="swatch ${cfg.topColor === c ? 'active' : ''}" style="background:${c};" onclick="window.updateAvatarCfg('topColor','${c}')"></button>`).join('')}</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field"><label>Saç Modeli</label>
+        <select onchange="window.updateAvatarCfg('hairStyle', this.value)">
+          ${[['spiky','Dikenli'],['long','Uzun'],['bob','Kısa Bob'],['curl','Bukle']].map(([v,l]) => `<option value="${v}" ${cfg.hairStyle === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Duruş / Poz</label>
+        <select onchange="window.updateAvatarCfg('pose', this.value)">
+          ${[['idle','Rahat'],['wave','Selam'],['hero','Kahraman']].map(([v,l]) => `<option value="${v}" ${cfg.pose === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Şapka</label>
+        <select onchange="window.updateAvatarCfg('hat', this.value)">
+          ${[['none','Yok'],['cap','Neon Kep'],['crown','Altın Taç'],['beanie','Bere']].map(([v,l]) => `<option value="${v}" ${cfg.hat === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Aksesuar</label>
+        <select onchange="window.updateAvatarCfg('accessory', this.value)">
+          ${[['none','Yok'],['visor','Holo Vizör'],['glasses','Gözlük'],['headset','Kulaklık']].map(([v,l]) => `<option value="${v}" ${cfg.accessory === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Kanat</label>
+        <select onchange="window.updateAvatarCfg('wings', this.value)">
+          ${[['none','Yok'],['cyber','Siber Kanat'],['astral','Astral Kanat']].map(([v,l]) => `<option value="${v}" ${cfg.wings === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Aura Efekti</label>
+        <select onchange="window.updateAvatarCfg('aura', this.value)">
+          ${[['none','Yok'],['neon','Neon Halka'],['solar','Güneş'],['void','Mor Gölge']].map(([v,l]) => `<option value="${v}" ${cfg.aura === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" onclick="window.progressQuest('q4');window.saveVexonaState();window.showToast('Avatar görünümün kaydedildi ✨')">Kaydet</button>
+  </div>`;
+};
