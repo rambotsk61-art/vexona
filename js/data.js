@@ -202,15 +202,15 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'rm_1', name: 'Battle Royale Squad Odası', desc: 'Duo/Squad kur, son hayatta kalan takım ol!',
       categoryId: 'battle_royale', cover: 'assets/cat_battle_royale.jpg',
-      ownerId: 'u_emir', modIds: ['u_selin'], maxUsers: 8, isPrivate: false,
+      ownerId: 'u_emir', modIds: ['u_selin'], maxUsers: 12, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: false,
-      lockedSeats: [7], effect: 'neon', musicPlaying: true, musicTrack: 'hype_arena', musicVolume: 65,
+      lockedSeats: [11], effect: 'neon', musicPlaying: true, musicTrack: 'hype_arena', musicVolume: 65,
       rules: 'Saygılı iletişim, spam yasak, mikrofona sıra ile katıl.',
       seats: [
         { userId: 'u_emir', micOn: true, speaking: true, muted: false },
         { userId: 'u_selin', micOn: true, speaking: false, muted: false },
         { userId: 'u_arden', micOn: false, speaking: false, muted: false },
-        null, null, null, null, null
+        null, null, null, null, null, null, null, null, null
       ],
       messages: [
         { id: 'm1', type: 'system', text: 'Odaya hoş geldin! Boş bir koltuğa tıklayarak katılabilirsin.' },
@@ -221,28 +221,28 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'rm_2', name: 'MOBA Arena 5v5 Dereceli', desc: 'Koridor stratejisi ve takım savaşı odası.',
       categoryId: 'moba_arena', cover: 'assets/cat_moba_arena.jpg',
-      ownerId: 'u_mira', modIds: [], maxUsers: 8, isPrivate: false,
+      ownerId: 'u_mira', modIds: [], maxUsers: 12, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
       rules: 'Yalnızca +18 takım oyunu, mikrofon zorunlu değil.',
       seats: [
         { userId: 'u_mira', micOn: true, speaking: true, muted: false },
         { userId: 'u_zeynep', micOn: true, speaking: false, muted: false },
-        null, null, null, null, null, null
+        null, null, null, null, null, null, null, null, null, null
       ],
       messages: [
-        { id: 'm4', type: 'system', text: 'Otomatik eşleşme açık — 6 boş koltuk var.' },
+        { id: 'm4', type: 'system', text: 'Otomatik eşleşme açık — 10 boş koltuk var.' },
         { id: 'm5', author: 'MiraLux', text: 'Orta koridor ve destek oyuncusu arıyoruz ⚔️' }
       ]
     },
     {
       id: 'rm_3', name: 'Kaz & Ördek Dedektif Gecesi', desc: 'Kim hain, kim masum? Sesli tartışma ve oylama!',
       categoryId: 'goose_deduction', cover: 'assets/cat_goose_deduction.jpg',
-      ownerId: 'u_zeynep', modIds: [], maxUsers: 8, isPrivate: false,
+      ownerId: 'u_zeynep', modIds: [], maxUsers: 12, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
       rules: 'Tartışma sırasında söz kesmeyin, eğlence amaçlı oynayın.',
       seats: [
         { userId: 'u_zeynep', micOn: true, speaking: true, muted: false },
-        null, null, null, null, null, null, null
+        null, null, null, null, null, null, null, null, null, null, null
       ],
       messages: [
         { id: 'm6', type: 'system', text: 'Yeni el başlıyor! Herkes görevlerine dağılsın.' }
@@ -251,13 +251,13 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'rm_4', name: 'Gece Satranç Kulübü', desc: 'Hızlı blitz maçları ve açılış analizi.',
       categoryId: 'chess', cover: 'assets/cat_chess.jpg',
-      ownerId: 'u_arden', modIds: [], maxUsers: 8, isPrivate: false,
+      ownerId: 'u_arden', modIds: [], maxUsers: 12, isPrivate: false,
       password: '', autoMatch: false, locked: false, isNew: false,
       rules: 'Adil oyun, motor/hile kullanmak yasaktır.',
       seats: [
         { userId: 'u_arden', micOn: true, speaking: false, muted: false },
         { userId: 'u_emir', micOn: false, speaking: false, muted: false },
-        null, null, null, null, null, null
+        null, null, null, null, null, null, null, null, null, null
       ],
       messages: [
         { id: 'm7', type: 'system', text: 'Satranç Kulübü odasına hoş geldiniz!' }

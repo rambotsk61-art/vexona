@@ -22,6 +22,14 @@ window.loadVexonaState = function() {
         const merged = { ...base, ...parsed };
         if (!Array.isArray(merged.users) || !merged.users.length) merged.users = base.users;
         if (!Array.isArray(merged.rooms)) merged.rooms = base.rooms;
+        else {
+          merged.rooms = merged.rooms.map(r => {
+            if (!r || typeof r !== 'object') return r;
+            const seats = Array.isArray(r.seats) ? r.seats.slice() : [];
+            while (seats.length < 12) seats.push(null);
+            return { ...r, maxUsers: Math.max(12, r.maxUsers || 12), seats };
+          });
+        }
         if (!Array.isArray(merged.posts)) merged.posts = base.posts;
         if (!Array.isArray(merged.conversations)) merged.conversations = base.conversations;
         if (!Array.isArray(merged.quests)) merged.quests = base.quests;
@@ -155,7 +163,29 @@ setInterval(() => {
     const slot = document.querySelector(`.seat-slot[data-seat-idx="${idx}"]`);
     if (!slot) return;
     const circle = slot.querySelector('.seat-circle');
-    if (circle) circle.classList.toggle('speaking', next);
+    if (circle) {
+      circle.classList.toggle('speaking', next);
+      const waves = circle.querySelector('.seat-speaking-waves');
+      const micTop = circle.querySelector('.seat-speaking-mic');
+      if (next && !waves) {
+        const w = document.createElement('span');
+        w.className = 'seat-speaking-waves';
+        w.setAttribute('aria-hidden', 'true');
+        w.innerHTML = '<span></span><span></span>';
+        circle.prepend(w);
+      } else if (!next && waves) {
+        waves.remove();
+      }
+      if (next && !micTop) {
+        const m = document.createElement('span');
+        m.className = 'seat-speaking-mic';
+        m.setAttribute('aria-label', 'Konuşuyor');
+        m.textContent = '🎤';
+        circle.appendChild(m);
+      } else if (!next && micTop) {
+        micTop.remove();
+      }
+    }
     const label = slot.querySelector('.seat-label');
     if (label) {
       const eq = label.querySelector('.voice-eq-bar');

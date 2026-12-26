@@ -131,19 +131,23 @@ window.renderVoiceRoomOverlay = function(roomId) {
           </div>`;
         }
         const u = window.getUser(seat.userId);
+        const isSpeaking = Boolean(seat.speaking && seat.micOn && !seat.muted);
         const ownerTag = room.ownerId === u.id ? '<span class="seat-role-dot">SAHİP</span>' : (room.modIds || []).includes(u.id) ? '<span class="seat-role-dot mod">MOD</span>' : '';
         const micClass = seat.muted ? 'locked' : seat.micOn ? 'on' : 'off';
         const micIcon = seat.muted ? '🚫' : seat.micOn ? '🎤' : '🔇';
         return `
         <div class="seat-slot" data-seat-idx="${idx}" onclick="window.clickSeat('${room.id}', ${idx})">
-          <div class="seat-circle occupied ${seat.speaking && seat.micOn && !seat.muted ? 'speaking' : ''}">
-            ${window.renderUserAvatar(u, 54, false)}
+          <div class="seat-circle occupied ${isSpeaking ? 'speaking' : ''} ${seat.muted ? 'is-muted' : ''}">
+            ${isSpeaking ? '<span class="seat-speaking-waves" aria-hidden="true"><span></span><span></span></span>' : ''}
+            ${window.renderUserAvatar(u, 48, false)}
             ${ownerTag}
+            ${isSpeaking ? '<span class="seat-speaking-mic" aria-label="Konuşuyor">🎤</span>' : ''}
+            ${seat.muted ? '<span class="seat-muted-pill">Susturuldu</span>' : ''}
             <span class="seat-mic-badge ${micClass}">${micIcon}</span>
           </div>
           <div class="seat-label">
             ${window.esc(u.name)}
-            ${seat.speaking && seat.micOn && !seat.muted ? `<span class="voice-eq-bar"><span></span><span></span><span></span></span>` : ''}
+            ${isSpeaking ? `<span class="voice-eq-bar"><span></span><span></span><span></span></span>` : ''}
           </div>
         </div>`;
       }).join('')}
@@ -213,7 +217,7 @@ window.renderActiveModal = function(modal) {
           <select id="cr-cat">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.id}" ${c.id === defCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Maks. Kullanıcı</label>
-          <select id="cr-max"><option value="4">4 Koltuk</option><option value="6">6 Koltuk</option><option value="8" selected>8 Koltuk</option></select>
+          <select id="cr-max"><option value="4">4 Koltuk</option><option value="6">6 Koltuk</option><option value="8">8 Koltuk</option><option value="12" selected>12 Koltuk</option></select>
         </div>
       </div>
       <div class="field"><label>Oda Kuralları</label><input id="cr-rules" type="text" value="Saygılı iletişim, spam yasak." /></div>
