@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private PermissionRequest pendingWebPermission;
     private ValueCallback<Uri[]> filePathCallback;
+    private long lastBackEventMs = 0L;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -177,10 +178,10 @@ public class MainActivity extends Activity {
         }, "VexonaNative");
         setContentView(root);
 
-        // Android 13-16 (API 33-36) predictive back: intercept back gesture/button so app asks exit confirmation
+        // Android 13-16 (API 33-36) predictive back: intercept back gesture/button at highest app priority
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
-                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    OnBackInvokedDispatcher.PRIORITY_OVERLAY,
                     this::handleBackInWebView
             );
         }
@@ -211,18 +212,19 @@ public class MainActivity extends Activity {
     }
 
     private void handleBackInWebView() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - lastBackEventMs < 220L) {
+            return;
+        }
+        lastBackEventMs = now;
         if (webView != null) {
             webView.evaluateJavascript(
-                    "(function(){ return (typeof window.handleBackNavigation === 'function') ? window.handleBackNavigation() : 'fallback'; })();",
-                    value -> {
-                        if ("\"fallback\"".equals(value) || "null".equals(value)) {
-                            finish();
-                        }
-                    }
+                    "(function(){ try { if (typeof window.handleBackNavigation === 'function') { return window.handleBackNavigation(); } } catch (e) {} return 'deferred'; })();",
+                    null
             );
-        } else {
-            finish();
         }
+        // IMPORTANT: Never call finish() here. App exit happens ONLY via VexonaNative.exitApp()
+        // after the user explicitly taps ÇIKIŞ on the Discover exit confirmation dialog.
     }
 
     @Override

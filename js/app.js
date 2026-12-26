@@ -75,10 +75,12 @@ window.renderApp = function() {
   window.saveVexonaState();
 };
 
-/* Smart Origin-Aware Back Navigation */
+/* Smart Origin-Aware Centralized Back Navigation Manager */
 window.ui.modalHistory = window.ui.modalHistory || [];
+window.ui.navHistory = window.ui.navHistory || [];
 window.ui.storeOrigin = window.ui.storeOrigin || null;
 window.ui.roomOrigin = window.ui.roomOrigin || null;
+window.ui._lastBackTs = window.ui._lastBackTs || 0;
 
 function captureNavSnapshot() {
   return {
@@ -90,6 +92,31 @@ function captureNavSnapshot() {
   };
 }
 
+function navSnapshotKey(snap) {
+  if (!snap) return '';
+  return `${snap.activeTab}|${snap.storeTab}|${snap.profileSubTab}|${snap.messagesFilter}`;
+}
+
+function modalEntryKey(entry) {
+  if (!entry) return '';
+  try {
+    return `${entry.type}:${typeof entry.payload === 'object' ? JSON.stringify(entry.payload) : String(entry.payload ?? '')}`;
+  } catch {
+    return String(entry.type || '');
+  }
+}
+
+function isModalEntryValid(entry) {
+  if (!entry || !entry.type) return false;
+  if (entry.type === 'room_admin' || entry.type === 'room_bg_store' || entry.type === 'room_password') {
+    return (window.state.rooms || []).some(r => r && r.id === entry.payload);
+  }
+  if (entry.type === 'seat_actions' && entry.payload && entry.payload.roomId) {
+    return (window.state.rooms || []).some(r => r && r.id === entry.payload.roomId);
+  }
+  return true;
+}
+
 function restoreNavSnapshot(snap) {
   if (!snap) return;
   window.state.activeTab = snap.activeTab || 'discover';
@@ -99,9 +126,20 @@ function restoreNavSnapshot(snap) {
   window.ui.messagesFilter = snap.messagesFilter || 'chats';
 }
 
+function pushNavSnapshot(snap) {
+  const key = navSnapshotKey(snap);
+  if (!key) return;
+  // Remove any duplicate earlier occurrence to prevent infinite back loops
+  window.ui.navHistory = (window.ui.navHistory || []).filter(item => navSnapshotKey(item) !== key);
+  window.ui.navHistory.push(snap);
+  if (window.ui.navHistory.length > 12) window.ui.navHistory.shift();
+}
+
 window.openOrbStore = function() {
   if (window.state.activeTab !== 'store' || window.state.storeTab !== 'orbs') {
-    window.ui.storeOrigin = captureNavSnapshot();
+    const snap = captureNavSnapshot();
+    window.ui.storeOrigin = snap;
+    pushNavSnapshot(snap);
   }
   window.state.storeTab = 'orbs';
   window.state.activeTab = 'store';
@@ -113,7 +151,15 @@ window.openOrbStore = function() {
 
 window.setTab = function(tab) {
   window.vibrateTap(8);
+  const currentTab = window.state.activeTab || 'discover';
+  if (tab === currentTab) return;
   if (tab !== 'store') window.ui.storeOrigin = null;
+  if (tab === 'discover') {
+    // Returning to root Discover clears stale tab back history
+    window.ui.navHistory = [];
+  } else {
+    pushNavSnapshot(captureNavSnapshot());
+  }
   window.state.activeTab = tab;
   window.renderApp();
   const main = document.getElementById('app-main');
@@ -140,13 +186,25 @@ window.setProfileSubTab = t => { window.state.profileSubTab = t; window.renderAp
 window.setMessagesFilter = f => { window.ui.messagesFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.setAdminTab = t => { window.state.adminTab = t; window.renderOverlays(); };
 
-/* Modals with nested back history */
+/* Modals with deduplicated, valid-only nested back history */
 window.openModal = (type, payload = null) => {
-  if (type !== 'exit_confirm' && window.ui.modal && window.ui.modal.type !== 'exit_confirm' && window.ui.modal.type !== type) {
-    window.ui.modalHistory.push({ type: window.ui.modal.type, payload: window.ui.modal.payload });
-    if (window.ui.modalHistory.length > 15) window.ui.modalHistory.shift();
+  const nextEntry = { type, payload };
+  const nextKey = modalEntryKey(nextEntry);
+  if (type !== 'exit_confirm' && window.ui.modal && window.ui.modal.type !== 'exit_confirm') {
+    const curKey = modalEntryKey(window.ui.modal);
+    if (curKey !== nextKey) {
+      // Remove any duplicate earlier occurrence of either current or next modal to avoid loops
+      window.ui.modalHistory = (window.ui.modalHistory || []).filter(e => {
+        const k = modalEntryKey(e);
+        return k !== curKey && k !== nextKey && isModalEntryValid(e);
+      });
+      if (isModalEntryValid(window.ui.modal)) {
+        window.ui.modalHistory.push({ type: window.ui.modal.type, payload: window.ui.modal.payload });
+      }
+      if (window.ui.modalHistory.length > 15) window.ui.modalHistory.shift();
+    }
   }
-  window.ui.modal = { type, payload };
+  window.ui.modal = nextEntry;
   window.renderOverlays();
 };
 window.closeModal = () => {
@@ -157,11 +215,15 @@ window.closeModal = () => {
     window.renderOverlays();
     return;
   }
-  if (window.ui.modalHistory && window.ui.modalHistory.length > 0) {
-    window.ui.modal = window.ui.modalHistory.pop();
-  } else {
-    window.ui.modal = null;
+  let prev = null;
+  while (window.ui.modalHistory && window.ui.modalHistory.length > 0) {
+    const candidate = window.ui.modalHistory.pop();
+    if (isModalEntryValid(candidate)) {
+      prev = candidate;
+      break;
+    }
   }
+  window.ui.modal = prev;
   window.renderOverlays();
 };
 window.closeAllModals = () => {
@@ -171,37 +233,67 @@ window.closeAllModals = () => {
 };
 
 window.handleBackNavigation = function() {
-  // 1. If centered exit dialog is open, treat Back as "Vazgeçtim" (nothing happens, continue)
+  // Guard against rapid double-back / duplicate gesture fires
+  const now = Date.now();
+  if (now - (window.ui._lastBackTs || 0) < 180) {
+    return 'debounced';
+  }
+  window.ui._lastBackTs = now;
+
+  // 1. If centered exit dialog is open, treat Back as "VAZGEÇTİM" (stay on Discover)
   if (window.ui.modal && window.ui.modal.type === 'exit_confirm') {
     window.closeModal();
     return 'handled';
   }
-  // 2. If a modal is open, return to its parent modal or close it
+  // 2. Close inline sub-menus/pickers BEFORE closing parent modal or voice room
+  if (window.ui.dmGiftOpen || window.ui.dmEmojiOpen) {
+    window.ui.dmGiftOpen = false;
+    window.ui.dmEmojiOpen = false;
+    window.renderOverlays();
+    return 'handled';
+  }
+  if (window.ui.emojiPickerOpen) {
+    window.ui.emojiPickerOpen = false;
+    window.renderOverlays();
+    return 'handled';
+  }
+  // 3. If a modal/panel/detail sheet is open, return to its valid parent modal or close it
   if (window.ui.modal) {
     window.closeModal();
     return 'handled';
   }
-  // 3. If inside a voice room, leave directly to the exact tab/sub-tab entered from
+  // 4. If inside a voice room, leave cleanly back to the exact tab/category screen entered from
   if (window.ui.activeRoomId) {
     window.leaveVoiceRoom();
     return 'handled';
   }
-  // 4. If in Store / Orb purchase ("para alma") opened from elsewhere, jump straight back to origin
+  // 5. If in Store / Gold purchase opened from elsewhere, jump straight back to origin
   if (window.state.activeTab === 'store' && window.ui.storeOrigin) {
     const origin = window.ui.storeOrigin;
     window.ui.storeOrigin = null;
+    window.ui.navHistory = [];
     restoreNavSnapshot(origin);
     window.renderApp();
     window.scrollActiveTabsIntoView();
     return 'handled';
   }
-  // 5. If on any other tab than Discover root, return straight to Discover
+  // 6. Step back through deduplicated tab navigation history
+  if (window.ui.navHistory && window.ui.navHistory.length > 0) {
+    const prevSnap = window.ui.navHistory.pop();
+    if (prevSnap.activeTab === 'discover') window.ui.navHistory = [];
+    restoreNavSnapshot(prevSnap);
+    window.renderApp();
+    window.scrollActiveTabsIntoView();
+    return 'handled';
+  }
+  // 7. If stack is empty and user is not on Discover, return safely to Discover root
   if (window.state.activeTab !== 'discover') {
+    window.ui.navHistory = [];
     window.state.activeTab = 'discover';
     window.renderApp();
     return 'handled';
   }
-  // 6. On root Discover screen -> show centered exit confirmation dialog
+  // 8. On root Discover screen -> show centered exit confirmation dialog (NEVER auto-exit)
   window.openModal('exit_confirm');
   return 'handled';
 };

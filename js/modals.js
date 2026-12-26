@@ -1135,10 +1135,10 @@ window.renderActiveModal = function(modal) {
     return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
       <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="exit-dialog-title">
         <div class="exit-dialog-icon">🚪</div>
-        <div id="exit-dialog-title" class="exit-dialog-title">Çıkmak istiyor musun?</div>
+        <div id="exit-dialog-title" class="exit-dialog-title">Uygulamadan çıkmak istiyor musun?</div>
         <div class="grid-2" style="gap:10px;width:100%;">
-          <button class="btn-danger" style="padding:12px;font-weight:700;" onclick="window.confirmExitApp()">Çıkış</button>
-          <button class="btn-secondary" style="padding:12px;font-weight:700;" onclick="window.closeModal()">Vazgeçtim</button>
+          <button class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.confirmExitApp()">ÇIKIŞ</button>
+          <button class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">VAZGEÇTİM</button>
         </div>
       </div>
     </div>`;
