@@ -452,7 +452,7 @@ window.renderStoreScreen = function() {
     </button>
 
     <div class="pill-tabs" style="margin-bottom:2px;">
-      <button class="pill-tab ${tab === 'exchange' ? 'active' : ''}" onclick="window.setStoreTab('exchange')">Game Exchange</button>
+      <button class="pill-tab ${tab === 'exchange' ? 'active' : ''}" onclick="window.setStoreTab('exchange')">Oyun Hesabı Alım Satım</button>
       <button class="pill-tab ${tab === 'orbs' ? 'active' : ''}" onclick="window.setStoreTab('orbs')">Orb Paketleri</button>
       <button class="pill-tab ${tab === 'gifts' ? 'active' : ''}" onclick="window.setStoreTab('gifts')">Dijital Hediyeler</button>
       <button class="pill-tab ${tab === 'avatar' ? 'active' : ''}" onclick="window.setStoreTab('avatar')">Avatar & Efekt</button>
@@ -648,7 +648,7 @@ window.renderProfileScreen = function() {
       ` : `
         <div style="display:flex;flex-direction:column;gap:9px;">
           <button class="list-card" style="cursor:pointer;" onclick="window.openModal('quests')"><div class="list-card-left"><span>🎯</span><div><div class="list-card-title">Günlük Görevler & Etkinlikler</div><div class="list-card-sub">${window.state.quests.filter(q => q.claimed).length}/${window.state.quests.length} tamamlandı</div></div></div><span>→</span></button>
-          <button class="list-card" style="cursor:pointer;" onclick="window.openExchangeBoard()"><div class="list-card-left"><span>📋</span><div><div class="list-card-title">GAME EXCHANGE Panosu</div><div class="list-card-sub">Mağaza → İlan Panosu (${window.state.exchangeListings.length} ilan)</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openExchangeBoard()"><div class="list-card-left"><span>📋</span><div><div class="list-card-title">Oyun Hesabı Alım Satım Panosu</div><div class="list-card-sub">Mağaza → İlan Panosu (${window.state.exchangeListings.length} ilan)</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openModal('admin')"><div class="list-card-left"><span>🛡️</span><div><div class="list-card-title">Yönetici Paneli</div><div class="list-card-sub">Kullanıcı, oda, mağaza ve şikâyet yönetimi</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openAuthScreen()"><div class="list-card-left"><span>🔐</span><div><div class="list-card-title">Hesap & Giriş Değiştir</div><div class="list-card-sub">E-posta ve telefon doğrulama</div></div></div><span>→</span></button>
         </div>

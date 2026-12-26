@@ -528,7 +528,7 @@ window.renderActiveModal = function(modal) {
     body = window.renderSocialLeagueModal ? window.renderSocialLeagueModal() : '';
   } else if (type === 'exchange') {
     body = `
-      <div class="sheet-header"><div class="sheet-title">📋 GAME EXCHANGE — İlan Panosu</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">📋 Oyun Hesabı Alım Satım — İlan Panosu</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       ${window.renderExchangeBoard()}
     `;
   } else if (type === 'new_listing') {
