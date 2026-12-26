@@ -65,6 +65,8 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
   const aura = cfg.aura || 'none';
   const pose = cfg.pose || 'idle';
 
+  const outfitStyle = cfg.outfitStyle || 'solid';
+
   const auraMarkup = aura === 'neon'
     ? `<circle cx="60" cy="68" r="46" fill="none" stroke="#22d3ee" stroke-width="2" stroke-dasharray="6 5" opacity="0.65"/>`
     : aura === 'solar'
@@ -88,6 +90,14 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
     ? `<path d="M34 44 C34 18, 86 18, 86 44 L86 58 Q60 52 34 58 Z" fill="${hairColor}"/>`
     : hairStyle === 'curl'
     ? `<circle cx="42" cy="30" r="11" fill="${hairColor}"/><circle cx="60" cy="24" r="13" fill="${hairColor}"/><circle cx="78" cy="30" r="11" fill="${hairColor}"/><circle cx="38" cy="40" r="8" fill="${hairColor}"/><circle cx="82" cy="40" r="8" fill="${hairColor}"/>`
+    : hairStyle === 'ponytail'
+    ? `<path d="M74 28 Q98 20 96 52 Q88 58 82 44 Z" fill="${hairColor}"/>
+       <path d="M36 42 Q40 18 60 18 Q80 18 84 42 L78 36 Q60 28 42 36 Z" fill="${hairColor}"/>`
+    : hairStyle === 'mohawk'
+    ? `<path d="M51 34 L54 11 L60 20 L66 9 L70 34 Z" fill="${hairColor}"/>
+       <path d="M38 40 Q60 28 82 40 L80 34 Q60 24 40 34 Z" fill="${hairColor}" opacity="0.65"/>`
+    : hairStyle === 'wave'
+    ? `<path d="M33 44 Q38 14 60 15 Q82 14 87 44 Q82 54 76 46 Q66 30 60 36 Q54 30 44 46 Q38 54 33 44 Z" fill="${hairColor}"/>`
     : `<path d="M36 42 Q40 16 60 16 Q80 16 84 42 L80 38 L72 26 L63 36 L55 24 L46 37 L40 31 Z" fill="${hairColor}"/>`;
 
   const hatMarkup = hat === 'cap'
@@ -96,7 +106,20 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
     ? `<polygon points="40,30 44,14 54,23 60,11 66,23 76,14 80,30" fill="#fbbf24" stroke="#fef3c7" stroke-width="1.2"/>`
     : hat === 'beanie'
     ? `<path d="M37 35 Q60 12 83 35 Z" fill="#ec4899"/><rect x="36" y="31" width="48" height="8" rx="4" fill="#be185d"/>`
+    : hat === 'halo'
+    ? `<ellipse cx="60" cy="14" rx="18" ry="4.5" fill="none" stroke="#fde68a" stroke-width="2.6"/>
+       <ellipse cx="60" cy="14" rx="18" ry="4.5" fill="none" stroke="#ffffff" stroke-width="1" opacity="0.7"/>`
     : '';
+
+  const outfitAccent = outfitStyle === 'cyber'
+    ? `<path d="M44 74 L76 74 M48 82 L72 82" stroke="#22e6ff" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+       <polygon points="60,72 66,80 60,88 54,80" fill="rgba(34,230,255,0.45)"/>`
+    : outfitStyle === 'sport'
+    ? `<rect x="46" y="66" width="5" height="35" fill="rgba(255,255,255,0.38)"/>
+       <rect x="69" y="66" width="5" height="35" fill="rgba(255,255,255,0.38)"/>`
+    : outfitStyle === 'royal'
+    ? `<polygon points="60,69 65,78 75,79 67,85 69,95 60,89 51,95 53,85 45,79 55,78" fill="#fde68a" opacity="0.82"/>`
+    : `<circle cx="60" cy="80" r="5" fill="rgba(255,255,255,0.28)"/>`;
 
   const accessoryMarkup = accessory === 'visor'
     ? `<rect x="42" y="42" width="36" height="9" rx="4.5" fill="rgba(34,211,238,0.45)" stroke="#22d3ee" stroke-width="1.6"/>`
@@ -126,10 +149,10 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
       </defs>
       <rect x="0" y="0" width="120" height="120" fill="url(#bgP)"/>
       <path d="M30 96 Q60 66 90 96 Z" fill="${topColor}"/>
-      ${hairStyle === 'long' ? hairMarkup : ''}
+      ${(hairStyle === 'long' || hairStyle === 'ponytail') ? hairMarkup : ''}
       <rect x="54" y="60" width="12" height="13" rx="5" fill="${skin}"/>
       <ellipse cx="60" cy="46" rx="19" ry="20" fill="${skin}"/>
-      ${hairStyle !== 'long' ? hairMarkup : ''}
+      ${(hairStyle !== 'long' && hairStyle !== 'ponytail') ? hairMarkup : ''}
       ${hatMarkup}
       <circle cx="51" cy="46" r="3" fill="${eyeColor}"/>
       <circle cx="69" cy="46" r="3" fill="${eyeColor}"/>
@@ -161,12 +184,12 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
     <rect x="79" y="68" width="11" height="28" rx="5.5" fill="${topColor}" ${armTransform}/>
     <!-- Torso -->
     <rect x="40" y="66" width="40" height="35" rx="11" fill="${topColor}"/>
-    <circle cx="60" cy="80" r="5" fill="rgba(255,255,255,0.28)"/>
+    ${outfitAccent}
     <!-- Neck & Head -->
-    ${hairStyle === 'long' ? hairMarkup : ''}
+    ${(hairStyle === 'long' || hairStyle === 'ponytail') ? hairMarkup : ''}
     <rect x="54" y="59" width="12" height="10" rx="4" fill="${skin}"/>
     <ellipse cx="60" cy="45" rx="19" ry="20" fill="${skin}"/>
-    ${hairStyle !== 'long' ? hairMarkup : ''}
+    ${(hairStyle !== 'long' && hairStyle !== 'ponytail') ? hairMarkup : ''}
     ${hatMarkup}
     <!-- Eyes & Mouth -->
     <circle cx="51" cy="45" r="3" fill="${eyeColor}"/>

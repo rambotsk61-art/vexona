@@ -13,10 +13,13 @@ window.renderOverlays = function() {
   }
   if (window.ui.giftAnim) {
     const ga = window.ui.giftAnim;
-    html += `<div class="gift-stage-anim">
+    const fxClass = `fx-${String(ga.gift.id || 'g_spark').replace(/^g_/, '')}`;
+    html += `<div class="gift-stage-anim ${fxClass}">
+      <div class="gift-ring"></div>
       <div class="gift-burst">
-        <div style="font-size:64px;line-height:1;">${ga.gift.icon}</div>
-        <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fef3c7;">${window.esc(ga.gift.name)}!</div>
+        <div class="gift-particles"><span>✨</span><span>⭐</span><span>💫</span><span>✦</span></div>
+        <div class="gift-hero-icon">${ga.gift.icon}</div>
+        <div style="font-family:var(--font-display);font-size:18px;font-weight:800;color:#fef3c7;">${window.esc(ga.gift.name)}!</div>
         <div style="font-size:12px;color:#e2e8f0;"><b>${window.esc(ga.fromName)}</b> → <b>${window.esc(ga.toName)}</b></div>
       </div>
     </div>`;
@@ -43,10 +46,16 @@ window.renderVoiceRoomOverlay = function(roomId) {
   const isOwner = room.ownerId === me.id;
   const isMod = (room.modIds || []).includes(me.id);
   const seatedCount = room.seats.filter(Boolean).length;
+  const lockedSeats = room.lockedSeats || [];
+  const effect = room.effect || 'none';
+  const trackList = window.VEXONA_PROFILE_TRACKS || [];
+  const track = trackList.find(t => t.id === (room.musicTrack || 'lofi_night')) || { id: 'lofi_night', name: 'Gece Lo-Fi Beats', icon: '🌙' };
+  const vol = typeof room.musicVolume === 'number' ? room.musicVolume : 60;
 
   return `
-  <div class="voice-room-overlay">
+  <div class="voice-room-overlay room-fx-${window.esc(effect)}">
     <div class="voice-room-bg"><img src="${room.cover}" alt="" /></div>
+    <div class="room-fx-layer" aria-hidden="true"></div>
     <header class="voice-room-header">
       <div style="display:flex;align-items:center;gap:9px;min-width:0;">
         <button class="icon-btn" onclick="window.leaveVoiceRoom()" title="Odadan Ayrıl">←</button>
@@ -65,18 +74,30 @@ window.renderVoiceRoomOverlay = function(roomId) {
       </div>
     </header>
 
-    <div style="position:relative;z-index:2;padding:8px 14px 0;display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#cbd5f5;">
-      <span>📜 ${window.esc(room.rules)}</span>
+    <div style="position:relative;z-index:2;padding:6px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5f5;">
+      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📜 ${window.esc(room.rules)}</span>
+    </div>
+
+    <!-- Room Music / Sound Bar (Demo simulation) -->
+    <div class="room-music-bar">
+      <button class="room-music-btn" onclick="window.toggleRoomMusic('${room.id}')" title="Oda Müziği Aç/Kapat">${room.musicPlaying ? '⏸' : '▶'}</button>
+      <button class="room-music-meta" onclick="window.cycleRoomTrack('${room.id}')" title="Şarkıyı Değiştir">
+        <span class="room-music-title">${track.icon} ${window.esc(track.name)}</span>
+        ${room.musicPlaying ? `<span class="voice-eq-bar"><span></span><span></span><span></span></span>` : `<span style="font-size:10px;color:var(--text-muted);">Duraklatıldı</span>`}
+      </button>
+      <input class="room-vol-slider" type="range" min="0" max="100" value="${vol}" aria-label="Oda müzik sesi" oninput="window.setRoomVolume('${room.id}', this.value)" />
+      <span class="room-vol-pct">${vol}%</span>
     </div>
 
     <!-- Circular Seats Stage -->
     <div class="seats-stage">
       ${room.seats.map((seat, idx) => {
+        const isLockedSeat = lockedSeats.includes(idx);
         if (!seat) {
           return `
           <div class="seat-slot" onclick="window.clickSeat('${room.id}', ${idx})">
-            <div class="seat-circle"><span class="seat-plus">+</span></div>
-            <div class="seat-label" style="color:var(--text-muted);">Koltuk ${idx + 1}</div>
+            <div class="seat-circle ${isLockedSeat ? 'seat-locked' : ''}"><span class="seat-plus">${isLockedSeat ? '🔒' : '+'}</span></div>
+            <div class="seat-label" style="color:${isLockedSeat ? '#fca5a5' : 'var(--text-muted)'};">${isLockedSeat ? 'Kilitli' : 'Koltuk ' + (idx + 1)}</div>
           </div>`;
         }
         const u = window.getUser(seat.userId);
@@ -191,6 +212,21 @@ window.renderActiveModal = function(modal) {
           <button class="btn-primary" onclick="window.saveRoomRules('${room.id}')">Kaydet</button>
         </div>
       </div>
+      <div class="field">
+        <label>Oda Görsel Efekti</label>
+        <div class="fx-pill-row">
+          ${(window.VEXONA_ROOM_EFFECTS || []).map(fx => `<button class="pill-tab ${(room.effect || 'none') === fx.id ? 'active' : ''}" onclick="window.setRoomEffect('${room.id}','${fx.id}')">${fx.icon} ${window.esc(fx.name)}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <label>Koltuk Kilitle / Aç</label>
+        <div class="seat-lock-grid">
+          ${room.seats.map((s, idx) => {
+            const locked = (room.lockedSeats || []).includes(idx);
+            return `<button class="btn-secondary" style="padding:5px 4px;font-size:10.5px;${locked ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.toggleSeatLock('${room.id}', ${idx})">${locked ? '🔒' : '💺'} K${idx + 1}</button>`;
+          }).join('')}
+        </div>
+      </div>
       <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Koltuktaki Kullanıcılar</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${room.seats.map((s, idx) => {
@@ -245,12 +281,35 @@ window.renderActiveModal = function(modal) {
         </div>
       </div>
       <div class="dm-thread" id="dm-scroll">
-        ${(conv?.messages || []).map(m => `<div class="dm-msg ${m.from === 'me' ? 'me' : 'them'}">${window.esc(m.text)}<div style="font-size:9.5px;opacity:0.7;margin-top:3px;text-align:right;">${window.esc(m.time || '')}${m.from === 'me' ? ' ✓✓' : ''}</div></div>`).join('')}
+        ${(conv?.messages || []).map((m, idx) => {
+          const mid = m.id || ('dm_' + idx);
+          const isPlaying = window.ui.playingVoiceId === mid;
+          const content = m.type === 'voice'
+            ? `<button class="voice-note-btn ${isPlaying ? 'playing' : ''}" onclick="window.toggleVoiceNote('${window.SENTINEL.escAttr(mid)}')">
+                <span class="vn-play">${isPlaying ? '⏸' : '▶'}</span>
+                <span class="vn-wave">${'<span></span>'.repeat(10)}</span>
+                <span class="vn-dur">${window.esc(m.duration || '0:06')}</span>
+              </button>`
+            : window.esc(m.text);
+          const rxBadge = m.reaction ? `<span class="dm-rx-badge">${window.esc(m.reaction)}</span>` : '';
+          return `<div class="dm-msg-wrap ${m.from === 'me' ? 'me' : 'them'}">
+            <div class="dm-msg ${m.from === 'me' ? 'me' : 'them'}">
+              ${content}
+              <div style="font-size:9.5px;opacity:0.7;margin-top:3px;text-align:right;">${window.esc(m.time || '')}${m.from === 'me' ? ' ✓✓' : ''}</div>
+              ${rxBadge}
+            </div>
+            <div class="dm-quick-rx">
+              ${['❤️','😂','🔥','👍'].map(em => `<button onclick="window.reactDirectMessage('${u.id}', ${idx}, '${em}')" title="Tepki ver">${em}</button>`).join('')}
+            </div>
+          </div>`;
+        }).join('')}
       </div>
-      <div style="display:flex;gap:7px;">
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo simülasyon)">🎙️</button>
         <input id="dm-input" class="room-chat-input" placeholder="Özel mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
         <button class="btn-primary" onclick="window.sendDirectMessage('${u.id}')">Gönder</button>
       </div>
+      <div style="font-size:10px;color:var(--text-muted);text-align:center;">Sesli mesaj özelliği bu sürümde istemci tarafı simülasyonudur.</div>
     `;
   } else if (type === 'user_profile') {
     const u = window.getUser(payload);
@@ -263,6 +322,7 @@ window.renderActiveModal = function(modal) {
         <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
           <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(u.username)} • Sv.${u.level}</div>
           <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'VEXONA oyuncusu')}</p>
+          ${u.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(u.statusQuote)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
             <span class="badge-pill rose">🔥 ${window.formatNum(u.popularity || 0)}</span>
             <span class="badge-pill cyan">🛡️ ${window.formatNum(u.protection || 0)}</span>
@@ -287,6 +347,13 @@ window.renderActiveModal = function(modal) {
           <option value="">Görselsiz</option>
           ${window.VEXONA_CATEGORIES.slice(0, 6).map(c => `<option value="${c.img}">${c.emoji} ${window.esc(c.name)}</option>`).join('')}
         </select>
+      </div>
+      <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="np-poll-toggle" type="checkbox" style="width:auto;" onchange="document.getElementById('np-poll-wrap').style.display=this.checked?'flex':'none'" /> 📊 Anket Ekle</label>
+      <div id="np-poll-wrap" style="display:none;flex-direction:column;gap:7px;">
+        <div class="field"><label>Anket Sorusu</label><input id="np-poll-q" type="text" placeholder="Örn: Bu akşam hangi oda?" /></div>
+        <div class="field"><label>Seçenek 1</label><input id="np-poll-o1" type="text" placeholder="Örn: Music & Chill" /></div>
+        <div class="field"><label>Seçenek 2</label><input id="np-poll-o2" type="text" placeholder="Örn: Battle Arena" /></div>
+        <div class="field"><label>Seçenek 3 (Opsiyonel)</label><input id="np-poll-o3" type="text" placeholder="Örn: Fantasy Kingdom" /></div>
       </div>
       <button class="btn-primary" onclick="window.submitNewPost()">Paylaş</button>
     `;
@@ -493,8 +560,98 @@ window.renderActiveModal = function(modal) {
       <div class="sheet-header"><div class="sheet-title">✏️ Profili Düzenle</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>Görünen Ad</label><input id="ep-name" type="text" value="${window.esc(me.name)}" /></div>
       <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" value="${window.esc(me.username)}" /></div>
-      <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="3">${window.esc(me.bio)}</textarea></div>
+      <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="2">${window.esc(me.bio)}</textarea></div>
+      <div class="field"><label>Durum Sözü</label><input id="ep-quote" type="text" maxlength="60" placeholder="Kısa ruh halin..." value="${window.esc(me.statusQuote || '')}" /></div>
+      <div class="field"><label>Profil Müziği (Demo)</label>
+        <select id="ep-track">
+          ${(window.VEXONA_PROFILE_TRACKS || []).map(t => `<option value="${t.id}" ${(me.profileTrack || 'lofi_night') === t.id ? 'selected' : ''}>${t.icon} ${window.esc(t.name)} — ${window.esc(t.artist)}</option>`).join('')}
+        </select>
+      </div>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.saveProfileEdit()">Değişiklikleri Kaydet</button>
+    `;
+  } else if (type === 'lucky_wheel') {
+    const today = new Date().toISOString().slice(0, 10);
+    const wheelReady = window.state.luckyWheelLastDate !== today;
+    const prizes = window.VEXONA_WHEEL_PRIZES || [];
+    const angle = window.ui.wheelAngle || 0;
+    const sliceDeg = 360 / Math.max(1, prizes.length);
+    const stops = prizes.map((p, i) => `${p.color} ${i * sliceDeg}deg ${(i + 1) * sliceDeg}deg`).join(', ');
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🎡 Günlük Şans Çarkı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <p style="font-size:12px;color:var(--text-secondary);text-align:center;">Her gün 1 ücretsiz dönüşle +500 Orb\'a kadar kazanabilirsin! (İstemci simülasyonu)</p>
+      <div class="wheel-stage">
+        <div class="wheel-pointer">▼</div>
+        <div class="wheel-disc" id="lucky-wheel-disc" style="background:conic-gradient(${stops});transform:rotate(${angle}deg);">
+          ${prizes.map((p, i) => {
+            const rot = i * sliceDeg + sliceDeg / 2;
+            return `<span class="wheel-lbl" style="transform:rotate(${rot}deg) translateY(-76px);">${window.esc(p.label.replace(' Orb',''))}</span>`;
+          }).join('')}
+          <div class="wheel-center">★</div>
+        </div>
+      </div>
+      <button class="btn-gold" style="width:100%;padding:13px;font-size:14px;" ${(!wheelReady || window.ui.wheelSpinning) ? 'disabled' : ''} onclick="window.spinLuckyWheel()">
+        ${window.ui.wheelSpinning ? 'Dönüyor...' : wheelReady ? '🎲 Çarkı Çevir!' : 'Bugün Kullanıldı — Yarın Gel'}
+      </button>
+    `;
+  } else if (type === 'story_viewer') {
+    const stories = window.state.stories || [];
+    const idx = Math.max(0, stories.findIndex(s => s.id === payload));
+    const st = stories[idx];
+    if (!st) return '';
+    st.seen = true;
+    const u = window.getUser(st.userId);
+    const prev = stories[idx - 1];
+    const next = stories[idx + 1];
+    return `<div class="story-viewer-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="story-viewer-card" style="background:linear-gradient(160deg, ${window.esc(st.color || '#7c3aed')} 0%, #090d1f 75%);">
+        <div class="story-progress-bar"><div class="story-progress-fill"></div></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
+          <div class="list-card-left">${window.renderUserAvatar(u, 38, true)}<div><div style="font-weight:700;color:#fff;font-size:13.5px;">${window.esc(u.name)}</div><div style="font-size:11px;color:#e2e8f0;">${window.esc(st.time || 'Şimdi')}</div></div></div>
+          <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+        </div>
+        <div class="story-viewer-quote">${window.esc(st.text)}</div>
+        <div style="display:flex;justify-content:center;gap:10px;">
+          ${['🔥','💜','😂','👏'].map(em => `<button class="story-rx-btn" onclick="window.showToast('${em} tepkin gönderildi!')">${em}</button>`).join('')}
+        </div>
+        <div class="grid-2" style="width:100%;">
+          <button class="btn-secondary" ${!prev ? 'disabled' : ''} onclick="window.openStory('${prev ? prev.id : st.id}')">← Önceki</button>
+          <button class="btn-primary" ${!next ? 'onclick="window.closeModal()"' : `onclick="window.openStory('${next.id}')"`}>${next ? 'Sonraki →' : 'Kapat'}</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (type === 'new_story') {
+    body = `
+      <div class="sheet-header"><div class="sheet-title">✨ Durum / Hikâye Paylaş</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="field"><label>Durum Mesajın</label><textarea id="st-text" rows="3" maxlength="120" placeholder="Ne yapıyorsun? Toplulukla paylaş..."></textarea></div>
+      <div class="field"><label>Arka Plan Rengi</label>
+        <select id="st-color">
+          <option value="#7c3aed">💜 Mor Neon</option>
+          <option value="#0284c7">💙 Siber Mavi</option>
+          <option value="#db2777">💗 Plazma Pembe</option>
+          <option value="#059669">💚 Zümrüt</option>
+        </select>
+      </div>
+      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitNewStory()">Hikâyeyi Paylaş</button>
+    `;
+  } else if (type === 'seat_actions') {
+    const { roomId, seatIdx } = payload || {};
+    const room = window.state.rooms.find(r => r.id === roomId);
+    const seat = room && room.seats[seatIdx];
+    if (!room || !seat) return '';
+    const u = window.getUser(seat.userId);
+    const isMod = (room.modIds || []).includes(u.id);
+    body = `
+      <div class="sheet-header"><div class="sheet-title">💺 Koltuk ${seatIdx + 1} — ${window.esc(u.name)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="list-card">
+        <div class="list-card-left">${window.renderUserAvatar(u, 42, true)}<div><div class="list-card-title">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • ${seat.muted ? 'Susturuldu' : seat.micOn ? 'Mikrofon Açık' : 'Mikrofon Kapalı'}</div></div></div>
+      </div>
+      <div class="grid-2">
+        <button class="btn-secondary" onclick="window.closeModal();window.openUserProfileModal('${u.id}')">👤 Profil</button>
+        <button class="btn-gold" onclick="window.closeModal();window.openSendGiftModal('g_spark','${room.id}')">🎁 Hediye</button>
+        <button class="btn-secondary" onclick="window.modMuteSeat('${room.id}',${seatIdx});window.closeModal()">${seat.muted ? '🔊 Sesi Aç' : '🔇 Sustur'}</button>
+        <button class="btn-secondary" onclick="window.modToggleRole('${room.id}','${u.id}');window.closeModal()">${isMod ? 'Mod Al' : '🛡️ Mod Yap'}</button>
+      </div>
+      <button class="btn-danger" style="width:100%;" onclick="window.modKickSeat('${room.id}',${seatIdx});window.closeModal()">🚪 Koltuktan Çıkar</button>
     `;
   } else if (type === 'notifications') {
     const unreadTx = window.state.transactions.slice(0, 4);

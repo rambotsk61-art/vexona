@@ -27,6 +27,8 @@ window.loadVexonaState = function() {
         if (!Array.isArray(merged.quests)) merged.quests = base.quests;
         if (!Array.isArray(merged.exchangeListings)) merged.exchangeListings = base.exchangeListings;
         if (!Array.isArray(merged.blockedUsers)) merged.blockedUsers = [];
+        if (!Array.isArray(merged.stories)) merged.stories = base.stories || [];
+        if (typeof merged.loginStreak !== 'number') merged.loginStreak = base.loginStreak || 1;
         return merged;
       }
     }
@@ -51,6 +53,12 @@ window.resetVexonaState = function() {
   window.showToast('Demo verileri sıfırlandı');
 };
 
+window.vibrateTap = function(ms = 12) {
+  try {
+    if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  } catch {}
+};
+
 window.state = window.loadVexonaState();
 window.ui = {
   activeRoomId: null,
@@ -61,7 +69,11 @@ window.ui = {
   exchangeFilter: 'Tümü',
   messagesFilter: 'chats', // chats | requests | friends
   selectedCatId: null,
-  realMicStream: null
+  realMicStream: null,
+  wheelSpinning: false,
+  wheelAngle: 0,
+  playingVoiceId: null,
+  playingProfileTrack: false
 };
 
 window.getMe = function() {

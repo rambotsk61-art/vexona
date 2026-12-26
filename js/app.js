@@ -110,6 +110,7 @@ window.openOrbStore = function() {
 };
 
 window.setTab = function(tab) {
+  window.vibrateTap(8);
   if (tab !== 'store') window.ui.storeOrigin = null;
   window.state.activeTab = tab;
   window.renderApp();
@@ -255,18 +256,32 @@ window.openSafetyFeedback = function() {
   window.showToast('🚨 Bildirimin öncelikli incelemeye alındı');
 };
 
-/* Daily Reward & Quests */
+/* Daily Reward & 7-Day Login Streak */
+window.earnBadge = function(label) {
+  const me = window.getMe();
+  me.badges = me.badges || [];
+  if (!me.badges.includes(label)) {
+    me.badges.push(label);
+    window.showToast(`🏅 Yeni rozet kazandın: ${label}`);
+  }
+};
+
 window.claimDailyReward = function() {
   const today = new Date().toISOString().slice(0, 10);
   if (window.state.dailyClaimedDate === today) return;
+  const rewards = window.VEXONA_STREAK_REWARDS || [100, 125, 150, 175, 225, 300, 500];
+  const day = Math.min(7, Math.max(1, window.state.loginStreak || 1));
+  const bonus = rewards[day - 1] || 150;
   const me = window.getMe();
-  me.orbs += 150;
-  me.level += 0;
+  me.orbs += bonus;
   window.state.dailyClaimedDate = today;
-  window.addTx('Günlük Giriş Ödülü', +150, 'reward');
+  window.state.loginStreak = day >= 7 ? 1 : day + 1;
+  if (day >= 7) window.earnBadge('⚡ 7 Gün Seri');
+  window.addTx(`Günlük Seri Ödülü (G${day}/7)`, +bonus, 'reward');
   window.progressQuest('q1');
+  window.vibrateTap(25);
   window.renderApp();
-  window.showToast('🎁 +150 Orb hesabına eklendi!');
+  window.showToast(`🎁 Gün ${day}/7: +${bonus} Orb hesabına eklendi!`);
 };
 
 window.claimQuest = function(qid) {
@@ -386,8 +401,19 @@ window.clickSeat = function(roomId, idx) {
   const room = window.state.rooms.find(r => r.id === roomId);
   if (!room) return;
   const me = window.getMe();
+  const isModOrOwner = room.ownerId === me.id || (room.modIds || []).includes(me.id);
+  const lockedSeats = room.lockedSeats || [];
   const seat = room.seats[idx];
+  window.vibrateTap(10);
   if (!seat) {
+    if (lockedSeats.includes(idx)) {
+      if (isModOrOwner) {
+        window.toggleSeatLock(roomId, idx);
+      } else {
+        window.showToast('🔒 Bu koltuk oda yöneticisi tarafından kilitlendi');
+      }
+      return;
+    }
     // Move from previous seat if seated
     const prev = room.seats.findIndex(s => s && s.userId === me.id);
     if (prev >= 0) room.seats[prev] = null;
@@ -398,6 +424,8 @@ window.clickSeat = function(roomId, idx) {
     window.showToast(`Koltuk ${idx + 1}'e oturdun`);
   } else if (seat.userId === me.id) {
     window.toggleMyMic(roomId);
+  } else if (isModOrOwner) {
+    window.openModal('seat_actions', { roomId, seatIdx: idx });
   } else {
     window.openUserProfileModal(seat.userId);
   }
@@ -615,11 +643,25 @@ window.submitNewPost = function() {
   if (!text) return;
   const check = window.SENTINEL.analyzeContentRisk(text);
   if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
-  window.state.posts.unshift({ id: 'p_' + Date.now(), userId: window.state.currentUserId, time: 'Şimdi', text, img, likes: 1, liked: true, saved: false, comments: [] });
+  let poll = null;
+  if (document.getElementById('np-poll-toggle')?.checked) {
+    const pq = (document.getElementById('np-poll-q')?.value || '').trim().slice(0, 60) || text.slice(0, 48);
+    const opts = ['np-poll-o1', 'np-poll-o2', 'np-poll-o3']
+      .map(id => (document.getElementById(id)?.value || '').trim().slice(0, 40))
+      .filter(Boolean)
+      .map(label => ({ label, votes: 0 }));
+    if (opts.length >= 2) poll = { question: pq, options: opts, myVote: null };
+  }
+  window.state.posts.unshift({
+    id: 'p_' + Date.now(), userId: window.state.currentUserId, time: 'Şimdi',
+    text, img, likes: 1, liked: true, saved: false,
+    reactions: {}, myReactions: [], poll, comments: []
+  });
   window.progressQuest('q5');
+  window.vibrateTap(16);
   window.closeModal();
   window.renderApp();
-  window.showToast('Gönderin paylaşıldı!');
+  window.showToast(poll ? '📊 Anketli gönderin paylaşıldı!' : 'Gönderin paylaşıldı!');
 };
 window.submitComment = function(pid) {
   const inp = document.getElementById('cm-input');
@@ -721,14 +763,23 @@ window.saveProfileEdit = function() {
   const name = (document.getElementById('ep-name')?.value || '').trim().slice(0, 32);
   const user = (document.getElementById('ep-user')?.value || '').trim().slice(0, 24);
   const bio = (document.getElementById('ep-bio')?.value || '').trim().slice(0, 160);
+  const quote = (document.getElementById('ep-quote')?.value || '').trim().slice(0, 60);
+  const track = (document.getElementById('ep-track')?.value || '').trim();
   if (bio) {
     const check = window.SENTINEL.analyzeContentRisk(bio);
     if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
   }
+  if (quote) {
+    const qcheck = window.SENTINEL.analyzeContentRisk(quote);
+    if (!qcheck.allowed) { window.showToast('⛔ ' + qcheck.reasons[0]); return; }
+  }
   if (name) me.name = name;
   if (user) me.username = user.startsWith('@') ? user : '@' + user.replace(/[^a-zA-Z0-9_]/g, '');
   if (bio) me.bio = bio;
+  me.statusQuote = quote;
+  if (track) me.profileTrack = track;
   window.addLog('Profil bilgileri güncellendi: ' + me.name);
+  window.vibrateTap(14);
   window.closeModal();
   window.renderApp();
   window.showToast('Profilin güncellendi ✓');
@@ -740,17 +791,19 @@ window.randomizeAvatar = function() {
   me.avatarConfig = {
     skin: pick(['#fae0cb', '#f1c29b', '#e5b288', '#d9a074', '#a8724e']),
     hairColor: pick(['#6d28d9', '#ec4899', '#0ea5e9', '#f59e0b', '#10b981', '#1e293b', '#f43f5e']),
-    hairStyle: pick(['spiky', 'long', 'bob', 'curl']),
+    hairStyle: pick(['spiky', 'long', 'bob', 'curl', 'ponytail', 'mohawk', 'wave']),
     eyeColor: pick(['#22d3ee', '#a855f7', '#fbbf24', '#10b981', '#ec4899']),
     topColor: pick(['#4f46e5', '#be185d', '#0f766e', '#7c3aed', '#0f172a', '#d97706']),
     bottomColor: '#1e293b',
     shoeColor: pick(['#22d3ee', '#f472b6', '#fbbf24', '#a855f7']),
     accessory: pick(['none', 'visor', 'glasses', 'headset']),
-    hat: pick(['none', 'cap', 'crown', 'beanie']),
+    hat: pick(['none', 'cap', 'crown', 'beanie', 'halo']),
     wings: pick(['none', 'cyber', 'astral']),
     aura: pick(['none', 'neon', 'solar', 'void']),
-    pose: pick(['idle', 'wave', 'hero'])
+    pose: pick(['idle', 'wave', 'hero']),
+    outfitStyle: pick(['solid', 'cyber', 'sport', 'royal'])
   };
+  window.vibrateTap(14);
   window.renderApp();
   window.showToast('🎲 Yeni rastgele karakter oluşturuldu!');
 };
@@ -861,8 +914,207 @@ window.checkAuthPassword = function(val) {
   el.textContent = res.ok ? '✅ Güçlü parola (Skor: 5/5)' : `⚠️ Eksik: ${res.issues.join(', ')}`;
 };
 
+/* Voice Room Enhancements: Effects, Seat Lock, Music Bar */
+window.setRoomEffect = function(roomId, fx) {
+  const r = window.state.rooms.find(x => x.id === roomId);
+  if (!r) return;
+  r.effect = fx;
+  window.vibrateTap(10);
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast('Oda efekti güncellendi ✨');
+};
+window.toggleSeatLock = function(roomId, idx) {
+  const r = window.state.rooms.find(x => x.id === roomId);
+  if (!r) return;
+  r.lockedSeats = r.lockedSeats || [];
+  const pos = r.lockedSeats.indexOf(idx);
+  if (pos >= 0) {
+    r.lockedSeats.splice(pos, 1);
+    window.showToast(`Koltuk ${idx + 1} kilidi açıldı`);
+  } else {
+    r.lockedSeats.push(idx);
+    window.showToast(`🔒 Koltuk ${idx + 1} kilitlendi`);
+  }
+  window.vibrateTap(12);
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+window.toggleRoomMusic = function(roomId) {
+  const r = window.state.rooms.find(x => x.id === roomId);
+  if (!r) return;
+  r.musicPlaying = !r.musicPlaying;
+  window.vibrateTap(8);
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+window.cycleRoomTrack = function(roomId) {
+  const r = window.state.rooms.find(x => x.id === roomId);
+  const tracks = window.VEXONA_PROFILE_TRACKS || [];
+  if (!r || !tracks.length) return;
+  const idx = tracks.findIndex(t => t.id === r.musicTrack);
+  const next = tracks[(idx + 1) % tracks.length];
+  r.musicTrack = next.id;
+  r.musicPlaying = true;
+  window.vibrateTap(8);
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast(`🎵 ${next.name}`);
+};
+window.setRoomVolume = function(roomId, val) {
+  const r = window.state.rooms.find(x => x.id === roomId);
+  if (!r) return;
+  r.musicVolume = Math.max(0, Math.min(100, parseInt(val, 10) || 0));
+  const pct = document.querySelector('.room-vol-pct');
+  if (pct) pct.textContent = r.musicVolume + '%';
+  window.saveVexonaState();
+};
+
+/* Profile Track & Avatar Frame */
+window.toggleProfileTrack = function() {
+  window.ui.playingProfileTrack = !window.ui.playingProfileTrack;
+  window.vibrateTap(10);
+  window.renderApp();
+};
+window.updateAvatarFrame = function(frame) {
+  window.getMe().frame = frame;
+  window.vibrateTap(8);
+  window.renderApp();
+};
+window.saveAvatarLook = function() {
+  window.progressQuest('q4');
+  window.earnBadge('🎨 Stil İkonu');
+  window.vibrateTap(16);
+  window.saveVexonaState();
+  window.showToast('Avatar görünümün kaydedildi ✨');
+};
+
+/* Stories, Polls, Reactions, Voice Notes */
+window.openStory = function(storyId) {
+  window.vibrateTap(10);
+  window.openModal('story_viewer', storyId);
+  window.saveVexonaState();
+};
+window.submitNewStory = function() {
+  const text = (document.getElementById('st-text')?.value || '').trim().slice(0, 120);
+  const color = document.getElementById('st-color')?.value || '#7c3aed';
+  if (!text) { window.showToast('Lütfen kısa bir durum mesajı yaz'); return; }
+  const check = window.SENTINEL.analyzeContentRisk(text);
+  if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
+  window.state.stories = window.state.stories || [];
+  window.state.stories.unshift({ id: 'st_' + Date.now(), userId: window.state.currentUserId, text, color, time: 'Şimdi', seen: false });
+  window.vibrateTap(14);
+  window.closeModal();
+  window.renderApp();
+  window.showToast('✨ Hikâyen paylaşıldı!');
+};
+window.votePoll = function(postId, optIdx) {
+  const p = window.state.posts.find(x => x.id === postId);
+  if (!p || !p.poll || !p.poll.options[optIdx]) return;
+  if (p.poll.myVote === optIdx) return;
+  if (typeof p.poll.myVote === 'number' && p.poll.options[p.poll.myVote]) {
+    p.poll.options[p.poll.myVote].votes = Math.max(0, (p.poll.options[p.poll.myVote].votes || 0) - 1);
+  }
+  p.poll.options[optIdx].votes = (p.poll.options[optIdx].votes || 0) + 1;
+  p.poll.myVote = optIdx;
+  window.earnBadge('💬 Sosyal Kelebek');
+  window.vibrateTap(12);
+  window.renderApp();
+};
+window.togglePostReaction = function(postId, emoji) {
+  const p = window.state.posts.find(x => x.id === postId);
+  if (!p) return;
+  p.reactions = p.reactions || {};
+  p.myReactions = p.myReactions || [];
+  const i = p.myReactions.indexOf(emoji);
+  if (i >= 0) {
+    p.myReactions.splice(i, 1);
+    p.reactions[emoji] = Math.max(0, (p.reactions[emoji] || 1) - 1);
+  } else {
+    p.myReactions.push(emoji);
+    p.reactions[emoji] = (p.reactions[emoji] || 0) + 1;
+    window.earnBadge('💬 Sosyal Kelebek');
+  }
+  window.vibrateTap(8);
+  window.renderApp();
+};
+window.sendVoiceNote = function(targetId) {
+  let conv = window.state.conversations.find(c => c.userId === targetId);
+  if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
+  const secs = 4 + Math.floor(Math.random() * 8);
+  const dur = '0:' + String(secs).padStart(2, '0');
+  conv.request = false;
+  conv.messages.push({ id: 'vn_' + Date.now(), from: 'me', type: 'voice', duration: dur, text: `Sesli mesaj (${dur})`, time: window.nowTime() });
+  window.vibrateTap(18);
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast(`🎙️ Sesli mesaj gönderildi (${dur} simülasyon)`);
+};
+window.toggleVoiceNote = function(msgId) {
+  window.ui.playingVoiceId = window.ui.playingVoiceId === msgId ? null : msgId;
+  window.vibrateTap(8);
+  window.renderOverlays();
+  if (window.ui.playingVoiceId) {
+    const active = window.ui.playingVoiceId;
+    setTimeout(() => {
+      if (window.ui.playingVoiceId === active) {
+        window.ui.playingVoiceId = null;
+        window.renderOverlays();
+      }
+    }, 3000);
+  }
+};
+window.reactDirectMessage = function(targetId, idx, emoji) {
+  const conv = window.state.conversations.find(c => c.userId === targetId);
+  if (!conv || !conv.messages[idx]) return;
+  conv.messages[idx].reaction = conv.messages[idx].reaction === emoji ? '' : emoji;
+  window.vibrateTap(8);
+  window.renderOverlays();
+  window.saveVexonaState();
+};
+
+/* Lucky Wheel */
+window.spinLuckyWheel = function() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (window.ui.wheelSpinning || window.state.luckyWheelLastDate === today) return;
+  const prizes = window.VEXONA_WHEEL_PRIZES || [];
+  if (!prizes.length) return;
+  window.ui.wheelSpinning = true;
+  const pickIdx = Math.floor(Math.random() * prizes.length);
+  const sliceDeg = 360 / prizes.length;
+  const targetOffset = 360 - (pickIdx * sliceDeg + sliceDeg / 2);
+  const nextAngle = (window.ui.wheelAngle || 0) + 1800 + targetOffset;
+  window.ui.wheelAngle = nextAngle;
+  window.vibrateTap(20);
+  const disc = document.getElementById('lucky-wheel-disc');
+  if (disc) {
+    disc.style.transition = 'transform 3.4s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+    disc.style.transform = `rotate(${nextAngle}deg)`;
+  }
+  const prize = prizes[pickIdx];
+  setTimeout(() => {
+    window.ui.wheelSpinning = false;
+    window.state.luckyWheelLastDate = today;
+    window.getMe().orbs += prize.orbs;
+    window.addTx(`Şans Çarkı: ${prize.label}`, +prize.orbs, 'reward');
+    window.earnBadge('🎡 Şanslı Oyuncu');
+    window.vibrateTap(35);
+    window.renderApp();
+    window.showToast(`🎉 Tebrikler! Şans çarkından ${prize.label} kazandın!`);
+  }, 3450);
+};
+
 window.approveListing = id => { const x = window.state.exchangeListings.find(l => l.id === id); if (x) { x.status = 'Onaylı'; window.addLog('İlan onaylandı: ' + x.title); window.renderOverlays(); window.saveVexonaState(); } };
 window.reportContent = (target, reason) => { window.state.reports.unshift({ id: 'rep_' + Date.now(), target, reason, status: 'İnceleniyor', date: 'Şimdi ' + window.nowTime() }); window.addLog(`Şikâyet alındı: ${target}`); window.SENTINEL.logSecurityEvent('USER_REPORT', 'ORTA', `Şikâyet kaydı oluşturuldu`); window.showToast('🚩 Şikâyetin moderasyon ekibine iletildi'); window.saveVexonaState(); };
 window.resolveReport = id => { window.state.reports = window.state.reports.filter(r => r.id !== id); window.renderOverlays(); window.saveVexonaState(); window.showToast('Şikâyet çözüldü'); };
 
-document.addEventListener('DOMContentLoaded', () => window.renderApp());
+document.addEventListener('DOMContentLoaded', () => {
+  window.renderApp();
+  const splash = document.getElementById('vexona-splash');
+  if (splash) {
+    setTimeout(() => {
+      splash.classList.add('hide');
+      setTimeout(() => splash.remove(), 420);
+    }, 650);
+  }
+});

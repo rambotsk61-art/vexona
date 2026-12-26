@@ -1,5 +1,29 @@
 /* 5 Primary Tab Screens for VEXONA: Discover, Messages, Feed, Store, Profile */
 
+window.renderStoriesStrip = function() {
+  const me = window.getMe();
+  const stories = (window.state.stories || []).filter(s => !(window.state.blockedUsers || []).includes(s.userId));
+  return `
+  <section class="stories-strip" aria-label="Hikâyeler ve durum halkaları">
+    <button class="story-item" onclick="window.openModal('new_story')">
+      <div class="story-ring add-ring">
+        ${window.renderUserAvatar(me, 48, false)}
+        <span class="story-add-badge">+</span>
+      </div>
+      <span class="story-name">Senin</span>
+    </button>
+    ${stories.map(st => {
+      const u = window.getUser(st.userId);
+      return `<button class="story-item" onclick="window.openStory('${st.id}')">
+        <div class="story-ring ${st.seen ? 'seen' : 'fresh'}">
+          ${window.renderUserAvatar(u, 48, false)}
+        </div>
+        <span class="story-name">${window.esc(u.name)}</span>
+      </button>`;
+    }).join('')}
+  </section>`;
+};
+
 window.renderDiscoverScreen = function() {
   const me = window.getMe();
   const today = new Date().toISOString().slice(0, 10);
@@ -31,16 +55,33 @@ window.renderDiscoverScreen = function() {
       ${q ? `<button aria-label="Aramayı temizle" style="font-size:12px;color:var(--text-muted);" onclick="window.setSearchQuery('')">✕</button>` : ''}
     </div>
 
-    <!-- Daily Reward Hero Banner -->
-    <section class="daily-banner">
-      <div style="min-width:0;z-index:2;">
-        <div class="daily-banner-title">${dailyReady ? '🎁 Günlük Ödülün Hazır!' : '🔥 Günlük Seri Aktif!'}</div>
-        <div class="daily-banner-sub">${dailyReady ? 'Bugün giriş yaptın — +150 Orb ve 120 XP kazan.' : 'Yarın tekrar gel, ödül katlanarak büyüsün.'}</div>
+    <!-- Stories / Status Rings Strip -->
+    ${window.renderStoriesStrip()}
+
+    <!-- Daily Reward & 7-Day Login Streak Hero Banner -->
+    <section class="daily-banner" style="flex-direction:column;align-items:stretch;gap:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2;">
+        <div style="min-width:0;">
+          <div class="daily-banner-title">${dailyReady ? '🎁 Günlük Ödülün Hazır!' : '🔥 Giriş Serisi Aktif!'}</div>
+          <div class="daily-banner-sub">${dailyReady ? `Gün ${Math.min(7, (window.state.loginStreak || 1))}/7 — +${window.VEXONA_STREAK_REWARDS[Math.min(6, (window.state.loginStreak || 1) - 1)]} Orb kazan.` : `Seri: ${window.state.loginStreak || 1} gün üst üste! Yarın ödül daha büyük.`}</div>
+        </div>
+        ${dailyReady
+          ? `<button class="btn-gold" onclick="window.claimDailyReward()">Al (+${window.VEXONA_STREAK_REWARDS[Math.min(6, (window.state.loginStreak || 1) - 1)]})</button>`
+          : `<button class="btn-secondary" onclick="window.openModal('lucky_wheel')">🎡 Çark</button>`
+        }
       </div>
-      ${dailyReady
-        ? `<button class="btn-gold" onclick="window.claimDailyReward()">Al (+150)</button>`
-        : `<button class="btn-secondary" onclick="window.openModal('quests')">Görevler</button>`
-      }
+      <div class="streak-row" aria-label="7 günlük giriş serisi">
+        ${window.VEXONA_STREAK_REWARDS.map((rew, i) => {
+          const day = i + 1;
+          const streak = window.state.loginStreak || 1;
+          const isClaimed = dailyReady ? day < streak : day <= streak;
+          const isCurrent = dailyReady && day === streak;
+          return `<div class="streak-day ${isClaimed ? 'claimed' : ''} ${isCurrent ? 'current' : ''}">
+            <span class="streak-d-lbl">G${day}</span>
+            <span class="streak-d-val">${isClaimed ? '✓' : '+' + rew}</span>
+          </div>`;
+        }).join('')}
+      </div>
     </section>
 
     <!-- Quick Action Shortcuts -->
@@ -53,13 +94,13 @@ window.renderDiscoverScreen = function() {
         <div class="quick-chip-icon" style="background:rgba(34,211,238,0.18);color:#a5f3fc;">⚡</div>
         Eşleş
       </button>
+      <button class="quick-chip" onclick="window.openModal('lucky_wheel')">
+        <div class="quick-chip-icon" style="background:rgba(244,114,182,0.2);color:#fbcfe8;">🎡</div>
+        Şans Çarkı
+      </button>
       <button class="quick-chip" onclick="window.openModal('exchange')">
         <div class="quick-chip-icon" style="background:rgba(245,158,11,0.18);color:#fde68a;">🔄</div>
         Exchange
-      </button>
-      <button class="quick-chip" onclick="window.openModal('quests')">
-        <div class="quick-chip-icon" style="background:rgba(16,185,129,0.18);color:#6ee7b7;">🎯</div>
-        Görevler
       </button>
     </section>
 
@@ -286,6 +327,9 @@ window.renderFeedScreen = function() {
       <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openModal('new_post')">+ Paylaş</button>
     </div>
 
+    <!-- Stories / Status Rings -->
+    ${window.renderStoriesStrip()}
+
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${ftab === 'all' ? 'active' : ''}" onclick="window.setFeedFilter('all')">Keşfet</button>
       <button class="pill-tab ${ftab === 'popular' ? 'active' : ''}" onclick="window.setFeedFilter('popular')">Popüler</button>
@@ -296,6 +340,25 @@ window.renderFeedScreen = function() {
       ${posts.length ? posts.map(p => {
         const u = window.getUser(p.userId);
         const isFollowing = (me.followingIds || []).includes(u.id);
+        const rx = p.reactions || {};
+        const myRx = p.myReactions || [];
+        const rxPalette = ['🔥', '😂', '💜', '👏', '😮'];
+        let pollHtml = '';
+        if (p.poll && Array.isArray(p.poll.options)) {
+          const totalVotes = p.poll.options.reduce((s, o) => s + (o.votes || 0), 0) || 1;
+          pollHtml = `<div class="poll-box">
+            <div class="poll-title">📊 ${window.esc(p.poll.question || 'Anket')} <span style="color:var(--text-muted);font-weight:500;">• ${totalVotes} oy</span></div>
+            ${p.poll.options.map((opt, idx) => {
+              const pct = Math.round(((opt.votes || 0) / totalVotes) * 100);
+              const voted = p.poll.myVote === idx;
+              return `<button class="poll-opt ${voted ? 'voted' : ''}" onclick="window.votePoll('${p.id}', ${idx})">
+                <span class="poll-bar" style="width:${p.poll.myVote !== null && p.poll.myVote !== undefined ? pct : 0}%;"></span>
+                <span class="poll-opt-lbl">${voted ? '✓ ' : ''}${window.esc(opt.label)}</span>
+                <span class="poll-opt-pct">${p.poll.myVote !== null && p.poll.myVote !== undefined ? pct + '%' : ''}</span>
+              </button>`;
+            }).join('')}
+          </div>`;
+        }
         return `
         <article class="post-card">
           <div class="post-header">
@@ -309,7 +372,15 @@ window.renderFeedScreen = function() {
             ${u.id !== me.id ? `<button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:5px 10px;font-size:11px;" onclick="window.toggleFollow('${u.id}')">${isFollowing ? 'Takipte' : 'Takip Et'}</button>` : ''}
           </div>
           <p class="post-text">${window.esc(p.text)}</p>
+          ${pollHtml}
           ${p.img ? `<img class="post-img" src="${p.img}" alt="Gönderi görseli" loading="lazy" />` : ''}
+          <div class="reaction-row">
+            ${rxPalette.map(em => {
+              const cnt = rx[em] || 0;
+              const active = myRx.includes(em);
+              return `<button class="reaction-pill ${active ? 'active' : ''}" onclick="window.togglePostReaction('${p.id}','${em}')">${em}${cnt ? ` <span>${cnt}</span>` : ''}</button>`;
+            }).join('')}
+          </div>
           <div class="post-actions">
             <button class="post-action-btn ${p.liked ? 'active' : ''}" onclick="window.togglePostLike('${p.id}')">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
             <button class="post-action-btn" onclick="window.openCommentsModal('${p.id}')">💬 ${p.comments.length}</button>
@@ -326,6 +397,8 @@ window.renderFeedScreen = function() {
 window.renderStoreScreen = function() {
   const me = window.getMe();
   const tab = window.state.storeTab || 'gifts';
+  const today = new Date().toISOString().slice(0, 10);
+  const wheelReady = window.state.luckyWheelLastDate !== today;
 
   return `
   <div class="screen-pad">
@@ -333,6 +406,15 @@ window.renderStoreScreen = function() {
       <h1 class="section-title" style="font-size:18px;">🛍️ Mağaza</h1>
       <span class="coin-pill">${window.VEXONA_ICONS.orb(14)} ${me.orbs.toLocaleString('tr-TR')}</span>
     </div>
+
+    <button class="lucky-promo-card" onclick="window.openModal('lucky_wheel')">
+      <span style="font-size:30px;">🎡</span>
+      <div style="text-align:left;flex:1;min-width:0;">
+        <div style="font-family:var(--font-display);font-size:14px;font-weight:700;color:#fff;">Günlük Şans Çarkı ${wheelReady ? '<span class="badge-pill emerald" style="margin-left:4px;">HAZIR</span>' : ''}</div>
+        <div style="font-size:11.5px;color:#e9d5ff;">${wheelReady ? 'Bugünkü ücretsiz dönüşünü kullan, +500 Orb\'a kadar kazan!' : 'Bugün çevirdin • Yarın tekrar dene'}</div>
+      </div>
+      <span style="font-weight:700;color:var(--accent-cyan);">Aç →</span>
+    </button>
 
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${tab === 'orbs' ? 'active' : ''}" onclick="window.setStoreTab('orbs')">Orb Paketleri</button>
@@ -427,6 +509,16 @@ window.renderProfileScreen = function() {
             </div>
           </div>
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
+          ${me.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(me.statusQuote)}</div>` : ''}
+          ${(() => {
+            const tr = (window.VEXONA_PROFILE_TRACKS || []).find(t => t.id === (me.profileTrack || 'lofi_night')) || { name: 'Gece Lo-Fi Beats', artist: 'VEXONA Radio', icon: '🌙' };
+            const playing = !!window.ui.playingProfileTrack;
+            return `<button class="profile-music-chip ${playing ? 'playing' : ''}" onclick="window.toggleProfileTrack()" title="Profil Müziği (Demo simülasyon)">
+              <span>${playing ? '⏸' : '▶'}</span>
+              <span>${tr.icon} ${window.esc(tr.name)}</span>
+              ${playing ? `<span class="voice-eq-bar"><span></span><span></span><span></span></span>` : ''}
+            </button>`;
+          })()}
           <div style="display:flex;gap:5px;margin-top:4px;flex-wrap:nowrap;">
             <button class="btn-primary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.setProfileSubTab('avatar')">Avatar</button>
             <button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('edit_profile')">✏️ Düzenle</button>
@@ -494,7 +586,10 @@ window.renderProfileScreen = function() {
       ` :
       sub === 'badges' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
-          ${(me.badges || []).map(b => `<div class="list-card"><div class="list-card-title">${window.esc(b)}</div><span class="badge-pill emerald">Kazanıldı</span></div>`).join('')}
+          ${(window.VEXONA_BADGES || []).map(b => {
+            const earned = (me.badges || []).includes(b.label);
+            return `<div class="list-card"><div><div class="list-card-title">${window.esc(b.label)}</div><div class="list-card-sub">${window.esc(b.desc)}</div></div><span class="badge-pill ${earned ? 'emerald' : ''}">${earned ? 'Kazanıldı' : 'Kilitli'}</span></div>`;
+          }).join('')}
         </div>
       ` :
       sub === 'wallet' ? `
@@ -548,7 +643,7 @@ window.renderAvatarEditor = function(me) {
     <div class="grid-2">
       <div class="field"><label>Saç Modeli</label>
         <select onchange="window.updateAvatarCfg('hairStyle', this.value)">
-          ${[['spiky','Dikenli'],['long','Uzun'],['bob','Kısa Bob'],['curl','Bukle']].map(([v,l]) => `<option value="${v}" ${cfg.hairStyle === v ? 'selected' : ''}>${l}</option>`).join('')}
+          ${[['spiky','Dikenli'],['long','Uzun'],['bob','Kısa Bob'],['curl','Bukle'],['ponytail','At Kuyruğu'],['mohawk','Siber Mohawk'],['wave','Okyanus Dalga']].map(([v,l]) => `<option value="${v}" ${cfg.hairStyle === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
       <div class="field"><label>Duruş / Poz</label>
@@ -558,12 +653,22 @@ window.renderAvatarEditor = function(me) {
       </div>
       <div class="field"><label>Şapka</label>
         <select onchange="window.updateAvatarCfg('hat', this.value)">
-          ${[['none','Yok'],['cap','Neon Kep'],['crown','Altın Taç'],['beanie','Bere']].map(([v,l]) => `<option value="${v}" ${cfg.hat === v ? 'selected' : ''}>${l}</option>`).join('')}
+          ${[['none','Yok'],['cap','Neon Kep'],['crown','Altın Taç'],['beanie','Bere'],['halo','Astral Hale']].map(([v,l]) => `<option value="${v}" ${cfg.hat === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
       <div class="field"><label>Aksesuar</label>
         <select onchange="window.updateAvatarCfg('accessory', this.value)">
           ${[['none','Yok'],['visor','Holo Vizör'],['glasses','Gözlük'],['headset','Kulaklık']].map(([v,l]) => `<option value="${v}" ${cfg.accessory === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Kıyafet Stili</label>
+        <select onchange="window.updateAvatarCfg('outfitStyle', this.value)">
+          ${[['solid','Düz Klasik'],['cyber','Siber Neon'],['sport','Spor Şerit'],['royal','Kraliyet Yıldız']].map(([v,l]) => `<option value="${v}" ${(cfg.outfitStyle || 'solid') === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>Profil Çerçevesi</label>
+        <select onchange="window.updateAvatarFrame(this.value)">
+          ${[['neon','Neon'],['gold','Altın'],['violet','Mor'],['rose','Plazma'],['cyber','Siber'],['aurora','Aurora'],['diamond','Elmas']].map(([v,l]) => `<option value="${v}" ${(me.frame || 'neon') === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
       <div class="field"><label>Kanat</label>
@@ -579,7 +684,7 @@ window.renderAvatarEditor = function(me) {
     </div>
     <div class="grid-2">
       <button class="btn-secondary" onclick="window.randomizeAvatar()">🎲 Rastgele</button>
-      <button class="btn-primary" onclick="window.progressQuest('q4');window.saveVexonaState();window.showToast('Avatar görünümün kaydedildi ✨')">Kaydet</button>
+      <button class="btn-primary" onclick="window.saveAvatarLook()">Kaydet</button>
     </div>
   </div>`;
 };
