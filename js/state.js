@@ -47,6 +47,11 @@ window.loadVexonaState = function() {
             const seats = Array.isArray(r.seats) ? r.seats.slice() : [];
             while (seats.length < 12) seats.push(null);
             return { ...r, maxUsers: Math.max(12, r.maxUsers || 12), seats };
+          }).filter(r => {
+            if (!r || typeof r !== 'object') return false;
+            const seated = Array.isArray(r.seats) && r.seats.some(Boolean);
+            const audience = Array.isArray(r.audienceIds) && r.audienceIds.length > 0;
+            return seated || audience;
           });
         }
         if (!Array.isArray(merged.posts)) merged.posts = base.posts;

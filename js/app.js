@@ -326,6 +326,12 @@ window.submitCreateRoom = async function() {
   const autoMatch = !!document.getElementById('cr-match')?.checked;
   const cat = window.getCat(catId);
   const me = window.getMe();
+  const MAX_ROOMS_PER_USER = 4;
+  const myRoomCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
+  if (myRoomCount >= MAX_ROOMS_PER_USER) {
+    window.showToast(`⚠️ Her kullanıcı en fazla ${MAX_ROOMS_PER_USER} oda açabilir. Yeni oda açmak için mevcut bir odanı kapat.`);
+    return;
+  }
 
   const seats = Array.from({ length: maxUsers }, (_, i) => i === 0 ? { userId: me.id, micOn: true, speaking: false, muted: false } : null);
   const room = {
@@ -399,6 +405,20 @@ window.verifyRoomPassword = async function(roomId) {
   }
 };
 
+window.pruneEmptyRooms = function() {
+  if (!Array.isArray(window.state.rooms)) return;
+  const before = window.state.rooms.length;
+  window.state.rooms = window.state.rooms.filter(r => {
+    if (!r || typeof r !== 'object') return false;
+    const seated = Array.isArray(r.seats) && r.seats.some(Boolean);
+    const audience = Array.isArray(r.audienceIds) && r.audienceIds.length > 0;
+    return seated || audience;
+  });
+  if (window.state.rooms.length < before && window.ui.activeRoomId && !window.state.rooms.some(r => r.id === window.ui.activeRoomId)) {
+    window.ui.activeRoomId = null;
+  }
+};
+
 window.leaveVoiceRoom = function() {
   const leavingId = window.ui.activeRoomId;
   if (leavingId) {
@@ -406,10 +426,14 @@ window.leaveVoiceRoom = function() {
     const me = window.getMe();
     if (room) {
       room.audienceIds = (room.audienceIds || []).filter(uid => uid !== me.id);
+      if (Array.isArray(room.seats)) {
+        room.seats = room.seats.map(s => (s && s.userId === me.id) ? null : s);
+      }
       room.messages.push({ id: 'lv_' + Date.now(), type: 'system', text: `${me.name} odadan çıktı.` });
     }
   }
   window.ui.activeRoomId = null;
+  window.pruneEmptyRooms();
   window.saveVexonaState();
   if (window.ui.roomOrigin) {
     const origin = window.ui.roomOrigin;
