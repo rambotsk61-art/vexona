@@ -72,41 +72,15 @@ window.renderDiscoverScreen = function() {
       </button>
     </section>
 
-    <!-- Popular Users Section -->
+    <!-- 6 Equal Room Entry Cards (3 rows x 2 columns) — moved up & renamed -->
     <section>
       <div class="section-header">
-        <h2 class="section-title">🌟 Popüler Kullanıcılar</h2>
-      </div>
-      <div class="pill-tabs">
-        <button class="pill-tab ${window.state.discoverFilter === 'daily' ? 'active' : ''}" onclick="window.setDiscoverFilter('daily')">Günün Popülerleri</button>
-        <button class="pill-tab ${window.state.discoverFilter === 'weekly' ? 'active' : ''}" onclick="window.setDiscoverFilter('weekly')">Haftanın Liderleri</button>
-        <button class="pill-tab ${window.state.discoverFilter === 'gifted' ? 'active' : ''}" onclick="window.setDiscoverFilter('gifted')">En Çok Hediye Alan</button>
-      </div>
-      <div class="h-scroll">
-        ${visibleUsers.length ? visibleUsers.slice(0, 6).map((u, idx) => `
-          <div class="pop-card" onclick="window.openUserProfileModal('${u.id}')">
-            <span class="rank-ribbon">#${idx + 1}</span>
-            ${window.renderUserAvatar(u, 48, true)}
-            <div class="pop-name">${window.esc(u.name)}</div>
-            <div class="pop-meta">
-              <span style="color:#a5f3fc;font-weight:700;">Sv.${u.level}</span>
-              <span>•</span>
-              <span>${window.state.discoverFilter === 'gifted' ? '🎁 ' + u.giftsReceived : '🔥 ' + window.formatNum(u.popularity)}</span>
-            </div>
-          </div>
-        `).join('') : `<div class="list-card" style="width:100%;"><span style="color:var(--text-secondary);font-size:12px;">Aramanla eşleşen kullanıcı bulunamadı.</span></div>`}
-      </div>
-    </section>
-
-    <!-- 6 Equal Room Entry Cards (3 rows x 2 columns) -->
-    <section>
-      <div class="section-header">
-        <h2 class="section-title">🎮 Oyun Odaları</h2>
+        <h2 class="section-title" style="font-size:18.5px;font-weight:800;letter-spacing:-0.01em;">🎙️ Sohbet Odaları</h2>
         <span class="badge-pill cyan">4 Aktif • 2 Boş</span>
       </div>
       <div class="category-bento">
         ${visibleCats.length ? visibleCats.map(cat => cat.empty ? `
-          <button class="cat-card cat-empty" onclick="window.showToast('Bu oyun alanı yakında eklenecek ✨')" aria-label="Boş alan">
+          <button class="cat-card cat-empty" onclick="window.showToast('Bu sohbet alanı yakında eklenecek ✨')" aria-label="Boş alan">
             <div class="cat-empty-inner">
               <span class="cat-empty-plus">+</span>
               <span class="cat-empty-label">Yakında</span>
@@ -154,6 +128,38 @@ window.renderDiscoverScreen = function() {
             </div>
           </div>`;
         }).join('') || `<div class="list-card" style="min-width:100%;font-size:12px;color:var(--text-secondary);">Henüz yeni açılan oda yok. İlk odayı sen aç!</div>`}
+      </div>`;
+      })()}
+    </section>
+
+    <!-- Latest Gift Senders Section -->
+    <section>
+      ${(() => {
+        const recentGifts = (window.state.giftHistory || []).slice(0, 6);
+        return `
+      <div class="section-header">
+        <h2 class="section-title">🎁 En Son Hediye Atanlar</h2>
+        <button class="section-link" onclick="window.setStoreTab('gifts')">Hediye Gönder →</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${recentGifts.length ? recentGifts.map(gh => {
+          const sender = window.getUser(gh.senderId);
+          return `
+          <div class="list-card" style="padding:9px 11px;cursor:pointer;" onclick="window.openUserProfileModal('${sender.id}')">
+            <div class="list-card-left" style="gap:9px;min-width:0;">
+              ${window.renderUserAvatar(sender, 36, true)}
+              <div style="min-width:0;">
+                <div class="list-card-title" style="font-size:12.5px;">${window.esc(sender?.name || 'Kullanıcı')} <span style="color:var(--text-secondary);font-weight:500;">→ ${window.esc(gh.recipientName || '')}</span></div>
+                <div class="list-card-sub" style="font-size:11px;">${gh.icon || '🎁'} ${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''} • ${window.esc(gh.ts || '')}</div>
+              </div>
+            </div>
+            <span class="badge-pill amber" style="font-size:10.5px;white-space:nowrap;">${(gh.totalCost || 0).toLocaleString('tr-TR')} Coin</span>
+          </div>`;
+        }).join('') : `
+          <div class="list-card" style="padding:12px;justify-content:space-between;gap:10px;">
+            <span style="font-size:12px;color:var(--text-secondary);">Henüz hediye gönderimi yok. İlk hediyeyi sen gönder!</span>
+            <button class="btn-primary" style="padding:5px 10px;font-size:11px;white-space:nowrap;" onclick="window.setStoreTab('gifts')">🎁 Gönder</button>
+          </div>`}
       </div>`;
       })()}
     </section>
