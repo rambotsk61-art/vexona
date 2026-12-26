@@ -8,11 +8,11 @@ window.renderTopbar = function() {
   top.innerHTML = `
     <div class="topbar-left">
       ${canGoBack ? `<button class="topbar-back-btn" onclick="window.handleBackNavigation()" aria-label="Geri dön" title="Geri">←</button>` : ''}
-      <button class="brand-mark" onclick="window.setTab('discover')" aria-label="VEXONA Ana Sayfa">
+      <button class="brand-mark" onclick="window.setTab('discover')" aria-label="LOBIYO Ana Sayfa">
         ${window.VEXONA_ICONS.logo(canGoBack ? 26 : 29)}
         <span class="brand-text-stack">
           <span class="welcome-kicker">Hoş geldiniz</span>
-          <span class="brand-title">VEXONA</span>
+          <span class="brand-title">LOBIYO</span>
         </span>
       </button>
     </div>
@@ -677,7 +677,7 @@ window.activateVIP = function() {
   me.orbs -= 1000;
   me.vip = true;
   me.frame = 'gold';
-  window.addTx('VEXONA VIP PASS', -1000, 'spend');
+  window.addTx('LOBIYO VIP PASS', -1000, 'spend');
   window.renderApp();
   window.showToast('👑 Tebrikler! VIP üye oldun.');
 };

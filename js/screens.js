@@ -392,7 +392,6 @@ window.renderFeedScreen = function() {
             <button class="post-action-btn ${p.liked ? 'active' : ''}" onclick="window.togglePostLike('${p.id}')">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
             <button class="post-action-btn" onclick="window.openCommentsModal('${p.id}')">💬 ${p.comments.length}</button>
             <button class="post-action-btn ${p.saved ? 'saved' : ''}" onclick="window.togglePostSave('${p.id}')">${p.saved ? '🔖 Kayıtlı' : '📑 Kaydet'}</button>
-            <button class="post-action-btn" onclick="window.reportContent('${window.SENTINEL.escAttr(u.username)}','Gönderi şikâyeti')">🚩</button>
           </div>
         </article>`;
       }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12.5px;">${ftab === 'saved' ? 'Henüz kaydettiğin bir gönderi yok.' : 'Bu sekmede gösterilecek gönderi yok.'}</span></div>`}
@@ -410,7 +409,7 @@ window.renderExchangeBoard = function() {
   return `
     <div style="display:flex;flex-direction:column;gap:11px;">
       <div class="exchange-disclaimer">
-        📢 <b>Yalnızca İlan Panosu:</b> VEXONA bu ilanlarda ödeme, escrow, transfer veya aracılık yapmaz. Beğendiğin hesabın sahibiyle <b>Arkadaş Ekle</b> / <b>DM'den Yaz</b> üzerinden kendi aranızda anlaşabilirsiniz.
+        📢 <b>Yalnızca İlan Panosu:</b> LOBIYO bu ilanlarda ödeme, escrow, transfer veya aracılık yapmaz. Beğendiğin hesabın sahibiyle <b>Arkadaş Ekle</b> / <b>DM'den Yaz</b> üzerinden kendi aranızda anlaşabilirsiniz.
       </div>
       <div class="pill-tabs" style="margin-bottom:0;">
         ${exCats.map(c => `<button class="pill-tab ${ef === c ? 'active' : ''}" onclick="window.setExchangeFilter('${window.SENTINEL.escAttr(c)}')">${window.esc(c)}</button>`).join('')}
@@ -448,7 +447,6 @@ window.renderExchangeBoard = function() {
                 </button>
                 <div style="display:flex;gap:5px;flex-shrink:0;">
                   <button class="btn-secondary" style="padding:5px 7px;font-size:11px;" onclick="window.toggleFavListing('${ex.id}')" title="Favori">${ex.fav ? '★' : '☆'}</button>
-                  <button class="btn-secondary" style="padding:5px 7px;font-size:11px;" onclick="window.reportContent('${window.SENTINEL.escAttr(ex.title)}','İlan panosu şikâyeti')" title="Bildir">🚩</button>
                 </div>
               </div>
               ${!isMe ? `
@@ -551,7 +549,7 @@ window.renderStoreScreen = function() {
     ` : `
       <div class="daily-banner" style="flex-direction:column;align-items:flex-start;gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-          <div class="daily-banner-title" style="font-size:18px;">👑 VEXONA VIP PASS</div>
+          <div class="daily-banner-title" style="font-size:18px;">👑 LOBIYO VIP PASS</div>
           <span class="badge-pill amber">${me.vip ? 'AKTİF' : 'Aylık'}</span>
         </div>
         <div style="font-size:12.5px;color:#e2e8f0;line-height:1.5;">
@@ -599,7 +597,7 @@ window.renderProfileScreen = function() {
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
           ${me.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(me.statusQuote)}</div>` : ''}
           ${(() => {
-            const tr = (window.VEXONA_PROFILE_TRACKS || []).find(t => t.id === (me.profileTrack || 'lofi_night')) || { name: 'Gece Lo-Fi Beats', artist: 'VEXONA Radio', icon: '🌙' };
+            const tr = (window.VEXONA_PROFILE_TRACKS || []).find(t => t.id === (me.profileTrack || 'lofi_night')) || { name: 'Gece Lo-Fi Beats', artist: 'LOBIYO Radio', icon: '🌙' };
             const playing = !!window.ui.playingProfileTrack;
             return `<button class="profile-music-chip ${playing ? 'playing' : ''}" onclick="window.toggleProfileTrack()" title="Profil Müziği (Demo simülasyon)">
               <span>${playing ? '⏸' : '▶'}</span>

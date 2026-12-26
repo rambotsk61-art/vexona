@@ -2,7 +2,7 @@
 
 window.VEXONA_ICONS = {
   logo(size = 28) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" aria-label="VEXONA Logo">
+    return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" aria-label="LOBIYO Logo">
       <defs>
         <linearGradient id="vexonaGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stop-color="#8b5cf6"/>

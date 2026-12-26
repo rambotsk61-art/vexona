@@ -100,7 +100,6 @@ window.renderVoiceRoomOverlay = function(roomId) {
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
         ${(isOwner || isMod) ? `<button class="icon-btn" onclick="window.openModal('room_admin','${room.id}')" title="Oda Yönetimi">⚙️</button>` : ''}
-        <button class="icon-btn" onclick="window.reportContent('${window.SENTINEL.escAttr(room.name)}','Oda şikâyeti')" title="Şikâyet Et">🚩</button>
       </div>
     </header>
 
@@ -427,7 +426,7 @@ window.renderActiveModal = function(modal) {
             <span>ID: <b>${window.esc(u.profileId || 'VX-100100')}</b></span>
             <span style="opacity:0.8;">📋</span>
           </button>
-          <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'VEXONA oyuncusu')}</p>
+          <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'LOBIYO oyuncusu')}</p>
           ${u.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(u.statusQuote)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
             <span class="badge-pill rose">🔥 ${window.formatNum(u.popularity || 0)}</span>
@@ -499,7 +498,7 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title">📝 Yeni İlan Ver</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="exchange-disclaimer" style="font-size:11px;">
-        VEXONA yalnızca pano hizmeti sunar; satış, ödeme ve hesap transferi tamamen alıcı ile satıcı arasındadır.
+        LOBIYO yalnızca pano hizmeti sunar; satış, ödeme ve hesap transferi tamamen alıcı ile satıcı arasındadır.
       </div>
       <div class="field"><label>İlan Başlığı</label><input id="ex-title" type="text" value="${window.esc(window.ui.exDraftTitle || '')}" placeholder="Örn: Battle Royale Sezon Hesabı" /></div>
       <div class="grid-2">
@@ -811,7 +810,7 @@ window.renderAuthOverlay = function() {
   <div class="auth-overlay">
     <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;">
       ${window.VEXONA_ICONS.logo(52)}
-      <div style="font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:0.06em;color:#fff;">VEXONA</div>
+      <div style="font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:0.06em;color:#fff;">LOBIYO</div>
       <p style="font-size:13px;color:var(--text-secondary);">Yeni Nesil Sesli Sohbet, Oyun & Dijital Topluluk</p>
     </div>
     <div class="auth-card">
