@@ -189,7 +189,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
           ${window.ui.roomSpeakerMuted ? '<line x1="3" y1="3" x2="21" y2="21"/>' : ''}
         </svg>
       </button>
-      ${mySeat ? `<button class="icon-btn" onclick="window.standUpSeat('${room.id}')" title="Koltuktan Kalk">⬆️</button>` : ''}
+      ${mySeat ? `<button class="icon-btn" onclick="window.standUpSeat('${room.id}')" title="Koltuktan Kalk">⬇️</button>` : ''}
       <input id="room-chat-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
       <button class="icon-btn" onclick="window.toggleEmojiPicker()" title="Emoji">😊</button>
       <button class="icon-btn" style="background:rgba(245,158,11,0.2);color:#fde68a;" onclick="window.openSendGiftModal('g_spark','${room.id}')" title="Hediye Gönder">${window.VEXONA_ICONS.gift}</button>
