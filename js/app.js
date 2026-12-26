@@ -641,7 +641,7 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   target.giftCollection = target.giftCollection || {};
   target.giftCollection[gift.id] = (target.giftCollection[gift.id] || 0) + 1;
   window.state.giftHistory = window.state.giftHistory || [];
-  window.state.giftHistory.unshift({ id: 'gh_' + Date.now(), from: me.name, to: target.name, name: gift.name, icon: gift.icon, cost: gift.cost, time: 'Şimdi ' + window.nowTime() });
+  window.state.giftHistory.unshift({ id: 'gh_' + Date.now(), senderId: me.id, recipientId: target.id, recipientName: target.name, from: me.name, to: target.name, name: gift.name, icon: gift.icon, qty: 1, cost: gift.cost, totalCost: gift.cost, ts: window.nowTime(), time: 'Şimdi ' + window.nowTime() });
   window.addTx(`${target.name} ← ${gift.name}`, -gift.cost, 'spend');
   window.progressQuest('q3');
   window.vibrateTap(22);
