@@ -1,16 +1,12 @@
 /* Seed Data & Persistent State Store for VEXONA MVP */
 
 window.VEXONA_CATEGORIES = [
-  { id: 'battle_arena', name: 'Battle Arena', sub: 'Rekabetçi Battle Royale', emoji: '⚔️', img: 'assets/battle_arena.jpg', activeRooms: 142, layout: 'span-2', color: '#8b5cf6' },
-  { id: 'moba_universe', name: 'MOBA Universe', sub: 'Strateji & Takım Savaşları', emoji: '🌌', img: 'assets/moba_universe.jpg', activeRooms: 98, layout: 'tall', color: '#3b82f6' },
-  { id: 'tactical_zone', name: 'Tactical Zone', sub: 'Taktiksel Operasyon', emoji: '🎯', img: 'assets/tactical_zone.jpg', activeRooms: 76, layout: '', color: '#06b6d4' },
-  { id: 'fantasy_kingdom', name: 'Fantasy Kingdom', sub: 'Fantastik & Rol Yapma', emoji: '👑', img: 'assets/fantasy_kingdom.jpg', activeRooms: 64, layout: '', color: '#a855f7' },
-  { id: 'survival_world', name: 'Survival World', sub: 'Hayatta Kalma & Macera', emoji: '🏕️', img: 'assets/survival_world.jpg', activeRooms: 53, layout: '', color: '#10b981' },
-  { id: 'racing_club', name: 'Racing Club', sub: 'Hız & Gece Sürüşü', emoji: '🏎️', img: 'assets/racing_club.jpg', activeRooms: 41, layout: '', color: '#f59e0b' },
-  { id: 'music_chill', name: 'Music & Chill', sub: 'Lo-Fi & Rahat Sohbet', emoji: '🎧', img: 'assets/music_chill.jpg', activeRooms: 118, layout: 'span-2', color: '#ec4899' },
-  { id: 'casual_lounge', name: 'Casual Lounge', sub: 'Günlük Eğlence', emoji: '☕', img: 'assets/casual_lounge.jpg', activeRooms: 89, layout: '', color: '#22d3ee' },
-  { id: 'mystery_club', name: 'Mystery Club', sub: 'Gizem & Keşif', emoji: '🔮', img: 'assets/mystery_club.jpg', activeRooms: 34, layout: '', color: '#6366f1' },
-  { id: 'creator_arena', name: 'Creator Arena', sub: 'İçerik Üreticileri', emoji: '🎙️', img: 'assets/creator_arena.jpg', activeRooms: 47, layout: 'span-2', color: '#f43f5e' }
+  { id: 'battle_royale', name: 'Battle Royale', sub: 'Hayatta Kal & Kazan', emoji: '🪂', img: 'assets/cat_battle_royale.jpg', activeRooms: 142, layout: '', color: '#06b6d4', empty: false },
+  { id: 'moba_arena', name: 'MOBA Arena', sub: '5v5 Strateji & Takım', emoji: '⚔️', img: 'assets/cat_moba_arena.jpg', activeRooms: 98, layout: '', color: '#a855f7', empty: false },
+  { id: 'goose_deduction', name: 'Sosyal Çıkarım', sub: 'Kaz & Ördek Dedektif', emoji: '🦆', img: 'assets/cat_goose_deduction.jpg', activeRooms: 76, layout: '', color: '#f59e0b', empty: false },
+  { id: 'chess', name: 'Satranç', sub: 'Zekâ & Hamle Düellosu', emoji: '♟️', img: 'assets/cat_chess.jpg', activeRooms: 64, layout: '', color: '#22d3ee', empty: false },
+  { id: 'slot_5', name: 'Boş Alan', sub: 'Yakında eklenecek', emoji: '+', img: '', activeRooms: 0, layout: '', color: '#64748b', empty: true },
+  { id: 'slot_6', name: 'Boş Alan', sub: 'Yakında eklenecek', emoji: '+', img: '', activeRooms: 0, layout: '', color: '#64748b', empty: true }
 ];
 
 window.VEXONA_ORB_PACKS = [
@@ -204,67 +200,67 @@ window.VEXONA_INITIAL_STATE = {
   ],
   rooms: [
     {
-      id: 'rm_1', name: 'Gece Lo-Fi & Sohbet', desc: 'Kulaklığını tak, günün yorgunluğunu at.',
-      categoryId: 'music_chill', cover: 'assets/music_chill.jpg',
-      ownerId: 'u_zeynep', modIds: ['u_selin'], maxUsers: 8, isPrivate: false,
+      id: 'rm_1', name: 'Battle Royale Squad Odası', desc: 'Duo/Squad kur, son hayatta kalan takım ol!',
+      categoryId: 'battle_royale', cover: 'assets/cat_battle_royale.jpg',
+      ownerId: 'u_emir', modIds: ['u_selin'], maxUsers: 8, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: false,
-      lockedSeats: [7], effect: 'aurora', musicPlaying: true, musicTrack: 'lofi_night', musicVolume: 65,
+      lockedSeats: [7], effect: 'neon', musicPlaying: true, musicTrack: 'hype_arena', musicVolume: 65,
       rules: 'Saygılı iletişim, spam yasak, mikrofona sıra ile katıl.',
       seats: [
-        { userId: 'u_zeynep', micOn: true, speaking: true, muted: false },
+        { userId: 'u_emir', micOn: true, speaking: true, muted: false },
         { userId: 'u_selin', micOn: true, speaking: false, muted: false },
-        { userId: 'u_mira', micOn: false, speaking: false, muted: false },
+        { userId: 'u_arden', micOn: false, speaking: false, muted: false },
         null, null, null, null, null
       ],
       messages: [
         { id: 'm1', type: 'system', text: 'Odaya hoş geldin! Boş bir koltuğa tıklayarak katılabilirsin.' },
-        { id: 'm2', author: 'ZeynepK', text: 'Bu geceki playlist çok iyi akıyor, herkes hoş geldi 🎧' },
-        { id: 'm3', author: 'SelinEcho', text: 'Birazdan yeni yayın duyurusu yapacağım!' }
+        { id: 'm2', author: 'EmirPulse', text: 'Paraşüt atlayışına hazır mısınız? Duo/Squad arayan gelsin!' },
+        { id: 'm3', author: 'SelinEcho', text: 'Birazdan yeni turnuva duyurusu yapacağım!' }
       ]
     },
     {
-      id: 'rm_2', name: 'Arena Şampiyonları Turnuva', desc: 'Dereceli takım arkadaşı ve strateji odası.',
-      categoryId: 'battle_arena', cover: 'assets/battle_arena.jpg',
-      ownerId: 'u_emir', modIds: [], maxUsers: 8, isPrivate: false,
+      id: 'rm_2', name: 'MOBA Arena 5v5 Dereceli', desc: 'Koridor stratejisi ve takım savaşı odası.',
+      categoryId: 'moba_arena', cover: 'assets/cat_moba_arena.jpg',
+      ownerId: 'u_mira', modIds: [], maxUsers: 8, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
       rules: 'Yalnızca +18 takım oyunu, mikrofon zorunlu değil.',
       seats: [
-        { userId: 'u_emir', micOn: true, speaking: true, muted: false },
-        { userId: 'u_arden', micOn: true, speaking: false, muted: false },
+        { userId: 'u_mira', micOn: true, speaking: true, muted: false },
+        { userId: 'u_zeynep', micOn: true, speaking: false, muted: false },
         null, null, null, null, null, null
       ],
       messages: [
         { id: 'm4', type: 'system', text: 'Otomatik eşleşme açık — 6 boş koltuk var.' },
-        { id: 'm5', author: 'EmirPulse', text: 'Duo/Squad arayanlar boş koltuğa geçebilir ⚔️' }
+        { id: 'm5', author: 'MiraLux', text: 'Orta koridor ve destek oyuncusu arıyoruz ⚔️' }
       ]
     },
     {
-      id: 'rm_3', name: 'Astral Krallık RP Meclisi', desc: 'Fantastik hikâye ve karakter buluşması.',
-      categoryId: 'fantasy_kingdom', cover: 'assets/fantasy_kingdom.jpg',
-      ownerId: 'u_mira', modIds: [], maxUsers: 8, isPrivate: false,
+      id: 'rm_3', name: 'Kaz & Ördek Dedektif Gecesi', desc: 'Kim hain, kim masum? Sesli tartışma ve oylama!',
+      categoryId: 'goose_deduction', cover: 'assets/cat_goose_deduction.jpg',
+      ownerId: 'u_zeynep', modIds: [], maxUsers: 8, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
-      rules: 'Karakter dışı tartışmalar için mini sohbeti kullanın.',
+      rules: 'Tartışma sırasında söz kesmeyin, eğlence amaçlı oynayın.',
       seats: [
-        { userId: 'u_mira', micOn: true, speaking: true, muted: false },
+        { userId: 'u_zeynep', micOn: true, speaking: true, muted: false },
         null, null, null, null, null, null, null
       ],
       messages: [
-        { id: 'm6', type: 'system', text: 'Yeni bölüm başlıyor: Kutup Kulesinin Sırrı.' }
+        { id: 'm6', type: 'system', text: 'Yeni el başlıyor! Herkes görevlerine dağılsın.' }
       ]
     },
     {
-      id: 'rm_4', name: 'Gece Otoyolu Drift Kulübü', desc: 'Yeni pist rekorları ve modifiye sohbeti.',
-      categoryId: 'racing_club', cover: 'assets/racing_club.jpg',
+      id: 'rm_4', name: 'Gece Satranç Kulübü', desc: 'Hızlı blitz maçları ve açılış analizi.',
+      categoryId: 'chess', cover: 'assets/cat_chess.jpg',
       ownerId: 'u_arden', modIds: [], maxUsers: 8, isPrivate: false,
       password: '', autoMatch: false, locked: false, isNew: false,
-      rules: 'Adil yarış ve dostane rekabet.',
+      rules: 'Adil oyun, motor/hile kullanmak yasaktır.',
       seats: [
         { userId: 'u_arden', micOn: true, speaking: false, muted: false },
         { userId: 'u_emir', micOn: false, speaking: false, muted: false },
         null, null, null, null, null, null
       ],
       messages: [
-        { id: 'm7', type: 'system', text: 'Racing Club odasına hoş geldiniz!' }
+        { id: 'm7', type: 'system', text: 'Satranç Kulübü odasına hoş geldiniz!' }
       ]
     }
   ],

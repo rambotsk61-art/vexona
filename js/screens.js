@@ -130,15 +130,22 @@ window.renderDiscoverScreen = function() {
       </div>
     </section>
 
-    <!-- 10 Game-Themed Categories Bento Grid -->
+    <!-- 6 Equal Room Entry Cards (3 rows x 2 columns) -->
     <section>
       <div class="section-header">
-        <h2 class="section-title">🎮 Oyun & Topluluk Kategorileri</h2>
-        <span class="badge-pill cyan">${visibleCats.length} Dünya</span>
+        <h2 class="section-title">🎮 Oyun Odaları</h2>
+        <span class="badge-pill cyan">4 Aktif • 2 Boş</span>
       </div>
       <div class="category-bento">
-        ${visibleCats.length ? visibleCats.map(cat => `
-          <button class="cat-card ${q ? '' : cat.layout}" onclick="window.openCategoryActionModal('${cat.id}')">
+        ${visibleCats.length ? visibleCats.map(cat => cat.empty ? `
+          <button class="cat-card cat-empty" onclick="window.showToast('Bu oyun alanı yakında eklenecek ✨')" aria-label="Boş alan">
+            <div class="cat-empty-inner">
+              <span class="cat-empty-plus">+</span>
+              <span class="cat-empty-label">Yakında</span>
+            </div>
+          </button>
+        ` : `
+          <button class="cat-card" onclick="window.openCategoryActionModal('${cat.id}')">
             <img src="${cat.img}" alt="${window.esc(cat.name)}" loading="lazy" />
             <div class="cat-overlay"></div>
             <div class="cat-content">

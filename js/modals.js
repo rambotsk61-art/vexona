@@ -180,7 +180,7 @@ window.renderActiveModal = function(modal) {
       <div class="field"><label>Açıklama</label><input id="cr-desc" type="text" placeholder="Kısa oda açıklaması..." /></div>
       <div class="grid-2">
         <div class="field"><label>Kategori</label>
-          <select id="cr-cat">${window.VEXONA_CATEGORIES.map(c => `<option value="${c.id}" ${c.id === defCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
+          <select id="cr-cat">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.id}" ${c.id === defCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Maks. Kullanıcı</label>
           <select id="cr-max"><option value="4">4 Koltuk</option><option value="6">6 Koltuk</option><option value="8" selected>8 Koltuk</option></select>
@@ -345,7 +345,7 @@ window.renderActiveModal = function(modal) {
       <div class="field"><label>Kapak Görseli (Opsiyonel)</label>
         <select id="np-img">
           <option value="">Görselsiz</option>
-          ${window.VEXONA_CATEGORIES.slice(0, 6).map(c => `<option value="${c.img}">${c.emoji} ${window.esc(c.name)}</option>`).join('')}
+          ${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.img}">${c.emoji} ${window.esc(c.name)}</option>`).join('')}
         </select>
       </div>
       <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="np-poll-toggle" type="checkbox" style="width:auto;" onchange="document.getElementById('np-poll-wrap').style.display=this.checked?'flex':'none'" /> 📊 Anket Ekle</label>
@@ -426,7 +426,7 @@ window.renderActiveModal = function(modal) {
       <div class="sheet-header"><div class="sheet-title">📝 Yeni Pazar İlanı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>İlan Başlığı</label><input id="ex-title" type="text" placeholder="Örn: Devredilebilir Koleksiyon Paketi" /></div>
       <div class="grid-2">
-        <div class="field"><label>Kategori</label><select id="ex-cat">${window.VEXONA_CATEGORIES.map(c => `<option>${window.esc(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>Kategori</label><select id="ex-cat">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option>${window.esc(c.name)}</option>`).join('')}</select></div>
         <div class="field"><label>Fiyat</label><input id="ex-price" type="text" placeholder="₺500" /></div>
       </div>
       <div class="field"><label>Açıklama</label><textarea id="ex-desc" rows="2" placeholder="Devir koşulları ve içerik bilgisi..."></textarea></div>
