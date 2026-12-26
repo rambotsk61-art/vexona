@@ -820,7 +820,7 @@ window.renderActiveModal = function(modal) {
           <div class="kpi-card"><div class="kpi-num">${(window.LOBI_GIFTS_CATALOG || []).length}</div><div class="kpi-lbl">Hediye</div></div>
           <div class="kpi-card"><div class="kpi-num">16</div><div class="kpi-lbl">Kategori</div></div>
           <div class="kpi-card"><div class="kpi-num">${gh.length}</div><div class="kpi-lbl">Gönderim</div></div>
-          <div class="kpi-card"><div class="kpi-num">${totalSpent.toLocaleString('tr-TR')}</div><div class="kpi-lbl">Coin Hacmi</div></div>
+          <div class="kpi-card"><div class="kpi-num">${totalSpent.toLocaleString('tr-TR')}</div><div class="kpi-lbl">Altın Hacmi</div></div>
         </div>
         <div class="field"><label>Yeni Hediye Adı</label><input id="adm-gw-name" type="text" placeholder="Örn: Bayram Yıldızı" /></div>
         <div class="grid-2">
@@ -829,7 +829,7 @@ window.renderActiveModal = function(modal) {
           </div>
           <div class="field"><label>İkon</label><input id="adm-gw-icon" type="text" value="💎" /></div>
         </div>
-        <div class="field"><label>Fiyat (1 – 100.000 LOBI Coin)</label><input id="adm-gw-cost" type="number" min="1" max="100000" value="300" /></div>
+        <div class="field"><label>Fiyat (1 – 100.000 LOBI Altın)</label><input id="adm-gw-cost" type="number" min="1" max="100000" value="300" /></div>
         <button class="btn-primary" onclick="window.adminAddGiftWorld()">🎁 Hediye Kataloğuna Ekle</button>`;
       })() : at === 'events' ? `
         <div class="field"><label>Yeni Görev / Etkinlik Başlığı</label><input id="adm-q-title" type="text" placeholder="Örn: Hafta Sonu Turnuvasına Katıl" /></div>
@@ -908,7 +908,7 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title">💳 ${window.esc(window.t('checkout'))}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="list-card" style="flex-direction:column;align-items:stretch;gap:6px;padding:12px;">
-        <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>${q.pack.coins.toLocaleString('tr-TR')} LOBI Coin ${q.pack.bonus ? `(+${q.pack.bonus} Bonus)` : ''}</strong><span>${window.esc(q.displaySubtotal)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>${q.pack.coins.toLocaleString('tr-TR')} LOBI Altın ${q.pack.bonus ? `(+${q.pack.bonus} Bonus)` : ''}</strong><span>${window.esc(q.displaySubtotal)}</span></div>
         <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);"><span>Vergi (%${Math.round(q.taxRate * 100)})</span><span>${window.esc(q.displayTax)}</span></div>
         <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;color:#fde68a;border-top:1px solid var(--border-subtle);padding-top:6px;"><span>Toplam (${window.esc(q.currency)})</span><span>${window.esc(q.displayTotal)}</span></div>
       </div>
@@ -918,7 +918,7 @@ window.renderActiveModal = function(modal) {
       </div>
       <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Güvenli Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
       <p style="font-size:10.5px;color:var(--text-muted);text-align:center;">Kart bilgisi saklanmaz. Üretimde imzalı webhook + idempotency + çift taraflı ledger doğrulaması zorunludur.</p>
-      ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Coin</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
+      ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Altın</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
     `;
   } else if (type === 'gw_confirm') {
     const cfg = window.ui.gwConfirm || { giftId: 'gw_single_heart', recipientId: '', qty: 1 };
@@ -950,13 +950,13 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="list-card" style="padding:10px 12px;">
         <span style="font-size:12.5px;color:var(--text-secondary);">Toplam Maliyet</span>
-        <strong style="font-size:15px;color:#fde68a;">${total.toLocaleString('tr-TR')} LOBI Coin</strong>
+        <strong style="font-size:15px;color:#fde68a;">${total.toLocaleString('tr-TR')} LOBI Altın</strong>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-secondary);">
-        <span>Bakiye: ${(me.orbs||0).toLocaleString('tr-TR')} Coin</span>
+        <span>Bakiye: ${(me.orbs||0).toLocaleString('tr-TR')} Altın</span>
         <span>Animasyon: <button style="color:#22e6ff;font-weight:700;" onclick="window.setGiftAnimMode('${mode==='full'?'reduced':mode==='reduced'?'off':'full'}')">${mode==='full'?'Tam':mode==='reduced'?'Azaltılmış':'Kapalı'}</button></span>
       </div>
-      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGiftWorldSend()">${(me.orbs||0) < total ? 'Yetersiz Coin — Mağazaya Git' : `Onayla ve Gönder (${total.toLocaleString('tr-TR')} Coin)`}</button>
+      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGiftWorldSend()">${(me.orbs||0) < total ? 'Yetersiz Altın — Mağazaya Git' : `Onayla ve Gönder (${total.toLocaleString('tr-TR')} Altın)`}</button>
       <p style="font-size:10px;color:var(--text-muted);text-align:center;">Hediyeler eğlence amaçlı sanal içeriktir; gerçek para kazancı veya nakde çevirme vaadi içermez.</p>
     `;
   } else if (type === 'couple_hub') {
@@ -984,7 +984,7 @@ window.renderActiveModal = function(modal) {
           <select id="cpl-target">${others.map(u => `<option value="${u.id}">${window.esc(u.name)}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Özel Yüzük Koleksiyonu (10 Yüzük)</label>
-          <select id="cpl-ring">${rings.map(r => `<option value="${r.id}">${r.icon} ${window.esc(r.name)} — ${r.cost.toLocaleString('tr-TR')} Coin</option>`).join('')}</select>
+          <select id="cpl-ring">${rings.map(r => `<option value="${r.id}">${r.icon} ${window.esc(r.name)} — ${r.cost.toLocaleString('tr-TR')} Altın</option>`).join('')}</select>
         </div>
         <button class="btn-primary" style="width:100%;padding:11px;" onclick="window.sendCoupleProposalUI(document.getElementById('cpl-target').value,document.getElementById('cpl-ring').value)">💍 Romantik Teklif Gönder</button>
       `}

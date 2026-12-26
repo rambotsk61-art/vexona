@@ -173,7 +173,7 @@ window.renderDiscoverScreen = function() {
                 <div class="list-card-sub" style="font-size:11px;">${gh.icon || '🎁'} ${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${timeLbl ? ` • ${window.esc(timeLbl)}` : ''}</div>
               </div>
             </div>
-            <span class="badge-pill amber" style="font-size:10.5px;white-space:nowrap;">${cost.toLocaleString('tr-TR')} Coin</span>
+            <span class="badge-pill amber" style="font-size:10.5px;white-space:nowrap;">${cost.toLocaleString('tr-TR')} Altın</span>
           </div>`;
         }).join('') : `
           <div class="list-card" style="padding:12px;">
@@ -498,7 +498,7 @@ window.renderStoreScreen = function() {
             <div class="list-card-left">
               <div style="width:42px;height:42px;border-radius:14px;background:rgba(245,158,11,0.16);display:flex;align-items:center;justify-content:center;">${window.VEXONA_ICONS.orb(24)}</div>
               <div>
-                <div class="list-card-title">${pk.coins.toLocaleString('tr-TR')} LOBI Coin ${pk.tag ? `<span class="badge-pill amber">${window.esc(pk.tag)}</span>` : ''}</div>
+                <div class="list-card-title">${pk.coins.toLocaleString('tr-TR')} LOBI Altın ${pk.tag ? `<span class="badge-pill amber">${window.esc(pk.tag)}</span>` : ''}</div>
                 <div class="list-card-sub" style="color:#fde68a;font-weight:700;">${pk.bonus ? `+${pk.bonus.toLocaleString('tr-TR')} Bonus • ` : ''}${q.source === 'regional' ? 'Yerel Fiyat' : 'Kur Dönüşümü'}</div>
               </div>
             </div>

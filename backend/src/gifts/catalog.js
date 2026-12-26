@@ -1,7 +1,7 @@
 /**
  * LOBI GIFT WORLD — Server-Side Authoritative Gift Catalog
  * - 16 Categories
- * - 1 to 100,000 LOBI Coin strictly enforced
+ * - 1 to 100,000 LOBI Altın strictly enforced
  * - Includes A/B/C/D tiers + 10-Ring Romantic Collection
  */
 

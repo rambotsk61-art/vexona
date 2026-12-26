@@ -1449,7 +1449,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           meta: { quoteId: quote.quoteId, currency: quote.currency, totalMinor: quote.totalMinor, country: quote.country },
         });
         globalSvc.orders.set(eventId, { orderId: eventId, userId, quoteId: quote.quoteId, currency: quote.currency, totalMinor: quote.totalMinor, coins: quote.totalCoins, status: 'paid', ledgerEntryId: entry.id, ts: new Date().toISOString() });
-        pushNotification(userId, 'WALLET_DEPOSIT', `${quote.totalCoins} LOBI Coin hesabına eklendi (${quote.displayTotal}).`);
+        pushNotification(userId, 'WALLET_DEPOSIT', `${quote.totalCoins} LOBI Altın hesabına eklendi (${quote.displayTotal}).`);
         audit.log({ eventType: 'GLOBAL_PAYMENT_CREDITED', severity: 'INFO', actorId: userId, targetId: entry.id, ip, meta: { currency: quote.currency, coins: quote.totalCoins } });
         return sendJson(res, 201, { ok: true, status: 'paid', entryId: entry.id, creditedCoins: quote.totalCoins, balanceOrbs: ledger.getBalance(`user:${userId}`) });
       }

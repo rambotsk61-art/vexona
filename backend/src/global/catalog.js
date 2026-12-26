@@ -3,7 +3,7 @@
  * - 50+ ISO 639 / BCP 47 Languages (with RTL & plural rule metadata)
  * - 50+ ISO 4217 Currencies (with exact minorUnits & deprecation flags)
  * - Country → default language, currency, weekStart, supported payment methods
- * - Regional LOBI Coin Packages (server-side pricing source of truth)
+ * - Regional LOBI Altın Packages (server-side pricing source of truth)
  */
 
 export const GLOBAL_LANGUAGES = [
