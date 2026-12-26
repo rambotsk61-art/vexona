@@ -220,7 +220,7 @@ window.confirmExitApp = function() {
 window.openCategoryActionModal = catId => window.openModal('category_action', catId);
 window.openUserProfileModal = uid => window.openModal('user_profile', uid);
 window.openDirectChat = uid => window.openModal('direct_chat', uid);
-window.openSendGiftModal = (giftId, roomId = '') => window.openModal('send_gift', { giftId, roomId });
+window.openSendGiftModal = (giftId, roomId = '', targetUserId = '') => window.openModal('send_gift', { giftId, roomId, targetUserId });
 window.openCommentsModal = pid => window.openModal('comments', pid);
 window.openAuthScreen = () => { window.state.authenticated = false; window.renderOverlays(); };
 

@@ -358,13 +358,14 @@ window.renderActiveModal = function(modal) {
       </div>
     `;
   } else if (type === 'send_gift') {
-    const { giftId, roomId } = payload || {};
+    const { giftId, roomId, targetUserId } = payload || {};
     const me = window.getMe();
     const targets = window.state.users.filter(u => u.id !== me.id);
+    const preselect = targetUserId && targets.some(u => u.id === targetUserId) ? targetUserId : (targets[0]?.id || '');
     body = `
       <div class="sheet-header"><div class="sheet-title">🎁 Dijital Hediye Gönder</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>Alıcı</label>
-        <select id="gift-target">${targets.map(u => `<option value="${u.id}">${window.esc(u.name)} (${window.esc(u.username)})</option>`).join('')}</select>
+        <select id="gift-target">${targets.map(u => `<option value="${u.id}" ${u.id === preselect ? 'selected' : ''}>${window.esc(u.name)} (${window.esc(u.username)})</option>`).join('')}</select>
       </div>
       <div class="grid-3" style="max-height:280px;overflow-y:auto;padding-right:2px;">
         ${window.VEXONA_GIFTS.map(g => `
@@ -504,7 +505,7 @@ window.renderActiveModal = function(modal) {
         <div class="grid-3">
           <button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" onclick="window.toggleFollow('${u.id}')">${isFollowing ? 'Takipte' : 'Takip Et'}</button>
           <button class="btn-secondary" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
-          <button class="btn-gold" onclick="window.openSendGiftModal('g_spark')">Hediye</button>
+          <button class="btn-gold" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${u.id}')">Hediye</button>
         </div>
         <button class="btn-secondary" style="width:100%;" onclick="window.supportUserProtection('${u.id}')">🛡️ Koruma Puanı Gönder (+50 Orb)</button>
       ` : ''}
@@ -1064,7 +1065,7 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.closeModal();window.openUserProfileModal('${u.id}')">👤 Profil</button>
-        <button class="btn-gold" onclick="window.closeModal();window.openSendGiftModal('g_spark','${room.id}')">🎁 Hediye</button>
+        <button class="btn-gold" onclick="window.closeModal();window.openSendGiftModal('g_spark','${room.id}','${u.id}')">🎁 Hediye</button>
         <button class="btn-secondary" onclick="window.modMuteSeat('${room.id}',${seatIdx});window.closeModal()">${seat.muted ? '🔊 Sesi Aç' : '🔇 Sustur'}</button>
         <button class="btn-secondary" onclick="window.modToggleRole('${room.id}','${u.id}');window.closeModal()">${isMod ? 'Mod Al' : '🛡️ Mod Yap'}</button>
       </div>
