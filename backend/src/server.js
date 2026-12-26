@@ -22,6 +22,7 @@ import { DoubleEntryLedger, ORB_CATALOG, verifyWebhookSignature } from './securi
 import { verifyPlayIntegrityToken, verifyPlayBillingPurchase, verifyRtdnSignature } from './security/play.js';
 import { GlobalService } from './global/service.js';
 import { GiftWorldService } from './gifts/service.js';
+import { SocialLeagueService } from './league/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -72,6 +73,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const ledger = new DoubleEntryLedger();
   const globalSvc = new GlobalService(process.env);
   const giftWorld = new GiftWorldService(ledger);
+  const league = new SocialLeagueService();
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -1524,6 +1526,50 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 201, { ok: true, gift });
       }
 
+      /* 12. LOBIYOGO – GLOBAL SOCIAL LEAGUE */
+      if (req.method === 'GET' && p === '/api/v1/league/rankings') {
+        return sendJson(res, 200, league.getRankings({
+          category: url.searchParams.get('category') || 'popularity',
+          geoLevel: url.searchParams.get('geoLevel') || 'global',
+          period: url.searchParams.get('period') || 'today',
+          country: url.searchParams.get('country') || '',
+          city: url.searchParams.get('city') || '',
+          district: url.searchParams.get('district') || '',
+        }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/league/events') {
+        return sendJson(res, 200, { events: league.events });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/league/clubs') {
+        return sendJson(res, 200, { clubs: [...league.clubs.values()] });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/league/clubs') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const club = league.createClub({ ownerId: auth.user.id, name: body.name, description: body.description });
+        return sendJson(res, 201, { ok: true, club });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/admin/league/overview') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        return sendJson(res, 200, league.getAdminOverview());
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/admin/league/weights') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const weights = league.updateWeights(body);
+        return sendJson(res, 200, { ok: true, weights });
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
@@ -1534,7 +1580,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, giftWorld, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, league, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

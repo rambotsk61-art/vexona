@@ -364,9 +364,82 @@ CREATE TABLE IF NOT EXISTS couple_relationships (
   ended_at        TIMESTAMPTZ
 );
 
+-- 12. LOBIYOGO – GLOBAL SOCIAL LEAGUE
+CREATE TABLE IF NOT EXISTS geo_regions (
+  code            VARCHAR(32) PRIMARY KEY,
+  parent_code     VARCHAR(32),
+  level           VARCHAR(16) NOT NULL CHECK (level IN ('country','city','district')),
+  name            VARCHAR(80) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_league_scores (
+  user_id                 UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  country_code            CHAR(2) NOT NULL DEFAULT 'TR',
+  city_name               VARCHAR(64) NOT NULL DEFAULT '',
+  district_name           VARCHAR(64) NOT NULL DEFAULT '',
+  visible_in_rankings     BOOLEAN NOT NULL DEFAULT TRUE,
+  quality_interaction     INTEGER NOT NULL DEFAULT 0,
+  distinct_mutual         INTEGER NOT NULL DEFAULT 0,
+  consistent_activity     INTEGER NOT NULL DEFAULT 0,
+  community_contribution  INTEGER NOT NULL DEFAULT 0,
+  organic_feedback        INTEGER NOT NULL DEFAULT 0,
+  event_participation     INTEGER NOT NULL DEFAULT 0,
+  supporter_spend_coins   BIGINT NOT NULL DEFAULT 0, -- Separate; NEVER inflates general popularity
+  growth_delta            INTEGER NOT NULL DEFAULT 0,
+  bot_risk_score          NUMERIC(4, 3) NOT NULL DEFAULT 0,
+  updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_league_geo ON user_league_scores(country_code, city_name, district_name);
+
+CREATE TABLE IF NOT EXISTS league_snapshots (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  category        VARCHAR(16) NOT NULL CHECK (category IN ('popularity','activity','rising')),
+  geo_level       VARCHAR(16) NOT NULL CHECK (geo_level IN ('district','city','country','global')),
+  geo_key         VARCHAR(128) NOT NULL,
+  period_key      VARCHAR(32) NOT NULL,
+  winners_json    JSONB NOT NULL,
+  archived_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_badges (
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  badge_id        VARCHAR(48) NOT NULL,
+  awarded_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, badge_id)
+);
+
+CREATE TABLE IF NOT EXISTS social_clubs (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id        UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name            VARCHAR(48) NOT NULL,
+  description     VARCHAR(180) NOT NULL DEFAULT '',
+  club_level      INTEGER NOT NULL DEFAULT 1,
+  club_score      INTEGER NOT NULL DEFAULT 0,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS social_events (
+  id              VARCHAR(48) PRIMARY KEY,
+  title           VARCHAR(96) NOT NULL,
+  category        VARCHAR(16) NOT NULL CHECK (category IN ('popularity','activity','rising')),
+  starts_at       TIMESTAMPTZ NOT NULL,
+  ends_at         TIMESTAMPTZ NOT NULL,
+  reward_label    VARCHAR(96) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS anti_spam_flags (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason          VARCHAR(128) NOT NULL,
+  risk_score      NUMERIC(4, 3) NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots TO vexona_app; -- Append-only (no UPDATE/DELETE)
+
 
 
