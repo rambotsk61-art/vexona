@@ -36,9 +36,12 @@ for pat in "android/debug.keystore" "*.apk" "*.idsig"; do
 done
 echo "  OK"
 
-echo "[5/5] Checking Android manifest hardening & reverse-tabnabbing..."
+echo "[5/5] Checking Android manifest, network security config & reverse-tabnabbing..."
 grep -qF 'android:allowBackup="false"' android/AndroidManifest.xml || { echo "FAIL: allowBackup not false"; FAIL=1; }
 grep -qF 'android:usesCleartextTraffic="false"' android/AndroidManifest.xml || { echo "FAIL: usesCleartextTraffic not false"; FAIL=1; }
+grep -qF 'android:debuggable="false"' android/AndroidManifest.xml || { echo "FAIL: debuggable not false"; FAIL=1; }
+grep -qF 'android:networkSecurityConfig="@xml/network_security_config"' android/AndroidManifest.xml || { echo "FAIL: networkSecurityConfig missing"; FAIL=1; }
+grep -qF 'cleartextTrafficPermitted="false"' android/res/xml/network_security_config.xml || { echo "FAIL: network_security_config allows cleartext"; FAIL=1; }
 if rg -n 'target="_blank"' js/ index.html | grep -v 'rel="noopener'; then
   echo "FAIL: target=_blank without rel=noopener found"
   FAIL=1
