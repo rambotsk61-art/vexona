@@ -218,8 +218,11 @@ window.renderActiveModal = function(modal) {
     `;
   } else if (type === 'create_room') {
     const defCat = payload || 'battle_arena';
+    const me = window.getMe();
+    const myCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç (${myCount}/4)</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      ${myCount >= 4 ? `<div class="exchange-disclaimer" style="font-size:11.5px;">⚠️ Maksimum 4 oda limitine ulaştın. Yeni oda açmak için önce mevcut bir odanı kapatmalısın.</div>` : ''}
       <div class="field"><label>Oda Adı</label><input id="cr-name" type="text" placeholder="Örn: Gece Strateji Sohbeti" /></div>
       <div class="field"><label>Açıklama</label><input id="cr-desc" type="text" placeholder="Kısa oda açıklaması..." /></div>
       <div class="grid-2">
