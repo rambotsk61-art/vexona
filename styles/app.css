@@ -2957,4 +2957,46 @@
 @keyframes gwFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes gwPopLegend { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
 
+/* Fullscreen Leaderboard (Global Social League) & Online Friend Room Pill */
+.lb-fullscreen {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  animation: vxFadeSlide 0.2s ease;
+}
+.lb-fullscreen.no-anim { animation: none !important; }
+.lb-fs-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 14px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+[dir="rtl"] .lb-fullscreen {
+  direction: rtl;
+  text-align: right;
+}
+.of-room-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e0f2fe;
+  background: rgba(34, 211, 238, 0.14);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  border-radius: 99px;
+  padding: 2px 8px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+
 

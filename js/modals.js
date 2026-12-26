@@ -499,23 +499,34 @@ window.renderActiveModal = function(modal) {
     const onlineAll = window.state.users.filter(u => u.id !== me.id && u.online && !blocked.includes(u.id));
     const friends = onlineAll.filter(u => followingIds.includes(u.id));
     const others = onlineAll.filter(u => !followingIds.includes(u.id));
-    const renderRow = u => `
-      <div class="list-card" style="gap:10px;">
-        <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
+    const findUserRoom = uid => (window.state.rooms || []).find(r =>
+      (Array.isArray(r.seats) && r.seats.some(s => s && s.userId === uid)) ||
+      (Array.isArray(r.audienceIds) && r.audienceIds.includes(uid))
+    ) || null;
+    const renderRow = u => {
+      const rm = findUserRoom(u.id);
+      const roomLine = rm
+        ? `<div class="of-room-pill" onclick="window.closeModal();window.joinVoiceRoom('${rm.id}')">🎙️ ${window.esc(rm.name)} <span style="color:#a5f3fc;font-weight:800;">• Katıl</span></div>`
+        : `<div class="list-card-sub" style="font-size:10.5px;color:var(--text-muted);">○ Oda dışında (Lobide)</div>`;
+      return `
+      <div class="list-card" style="gap:10px;align-items:flex-start;">
+        <div class="list-card-left" style="cursor:pointer;align-items:flex-start;" onclick="window.openUserProfileModal('${u.id}')">
           ${window.renderUserAvatar(u, 42, true)}
-          <div style="min-width:0;">
-            <div class="list-card-title" style="display:flex;align-items:center;gap:6px;">
+          <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">
+            <div class="list-card-title" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span>${window.esc(u.name)}</span>
               <span class="badge-pill emerald" style="font-size:9px;padding:1px 6px;">Çevrimiçi</span>
             </div>
-            <div class="list-card-sub" style="font-size:10.5px;">ID: ${window.esc(window.getUserProfileId(u))} • ${window.esc(u.statusQuote || u.bio || 'Lobiyogo’da aktif')}</div>
+            ${roomLine}
+            <div class="list-card-sub" style="font-size:10px;">ID: ${window.esc(window.getUserProfileId(u))}</div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button class="btn-primary" style="padding:6px 10px;font-size:11px;" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
-          <button class="btn-secondary" style="padding:6px 9px;font-size:11px;" onclick="window.openUserProfileModal('${u.id}')">Profil</button>
+        <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+          <button class="btn-primary" style="padding:5px 10px;font-size:10.5px;" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
+          <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.openUserProfileModal('${u.id}')">Profil</button>
         </div>
       </div>`;
+    };
     body = `
       <div class="sheet-header"><div class="sheet-title">🟢 Çevrimiçi Arkadaşlar (${onlineAll.length})</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;flex-direction:column;gap:9px;max-height:62vh;overflow-y:auto;">
@@ -525,7 +536,13 @@ window.renderActiveModal = function(modal) {
       </div>
     `;
   } else if (type === 'leaderboard') {
-    body = window.renderSocialLeagueModal ? window.renderSocialLeagueModal() : '';
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    return `
+    <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="LOBIYOGO Global Social League">
+      <div class="lb-fs-body">
+        ${window.renderSocialLeagueModal ? window.renderSocialLeagueModal() : ''}
+      </div>
+    </div>`;
   } else if (type === 'exchange') {
     body = `
       <div class="sheet-header"><div class="sheet-title">📋 Oyun Hesabı Alım Satım — İlan Panosu</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
