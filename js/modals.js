@@ -298,7 +298,7 @@ window.renderActiveModal = function(modal) {
           <select id="cr-cat">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.id}" ${c.id === defCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Maks. Kullanıcı</label>
-          <select id="cr-max"><option value="4">4 Koltuk</option><option value="6">6 Koltuk</option><option value="8">8 Koltuk</option><option value="12" selected>12 Koltuk</option></select>
+          <select id="cr-max"><option value="4">4 Koltuk</option><option value="6">6 Koltuk</option><option value="8">8 Koltuk</option><option value="10" selected>10 Koltuk</option></select>
         </div>
       </div>
       <div class="field"><label>Oda Kuralları</label><input id="cr-rules" type="text" value="Saygılı iletişim, spam yasak." /></div>

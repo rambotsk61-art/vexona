@@ -1026,7 +1026,7 @@
   z-index: 2;
   padding: 6px 26px 4px 8px;
   display: grid;
-  grid-template-rows: repeat(6, auto);
+  grid-template-rows: repeat(5, auto);
   grid-template-columns: auto auto;
   grid-auto-flow: column;
   justify-content: space-between;
@@ -1286,7 +1286,7 @@
   position: relative;
   z-index: 2;
   flex: 1 1 auto;
-  min-height: 118px;
+  min-height: 180px;
   margin: 4px 10px 6px;
   border-radius: 14px;
   border: 1px solid rgba(167, 139, 250, 0.36);

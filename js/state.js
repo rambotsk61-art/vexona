@@ -48,11 +48,22 @@ window.loadVexonaState = function() {
           const now = Date.now();
           merged.rooms = merged.rooms.map(r => {
             if (!r || typeof r !== 'object') return r;
-            const seats = Array.isArray(r.seats) ? r.seats.slice() : [];
-            while (seats.length < 12) seats.push(null);
+            const MAX_SEATS = 10;
+            const rawSeats = Array.isArray(r.seats) ? r.seats.slice() : [];
+            const targetMax = Math.min(MAX_SEATS, Math.max(4, Number(r.maxUsers) || MAX_SEATS));
+            const seats = rawSeats.slice(0, targetMax);
+            // Move any occupied seat from index >= targetMax into an earlier empty slot
+            for (let i = targetMax; i < rawSeats.length; i++) {
+              if (rawSeats[i]) {
+                const emptyIdx = seats.findIndex(s => !s);
+                if (emptyIdx !== -1) seats[emptyIdx] = rawSeats[i];
+              }
+            }
+            while (seats.length < targetMax) seats.push(null);
+            const lockedSeats = Array.isArray(r.lockedSeats) ? r.lockedSeats.filter(idx => idx >= 0 && idx < targetMax) : [];
             const occupied = seats.some(Boolean) || (Array.isArray(r.audienceIds) && r.audienceIds.length > 0);
             const emptySince = occupied ? null : (typeof r.emptySince === 'number' ? r.emptySince : now);
-            return { ...r, maxUsers: Math.max(12, r.maxUsers || 12), seats, emptySince };
+            return { ...r, maxUsers: targetMax, seats, lockedSeats, emptySince };
           }).filter(r => {
             if (!r || typeof r !== 'object') return false;
             if (!r.emptySince) return true;
