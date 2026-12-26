@@ -666,6 +666,11 @@ window.deleteMyAccount = function() {
   window.SENTINEL.deleteAccountData();
   window.showToast('Hesap ve yerel veriler silindi');
 };
+window.generateRecoveryCodesUI = function() {
+  window.ui.recoveryCodesPreview = window.SENTINEL.generateRecoveryCodes(6);
+  window.renderOverlays();
+  window.showToast('🔑 6 tek kullanımlık kurtarma kodu üretildi');
+};
 const ADMIN_DEMO_SALT = 'vx_adm_s1';
 const ADMIN_DEMO_HASH = 'ccd6989ffb6af0f569cc03db07238830f3e62a1cbd4d0e3afc7cd9e2035d152e';
 window.unlockAdminPanel = async function() {

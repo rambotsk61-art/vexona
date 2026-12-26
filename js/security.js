@@ -313,6 +313,17 @@ window.SENTINEL = (function() {
     }
   }
 
+  // Generate 6 CSPRNG single-use recovery codes (client preview; production hashes & stores on server)
+  function generateRecoveryCodes(count = 6) {
+    const codes = [];
+    for (let i = 0; i < count; i++) {
+      const hex = randomHex(6).toUpperCase();
+      codes.push(`${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8, 12)}`);
+    }
+    logSecurityEvent('RECOVERY_CODES_GENERATED', 'ORTA', `${count} tek kullanımlık kurtarma kodu üretildi`);
+    return codes;
+  }
+
   return {
     escAttr,
     randomHex,
@@ -331,6 +342,7 @@ window.SENTINEL = (function() {
     terminateSession,
     terminateOtherSessions,
     exportUserDataKVKK,
-    deleteAccountData
+    deleteAccountData,
+    generateRecoveryCodes
   };
 })();

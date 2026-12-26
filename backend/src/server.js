@@ -57,6 +57,33 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const conversations = new Map(); // convId -> { id, participants: [], messages: [] }
   const mediaStore = new Map(); // mediaId -> { id, ownerId, allowedUserIds, format, mime, buffer, createdAt }
   const voiceRooms = new Map(); // roomId -> { id, allowedUserIds: Set<string>, locked: boolean }
+  const verificationTokens = new Map(); // tokenHash -> { userId, channel, target, expiresAt, used }
+  const resetTokens = new Map(); // tokenHash -> { userId, expiresAt, used }
+  const recoveryCodes = new Map(); // userId -> Set<codeHash>
+  const passkeyChallenges = new Map(); // challenge -> { userId, type, origin, expiresAt, used }
+  const passkeys = new Map(); // credId -> { credId, userId, publicKey, createdAt }
+  const securityNotifications = new Map(); // userId -> [{ id, ts, type, summary }]
+  const MAX_FAILED_LOGINS = 5;
+  const LOCKOUT_MS = 15 * 60 * 1000; // 15 min temporary account lockout
+
+  function pushNotification(userId, type, summary) {
+    if (!userId) return;
+    const list = securityNotifications.get(userId) || [];
+    list.unshift({ id: crypto.randomUUID(), ts: new Date().toISOString(), type, summary });
+    if (list.length > 50) list.pop();
+    securityNotifications.set(userId, list);
+  }
+
+  function revokeAllUserSessions(userId) {
+    let count = 0;
+    for (const s of sessions.values()) {
+      if (s.userId === userId && !s.revoked) {
+        s.revoked = true;
+        count++;
+      }
+    }
+    return count;
+  }
 
   // Seed helper exposed only for automated tests via server instance
   function seedVoiceRoom(roomId, allowedUserIds = [], locked = false) {
@@ -73,11 +100,14 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
       userId: user.id,
       familyId,
       refreshHash,
+      deviceName: String(req.headers['x-device-name'] || req.headers['user-agent'] || 'Unknown Device').slice(0, 64),
       ipHash: sha256Hex(getClientIp(req)).slice(0, 16),
       userAgentHash: sha256Hex(String(req.headers['user-agent'] || '')).slice(0, 16),
       createdAt: Date.now(),
+      lastSeenAt: Date.now(),
       expiresAt: Date.now() + config.refreshTokenTtlSec * 1000,
       revoked: false,
+      trusted: mfaVerified,
       mfaVerified,
     };
     sessions.set(sid, session);
@@ -181,6 +211,10 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           displayName,
           role: 'user',
           passwordHash,
+          emailVerified: false,
+          phoneVerified: false,
+          failedLoginCount: 0,
+          lockedUntil: 0,
           mfaEnabled: Boolean(body.enableMfa),
           totpSecretEnc,
           createdAt: new Date().toISOString(),
@@ -194,6 +228,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           userId: id,
           displayName,
           mfaEnabled: user.mfaEnabled,
+          emailVerified: false,
           ...(totpSecret ? { totpSecret } : {}),
         });
       }
@@ -212,13 +247,33 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
 
         const uid = usersByEmail.get(email);
         const user = uid ? usersById.get(uid) : null;
+
+        // Temporary per-account lockout check (generic error avoids enumeration)
+        if (user && user.lockedUntil && Date.now() < user.lockedUntil) {
+          audit.log({ eventType: 'LOGIN_BLOCKED_TEMP_LOCK', severity: 'HIGH', actorId: user.id, ip });
+          return sendJson(res, 401, { error: 'invalid_credentials' });
+        }
+
         const ok = user ? await verifyPassword(password, user.passwordHash) : false;
 
         if (!ok || !user) {
+          if (user) {
+            user.failedLoginCount = (user.failedLoginCount || 0) + 1;
+            if (user.failedLoginCount >= MAX_FAILED_LOGINS) {
+              user.lockedUntil = Date.now() + LOCKOUT_MS;
+              user.failedLoginCount = 0;
+              pushNotification(user.id, 'ACCOUNT_TEMP_LOCKED', 'Çok fazla başarısız giriş nedeniyle hesabın geçici olarak korundu (15 dk).');
+              audit.log({ eventType: 'ACCOUNT_TEMP_LOCKED', severity: 'HIGH', actorId: user.id, ip });
+            }
+          }
           audit.log({ eventType: 'LOGIN_FAILED', severity: 'WARN', actorId: uid || null, ip });
           // Generic error prevents user enumeration
           return sendJson(res, 401, { error: 'invalid_credentials' });
         }
+
+        // Reset failure counters on successful password check
+        user.failedLoginCount = 0;
+        user.lockedUntil = 0;
 
         // Suspicious login heuristic (new IP / UA compared to existing sessions)
         const curIpHash = sha256Hex(ip).slice(0, 16);
@@ -226,6 +281,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         const prior = [...sessions.values()].filter(s => s.userId === user.id && !s.revoked);
         const suspicious = prior.length > 0 && prior.every(s => s.ipHash !== curIpHash || s.userAgentHash !== curUaHash);
         if (suspicious) {
+          pushNotification(user.id, 'SUSPICIOUS_LOGIN', 'Yeni bir cihaz veya IP adresinden giriş algılandı.');
           audit.log({ eventType: 'SUSPICIOUS_LOGIN_DETECTED', severity: 'HIGH', actorId: user.id, ip });
         }
 
@@ -331,8 +387,30 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
         const list = [...sessions.values()]
           .filter(s => s.userId === auth.user.id && !s.revoked)
-          .map(s => ({ sid: s.sid, current: s.sid === auth.session.sid, createdAt: s.createdAt, mfaVerified: s.mfaVerified }));
+          .map(s => ({
+            sid: s.sid,
+            deviceName: s.deviceName,
+            current: s.sid === auth.session.sid,
+            trusted: s.trusted,
+            createdAt: s.createdAt,
+            lastSeenAt: s.lastSeenAt,
+            mfaVerified: s.mfaVerified,
+          }));
         return sendJson(res, 200, { sessions: list });
+      }
+
+      if (req.method === 'DELETE' && p === '/api/v1/auth/sessions/others') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        let count = 0;
+        for (const s of sessions.values()) {
+          if (s.userId === auth.user.id && s.sid !== auth.session.sid && !s.revoked) {
+            s.revoked = true;
+            count++;
+          }
+        }
+        audit.log({ eventType: 'SESSIONS_REVOKED_OTHERS', severity: 'INFO', actorId: auth.user.id, ip, meta: { count } });
+        return sendJson(res, 200, { ok: true, revoked: count });
       }
 
       if (req.method === 'DELETE' && p.startsWith('/api/v1/auth/sessions/')) {
@@ -347,6 +425,232 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         target.revoked = true;
         audit.log({ eventType: 'SESSION_REVOKED', severity: 'INFO', actorId: auth.user.id, targetId: targetSid, ip });
         return sendJson(res, 200, { ok: true });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/auth/notifications') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { notifications: securityNotifications.get(auth.user.id) || [] });
+      }
+
+      /* Email / Phone Verification (single-use, 15m TTL, stored SHA-256 hashed) */
+      if (req.method === 'POST' && p === '/api/v1/auth/verify/request') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const channel = body.channel === 'phone' ? 'phone' : 'email';
+        const rawTok = randomToken(24);
+        verificationTokens.set(sha256Hex(rawTok), {
+          userId: auth.user.id,
+          channel,
+          expiresAt: Date.now() + 15 * 60 * 1000,
+          used: false,
+        });
+        audit.log({ eventType: 'VERIFICATION_REQUESTED', severity: 'INFO', actorId: auth.user.id, ip, meta: { channel } });
+        // Production: dispatch rawTok via email/SMS provider, never return it in HTTP response
+        return sendJson(res, 202, { status: 'verification_sent', channel });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/auth/verify/confirm') {
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const rawTok = String(body.token || '');
+        const rec = rawTok ? verificationTokens.get(sha256Hex(rawTok)) : null;
+        if (!rec || rec.used || Date.now() >= rec.expiresAt) {
+          return sendJson(res, 400, { error: 'invalid_or_expired_token' });
+        }
+        const user = usersById.get(rec.userId);
+        if (!user) return sendJson(res, 400, { error: 'invalid_or_expired_token' });
+        rec.used = true;
+        if (rec.channel === 'phone') user.phoneVerified = true;
+        else user.emailVerified = true;
+        audit.log({ eventType: 'CONTACT_VERIFIED', severity: 'INFO', actorId: user.id, ip, meta: { channel: rec.channel } });
+        return sendJson(res, 200, { ok: true, channel: rec.channel });
+      }
+
+      /* Password Reset (enumeration-safe, single-use hashed token, 15m TTL, revokes all sessions) */
+      if (req.method === 'POST' && p === '/api/v1/auth/password-reset/request') {
+        const rl = limiter.check(`pwreset:${ip}`, { max: 5, windowMs: 60_000 });
+        if (!rl.allowed) return sendJson(res, 429, { error: 'too_many_attempts' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const email = String(body.email || '').trim().toLowerCase();
+        const uid = usersByEmail.get(email);
+        if (uid) {
+          const rawTok = randomToken(32);
+          resetTokens.set(sha256Hex(rawTok), {
+            userId: uid,
+            expiresAt: Date.now() + 15 * 60 * 1000,
+            used: false,
+          });
+          pushNotification(uid, 'PASSWORD_RESET_REQUESTED', 'Parola sıfırlama bağlantısı talep edildi.');
+          audit.log({ eventType: 'PASSWORD_RESET_REQUESTED', severity: 'INFO', actorId: uid, ip });
+        }
+        // Always return identical generic 202 response to prevent account enumeration
+        return sendJson(res, 202, { status: 'if_account_exists_reset_sent' });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/auth/password-reset/confirm') {
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const rawTok = String(body.token || '');
+        const newPassword = String(body.newPassword || '');
+        const pwCheck = validatePasswordPolicy(newPassword);
+        if (!pwCheck.ok) return sendJson(res, 400, { error: 'weak_password', issues: pwCheck.issues });
+
+        const rec = rawTok ? resetTokens.get(sha256Hex(rawTok)) : null;
+        if (!rec || rec.used || Date.now() >= rec.expiresAt) {
+          return sendJson(res, 400, { error: 'invalid_or_expired_token' });
+        }
+        const user = usersById.get(rec.userId);
+        if (!user) return sendJson(res, 400, { error: 'invalid_or_expired_token' });
+
+        rec.used = true;
+        user.passwordHash = await hashPassword(newPassword);
+        user.failedLoginCount = 0;
+        user.lockedUntil = 0;
+        const revoked = revokeAllUserSessions(user.id);
+        pushNotification(user.id, 'PASSWORD_CHANGED', 'Parolan sıfırlandı ve tüm aktif oturumlar kapatıldı.');
+        audit.log({ eventType: 'PASSWORD_RESET_COMPLETED', severity: 'HIGH', actorId: user.id, ip, meta: { revokedSessions: revoked } });
+        return sendJson(res, 200, { ok: true, revokedSessions: revoked });
+      }
+
+      /* Step-up Re-Authentication (required before sensitive account changes) */
+      if (req.method === 'POST' && p === '/api/v1/auth/reauth') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const pwOk = await verifyPassword(String(body.password || ''), auth.user.passwordHash);
+        if (!pwOk) {
+          audit.log({ eventType: 'REAUTH_FAILED', severity: 'HIGH', actorId: auth.user.id, ip });
+          return sendJson(res, 401, { error: 'reauth_failed' });
+        }
+        if (auth.user.mfaEnabled && auth.user.totpSecretEnc) {
+          const secret = decryptAtRest(auth.user.totpSecretEnc, config.dataEncKey, `user:${auth.user.id}:totp`);
+          const usedSteps = totpUsedSteps.get(auth.user.id) || new Set();
+          totpUsedSteps.set(auth.user.id, usedSteps);
+          const totpRes = verifyTotp(secret, body.totpCode, { usedSteps });
+          if (!totpRes.ok) {
+            audit.log({ eventType: 'REAUTH_MFA_FAILED', severity: 'HIGH', actorId: auth.user.id, ip });
+            return sendJson(res, 401, { error: 'invalid_mfa_code' });
+          }
+        }
+        const reauthToken = signAccessToken(
+          { sub: auth.user.id, sid: auth.session.sid, scope: 'reauth_verified' },
+          config.jwtSecret,
+          { issuer: config.jwtIssuer, audience: config.jwtAudience, ttlSec: 300 }
+        );
+        audit.log({ eventType: 'REAUTH_SUCCEEDED', severity: 'INFO', actorId: auth.user.id, ip });
+        return sendJson(res, 200, { reauthToken, expiresIn: 300 });
+      }
+
+      function verifyReauth(req, auth) {
+        const rt = req.headers['x-reauth-token'];
+        const v = verifyAccessToken(rt, config.jwtSecret, { issuer: config.jwtIssuer, audience: config.jwtAudience });
+        return v.ok && v.payload.scope === 'reauth_verified' && v.payload.sub === auth.user.id && v.payload.sid === auth.session.sid;
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/auth/password/change') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!verifyReauth(req, auth)) return sendJson(res, 403, { error: 'reauth_required' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const pwCheck = validatePasswordPolicy(body.newPassword);
+        if (!pwCheck.ok) return sendJson(res, 400, { error: 'weak_password', issues: pwCheck.issues });
+        auth.user.passwordHash = await hashPassword(String(body.newPassword));
+        for (const s of sessions.values()) {
+          if (s.userId === auth.user.id && s.sid !== auth.session.sid) s.revoked = true;
+        }
+        pushNotification(auth.user.id, 'PASSWORD_CHANGED', 'Parolan değiştirildi; diğer cihaz oturumları kapatıldı.');
+        audit.log({ eventType: 'PASSWORD_CHANGED', severity: 'HIGH', actorId: auth.user.id, ip });
+        return sendJson(res, 200, { ok: true });
+      }
+
+      /* Secure Account Recovery Codes (single-use, stored SHA-256 hashed) */
+      if (req.method === 'POST' && p === '/api/v1/account/recovery-codes/regenerate') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!verifyReauth(req, auth)) return sendJson(res, 403, { error: 'reauth_required' });
+        const plainCodes = [];
+        const hashes = new Set();
+        for (let i = 0; i < 8; i++) {
+          const raw = crypto.randomBytes(6).toString('hex').toUpperCase();
+          const code = `${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+          plainCodes.push(code);
+          hashes.add(sha256Hex(code));
+        }
+        recoveryCodes.set(auth.user.id, hashes);
+        audit.log({ eventType: 'RECOVERY_CODES_REGENERATED', severity: 'HIGH', actorId: auth.user.id, ip });
+        return sendJson(res, 200, { codes: plainCodes });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/auth/recover') {
+        const rl = limiter.check(`recover:${ip}`, { max: 5, windowMs: 60_000 });
+        if (!rl.allowed) return sendJson(res, 429, { error: 'too_many_attempts' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const email = String(body.email || '').trim().toLowerCase();
+        const code = String(body.recoveryCode || '').trim().toUpperCase();
+        const uid = usersByEmail.get(email);
+        const user = uid ? usersById.get(uid) : null;
+        const set = user ? recoveryCodes.get(user.id) : null;
+        const codeHash = sha256Hex(code);
+        if (!user || !set || !set.has(codeHash)) {
+          audit.log({ eventType: 'ACCOUNT_RECOVERY_FAILED', severity: 'HIGH', actorId: uid || null, ip });
+          return sendJson(res, 401, { error: 'invalid_recovery_credentials' });
+        }
+        // Consume single-use code, revoke all old sessions, unlock account, issue recovery session
+        set.delete(codeHash);
+        revokeAllUserSessions(user.id);
+        user.failedLoginCount = 0;
+        user.lockedUntil = 0;
+        const issued = createSession(user, req, true);
+        pushNotification(user.id, 'ACCOUNT_RECOVERED', 'Kurtarma kodu kullanılarak hesap erişimi sağlandı; tüm eski oturumlar kapatıldı.');
+        audit.log({ eventType: 'ACCOUNT_RECOVERED', severity: 'HIGH', actorId: user.id, ip, meta: { remainingCodes: set.size } });
+        return sendJson(res, 200, { ...issued, remainingRecoveryCodes: set.size });
+      }
+
+      /* Optional Passkeys (WebAuthn challenge lifecycle — full CBOR/COSE requires @simplewebauthn/server in prod) */
+      if (req.method === 'POST' && p === '/api/v1/auth/passkeys/register-challenge') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const challenge = randomToken(32);
+        passkeyChallenges.set(challenge, {
+          userId: auth.user.id,
+          type: 'register',
+          origin: origin || config.allowedOrigins[0],
+          expiresAt: Date.now() + 120_000,
+          used: false,
+        });
+        return sendJson(res, 200, { challenge, rpId: 'vexona.app', timeout: 120000 });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/auth/passkeys/register') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const ch = passkeyChallenges.get(String(body.challenge || ''));
+        if (!ch || ch.used || ch.type !== 'register' || ch.userId !== auth.user.id || Date.now() >= ch.expiresAt) {
+          return sendJson(res, 400, { error: 'invalid_passkey_challenge' });
+        }
+        if (origin && ch.origin && origin !== ch.origin) {
+          return sendJson(res, 403, { error: 'origin_mismatch' });
+        }
+        const credentialId = String(body.credentialId || '');
+        const publicKey = String(body.publicKey || '');
+        if (!credentialId || !publicKey) return sendJson(res, 400, { error: 'invalid_credential' });
+        ch.used = true;
+        passkeys.set(credentialId, { credentialId, userId: auth.user.id, publicKey, createdAt: new Date().toISOString() });
+        audit.log({ eventType: 'PASSKEY_REGISTERED', severity: 'INFO', actorId: auth.user.id, ip });
+        return sendJson(res, 201, { ok: true, credentialId });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/auth/passkeys/login-challenge') {
+        const challenge = randomToken(32);
+        passkeyChallenges.set(challenge, {
+          userId: null,
+          type: 'login',
+          origin: origin || config.allowedOrigins[0],
+          expiresAt: Date.now() + 120_000,
+          used: false,
+        });
+        return sendJson(res, 200, { challenge, rpId: 'vexona.app', timeout: 120000 });
       }
 
       /* 2. PRIVACY / ACCOUNT DELETION */
@@ -528,7 +832,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, usersById, seedVoiceRoom };
+  return { server, config, audit, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

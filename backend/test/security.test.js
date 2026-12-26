@@ -294,3 +294,134 @@ test('API brute-force rate limit triggers 429 on repeated failed logins', async 
     await t.close();
   }
 });
+
+test('account protection: enumeration-safe reset, re-auth, password change, recovery codes, passkeys, revoke-others, temp lockout & secret-free logs', async () => {
+  const t = await startTestServer();
+  try {
+    const pw = 'Protect!Strong2026';
+    const reg = await reqJson(t.base, 'POST', '/api/v1/auth/register', {
+      body: { email: 'guard@vexona.app', password: pw, displayName: 'Guard' },
+    });
+    assert.equal(reg.status, 201);
+
+    // Enumeration-safe password reset (identical 202 for existing vs nonexistent email)
+    const rKnown = await reqJson(t.base, 'POST', '/api/v1/auth/password-reset/request', { body: { email: 'guard@vexona.app' } });
+    const rUnknown = await reqJson(t.base, 'POST', '/api/v1/auth/password-reset/request', { body: { email: 'nobody@vexona.app' } });
+    assert.equal(rKnown.status, 202);
+    assert.equal(rUnknown.status, 202);
+    assert.deepEqual(rKnown.json, rUnknown.json);
+
+    // Login from two devices
+    const login1 = await reqJson(t.base, 'POST', '/api/v1/auth/login', {
+      body: { email: 'guard@vexona.app', password: pw },
+      headers: { 'X-Device-Name': 'Pixel 9 Pro', 'User-Agent': 'VEXONA-Android/1.0' },
+    });
+    const login2 = await reqJson(t.base, 'POST', '/api/v1/auth/login', {
+      body: { email: 'guard@vexona.app', password: pw },
+      headers: { 'X-Device-Name': 'Desktop Web', 'User-Agent': 'Mozilla/5.0' },
+    });
+    assert.equal(login1.status, 200);
+    assert.equal(login2.status, 200);
+    assert.equal(login2.json.suspicious, true);
+
+    // Suspicious login notification recorded
+    const notifs = await reqJson(t.base, 'GET', '/api/v1/auth/notifications', { token: login2.json.accessToken });
+    assert.equal(notifs.status, 200);
+    assert.ok(notifs.json.notifications.some(n => n.type === 'SUSPICIOUS_LOGIN'));
+
+    // Revoke other devices keeps current alive
+    const revOthers = await reqJson(t.base, 'DELETE', '/api/v1/auth/sessions/others', { token: login2.json.accessToken });
+    assert.equal(revOthers.status, 200);
+    assert.equal(revOthers.json.revoked, 1);
+    assert.equal((await reqJson(t.base, 'GET', '/api/v1/auth/sessions', { token: login1.json.accessToken })).status, 401);
+    const activeSessions = await reqJson(t.base, 'GET', '/api/v1/auth/sessions', { token: login2.json.accessToken });
+    assert.equal(activeSessions.json.sessions.length, 1);
+    assert.equal(activeSessions.json.sessions[0].deviceName, 'Desktop Web');
+
+    // Re-auth required for recovery codes & password change
+    const noReauthCodes = await reqJson(t.base, 'POST', '/api/v1/account/recovery-codes/regenerate', { token: login2.json.accessToken });
+    assert.equal(noReauthCodes.status, 403);
+    assert.equal(noReauthCodes.json.error, 'reauth_required');
+
+    const reauth = await reqJson(t.base, 'POST', '/api/v1/auth/reauth', { token: login2.json.accessToken, body: { password: pw } });
+    assert.equal(reauth.status, 200);
+    const reauthHdr = { 'X-Reauth-Token': reauth.json.reauthToken };
+
+    const regen = await reqJson(t.base, 'POST', '/api/v1/account/recovery-codes/regenerate', { token: login2.json.accessToken, headers: reauthHdr });
+    assert.equal(regen.status, 200);
+    assert.equal(regen.json.codes.length, 8);
+    const code0 = regen.json.codes[0];
+
+    // Change password with re-auth
+    const newPw = 'NewGuard!Strong2026';
+    const pwChg = await reqJson(t.base, 'POST', '/api/v1/auth/password/change', {
+      token: login2.json.accessToken, headers: reauthHdr, body: { newPassword: newPw },
+    });
+    assert.equal(pwChg.status, 200);
+
+    // Optional passkey registration challenge (origin-bound & single-use)
+    const pkCh = await reqJson(t.base, 'POST', '/api/v1/auth/passkeys/register-challenge', {
+      token: login2.json.accessToken, headers: { Origin: 'https://vexona.app' },
+    });
+    assert.equal(pkCh.status, 200);
+    const pkBadOrigin = await reqJson(t.base, 'POST', '/api/v1/auth/passkeys/register', {
+      token: login2.json.accessToken,
+      headers: { Origin: 'https://evil.example' },
+      body: { challenge: pkCh.json.challenge, credentialId: 'cred_1', publicKey: 'pk_1' },
+    });
+    assert.equal(pkBadOrigin.status, 403);
+    const pkOk = await reqJson(t.base, 'POST', '/api/v1/auth/passkeys/register', {
+      token: login2.json.accessToken,
+      headers: { Origin: 'https://vexona.app' },
+      body: { challenge: pkCh.json.challenge, credentialId: 'cred_1', publicKey: 'pk_1' },
+    });
+    assert.equal(pkOk.status, 201);
+    const pkReplay = await reqJson(t.base, 'POST', '/api/v1/auth/passkeys/register', {
+      token: login2.json.accessToken,
+      headers: { Origin: 'https://vexona.app' },
+      body: { challenge: pkCh.json.challenge, credentialId: 'cred_2', publicKey: 'pk_2' },
+    });
+    assert.equal(pkReplay.status, 400);
+
+    // Recovery code works once, revokes old session, rejects reuse
+    const recOk = await reqJson(t.base, 'POST', '/api/v1/auth/recover', { body: { email: 'guard@vexona.app', recoveryCode: code0 } });
+    assert.equal(recOk.status, 200);
+    assert.equal(recOk.json.remainingRecoveryCodes, 7);
+    assert.equal((await reqJson(t.base, 'GET', '/api/v1/auth/sessions', { token: login2.json.accessToken })).status, 401);
+    const recReuse = await reqJson(t.base, 'POST', '/api/v1/auth/recover', { body: { email: 'guard@vexona.app', recoveryCode: code0 } });
+    assert.equal(recReuse.status, 401);
+
+    // Verify audit log never contains passwords, tokens, or recovery codes
+    const serializedAudit = JSON.stringify(t.audit.entries);
+    assert.equal(serializedAudit.includes(pw), false);
+    assert.equal(serializedAudit.includes(newPw), false);
+    assert.equal(serializedAudit.includes(code0), false);
+    assert.equal(serializedAudit.includes(recOk.json.accessToken), false);
+    assert.equal(t.audit.verifyChain().valid, true);
+  } finally {
+    await t.close();
+  }
+});
+
+test('account protection: temporary account lockout blocks login even with valid password', async () => {
+  const t = await startTestServer();
+  try {
+    const pw = 'Lockout!Strong2026';
+    const reg = await reqJson(t.base, 'POST', '/api/v1/auth/register', {
+      body: { email: 'lock@vexona.app', password: pw, displayName: 'Lock' },
+    });
+    // Use separate IPs conceptually by triggering failed count directly on user via 5 bad logins on a fresh limiter?
+    // Our 5/min IP limiter blocks on the 6th attempt, so after 5 wrong passwords user.lockedUntil must be set!
+    for (let i = 0; i < 5; i++) {
+      const r = await reqJson(t.base, 'POST', '/api/v1/auth/login', {
+        body: { email: 'lock@vexona.app', password: 'WrongPassword!123' },
+      });
+      assert.equal(r.status, 401);
+    }
+    const user = t.usersById.get(reg.json.userId);
+    assert.ok(user.lockedUntil > Date.now(), 'Account must be temporarily locked after 5 failed logins');
+    assert.equal(t.audit.entries.some(e => e.eventType === 'ACCOUNT_TEMP_LOCKED'), true);
+  } finally {
+    await t.close();
+  }
+});

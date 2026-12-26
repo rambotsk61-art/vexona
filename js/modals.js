@@ -373,7 +373,17 @@ window.renderActiveModal = function(modal) {
       <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.32);border-radius:12px;padding:9px 11px;font-size:11.5px;color:#d1fae5;">
         ✅ İstemci koruma katmanı aktif (CSP, XSS kaçışı, CSPRNG, sabit zamanlı doğrulama, hız sınırı, oltalama filtresi, bot analizi ve SHA-256 hash-zincirli kayıt). Kurumsal API katmanı (<code>backend/</code>) <b>OWASP ASVS 5.0.0 / MASVS</b> ile uyumludur.
       </div>
-      <div class="list-card"><div><div class="list-card-title">İki Aşamalı Doğrulama (2FA / TOTP)</div><div class="list-card-sub">RFC 6238 TOTP & Passkey (Üretim API hazır)</div></div><button class="${sec.twoFAEnabled ? 'badge-pill emerald' : 'badge-pill rose'}" onclick="window.toggle2FA()">${sec.twoFAEnabled ? 'Aktif' : 'Kapalı'}</button></div>
+      <div class="list-card"><div><div class="list-card-title">İki Aşamalı Doğrulama (2FA / TOTP)</div><div class="list-card-sub">RFC 6238 TOTP & Opsiyonel Passkey (WebAuthn API hazır)</div></div><button class="${sec.twoFAEnabled ? 'badge-pill emerald' : 'badge-pill rose'}" onclick="window.toggle2FA()">${sec.twoFAEnabled ? 'Aktif' : 'Kapalı'}</button></div>
+      <div class="list-card"><div><div class="list-card-title">Hesap Koruma & Kurtarma</div><div class="list-card-sub">E-posta/Telefon doğrulama • Geçici kilit (5 hata / 15 dk) • Yeniden doğrulama (Re-auth) • Tek kullanımlık sıfırlama</div></div><button class="btn-secondary" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="window.generateRecoveryCodesUI()">Kurtarma Kodu</button></div>
+      ${(window.ui && window.ui.recoveryCodesPreview) ? `
+        <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);border-radius:12px;padding:9px 11px;font-size:11px;">
+          <div style="font-weight:700;color:#fde68a;margin-bottom:5px;">🔑 Tek Kullanımlık Kurtarma Kodları (Demo Önizleme)</div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;font-family:monospace;color:#f8fafc;">
+            ${window.ui.recoveryCodesPreview.map(c => `<span>${window.esc(c)}</span>`).join('')}
+          </div>
+          <div style="font-size:10px;color:var(--text-secondary);margin-top:4px;">Üretimde sunucuda yalnızca SHA-256 özetleri saklanır.</div>
+        </div>
+      ` : ''}
       <div class="list-card"><div><div class="list-card-title">E2EE Mesaj & Sesli Oda Güvenliği</div><div class="list-card-sub">Zarf: <code>signal-x3dh-dr-v1</code> • Ses: <code>DTLS-SRTP</code> (Üretim API)</div></div><span class="badge-pill cyan">Hazır</span></div>
       <div class="list-card"><div><div class="list-card-title">Çocuk & Hassas Kullanıcı Koruması</div><div class="list-card-sub">Varsayılan sıkı gizlilik ve mesaj filtresi</div></div><button class="${sec.minorProtection ? 'badge-pill cyan' : 'badge-pill'}" onclick="window.toggleMinorProtection()">${sec.minorProtection ? 'Açık' : 'Kapalı'}</button></div>
       <div class="list-card"><div><div class="list-card-title">Dosya İmza Kontrolü Testi</div><div class="list-card-sub">PNG / JPEG / GIF / WebP magic-byte doğrulama</div></div><label class="btn-secondary" style="padding:5px 9px;font-size:11px;cursor:pointer;">Test Et<input type="file" hidden accept="image/*" onchange="window.testMediaFile(this.files[0])" /></label></div>
