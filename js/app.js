@@ -215,9 +215,9 @@ window.verifyRoomPassword = async function(roomId) {
   let ok = false;
   if (room.passwordHash && room.passwordSalt) {
     const check = await window.SENTINEL.hashRoomSecret(inp, room.passwordSalt);
-    ok = check.hash === room.passwordHash;
+    ok = window.SENTINEL.timingSafeEqual(check.hash, room.passwordHash);
   } else if (room.password) {
-    ok = inp === room.password;
+    ok = window.SENTINEL.timingSafeEqual(inp, room.password);
   }
   if (ok) {
     window.closeModal();
@@ -648,7 +648,7 @@ window.unlockAdminPanel = async function() {
   if (!rl.allowed) { window.showToast('Çok fazla hatalı deneme! Lütfen bekle.'); return; }
   const pin = (document.getElementById('adm-pin')?.value || '').trim();
   const check = await window.SENTINEL.hashRoomSecret(pin, ADMIN_DEMO_SALT);
-  if (check.hash === ADMIN_DEMO_HASH) {
+  if (window.SENTINEL.timingSafeEqual(check.hash, ADMIN_DEMO_HASH)) {
     const sec = window.SENTINEL.ensureSecurityState();
     sec.adminUnlocked = true;
     window.SENTINEL.logSecurityEvent('ADMIN_UNLOCKED', 'ORTA', 'Yönetici paneli yeniden doğrulama ile açıldı');

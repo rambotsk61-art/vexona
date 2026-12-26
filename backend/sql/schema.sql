@@ -1,0 +1,106 @@
+-- VEXONA Production PostgreSQL Security Schema
+-- Requires PostgreSQL 15+ with pgcrypto extension and TLS 1.3 enforced on server.
+-- Always connect as least-privilege role `vexona_app` (never superuser).
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- 1. Roles (least privilege)
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vexona_app') THEN
+    CREATE ROLE vexona_app NOINHERIT LOGIN;
+  END IF;
+END $$;
+
+-- 2. Users (sensitive email encrypted at rest by app KMS envelope; password is Argon2id hash)
+CREATE TABLE IF NOT EXISTS users (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email_hash      CHAR(64) NOT NULL UNIQUE,
+  email_enc       TEXT NOT NULL,
+  display_name    VARCHAR(40) NOT NULL,
+  role            VARCHAR(16) NOT NULL DEFAULT 'user' CHECK (role IN ('user','moderator','admin')),
+  password_hash   TEXT NOT NULL,
+  mfa_enabled     BOOLEAN NOT NULL DEFAULT FALSE,
+  totp_secret_enc TEXT,
+  token_version   INTEGER NOT NULL DEFAULT 1,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  deleted_at      TIMESTAMPTZ
+);
+
+-- 3. Sessions (refresh tokens stored SHA-256 hashed only; supports reuse detection by family_id)
+CREATE TABLE IF NOT EXISTS user_sessions (
+  sid             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  family_id       UUID NOT NULL,
+  refresh_hash    CHAR(64) NOT NULL UNIQUE,
+  ip_hash         CHAR(16) NOT NULL,
+  ua_hash         CHAR(16) NOT NULL,
+  mfa_verified    BOOLEAN NOT NULL DEFAULT FALSE,
+  revoked         BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at      TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON user_sessions(user_id) WHERE revoked = FALSE;
+CREATE INDEX IF NOT EXISTS idx_sessions_family ON user_sessions(family_id);
+
+-- 4. E2EE Conversations & Ciphertext-Only Messages (Signal Protocol X3DH / Double Ratchet)
+CREATE TABLE IF NOT EXISTS conversations (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS conversation_participants (
+  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (conversation_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS encrypted_messages (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id       UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  protocol        VARCHAR(32) NOT NULL CHECK (protocol = 'signal-x3dh-dr-v1'),
+  sender_key_id   VARCHAR(128) NOT NULL,
+  ciphertext      BYTEA NOT NULL, -- Opaque E2EE ciphertext; server cannot decrypt
+  sent_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 5. Private Media Metadata (objects stored in private S3/GCS bucket; never public)
+CREATE TABLE IF NOT EXISTS private_media (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id        UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  storage_key     TEXT NOT NULL UNIQUE,
+  mime_type       VARCHAR(32) NOT NULL CHECK (mime_type IN ('image/png','image/jpeg','image/gif','image/webp')),
+  size_bytes      INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 5242880),
+  scan_status     VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (scan_status IN ('pending','clean','quarantined')),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 6. Append-Only Hash-Chained Security Audit Log (no UPDATE/DELETE allowed for vexona_app)
+CREATE TABLE IF NOT EXISTS security_audit_log (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ts              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  event_type      VARCHAR(64) NOT NULL,
+  severity        VARCHAR(16) NOT NULL CHECK (severity IN ('INFO','WARN','HIGH','CRITICAL')),
+  actor_id        UUID,
+  target_id       VARCHAR(64),
+  ip_hash         CHAR(16),
+  meta            JSONB NOT NULL DEFAULT '{}'::jsonb,
+  prev_hash       CHAR(64) NOT NULL,
+  entry_hash      CHAR(64) NOT NULL
+);
+
+-- Row-Level Security (defense-in-depth against IDOR/BOLA)
+ALTER TABLE encrypted_messages ENABLE ROW LEVEL SECURITY;
+CREATE POLICY msg_participant_only ON encrypted_messages
+  USING (EXISTS (
+    SELECT 1 FROM conversation_participants cp
+    WHERE cp.conversation_id = encrypted_messages.conversation_id
+      AND cp.user_id = current_setting('app.current_user_id', true)::uuid
+  ));
+
+-- Least-privilege grants
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages TO vexona_app;
+GRANT SELECT, INSERT ON security_audit_log TO vexona_app; -- Append-only (no UPDATE/DELETE)
