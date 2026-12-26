@@ -646,8 +646,9 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   window.progressQuest('q3');
   window.vibrateTap(22);
 
-  if (roomId) {
-    const r = window.state.rooms.find(x => x.id === roomId);
+  const effectiveRoomId = roomId || (!fromDm ? (window.ui.activeRoomId || '') : '');
+  if (effectiveRoomId) {
+    const r = window.state.rooms.find(x => x.id === effectiveRoomId);
     if (r) r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: me.name, text: `${target.name} kişisine ${gift.icon} ${gift.name} gönderdi!` });
   }
   if (fromDm) {

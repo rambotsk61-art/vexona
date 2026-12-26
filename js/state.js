@@ -173,12 +173,23 @@ window.showToast = function(msg) {
 };
 
 window.triggerGiftAnim = function(gift, fromName, toName) {
-  window.ui.giftAnim = { gift, fromName, toName };
-  window.renderOverlays();
-  setTimeout(() => {
-    window.ui.giftAnim = null;
-    window.renderOverlays();
-  }, 2450);
+  if (!gift) return;
+  const old = document.getElementById('room-gift-rise-stage');
+  if (old) old.remove();
+  const el = document.createElement('div');
+  el.id = 'room-gift-rise-stage';
+  el.className = 'room-gift-rise-stage';
+  el.innerHTML = `
+    <div class="room-gift-rise-card">
+      <div class="room-gift-rise-icon">${gift.icon || '🎁'}</div>
+      <div class="room-gift-rise-name">${window.esc(gift.name || 'Hediye')}</div>
+      <div class="room-gift-rise-meta"><b>${window.esc(fromName || '')}</b> → <b>${window.esc(toName || '')}</b></div>
+    </div>`;
+  document.body.appendChild(el);
+  if (window._giftRiseTimer) clearTimeout(window._giftRiseTimer);
+  window._giftRiseTimer = setTimeout(() => {
+    el.remove();
+  }, 1720);
 };
 
 window.esc = function(s) {

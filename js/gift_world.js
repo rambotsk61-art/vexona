@@ -192,10 +192,19 @@ window.confirmGiftWorldSend = function() {
     recipientName: target.name,
     ts: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
   });
+  const targetRoomId = cfg.roomId || window.ui.activeRoomId || '';
+  if (targetRoomId) {
+    const r = (window.state.rooms || []).find(x => x.id === targetRoomId);
+    if (r) r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: me.name, text: `${target.name} kişisine ${gift.icon} ${gift.name}${qty > 1 ? ` ×${qty}` : ''} gönderdi!` });
+  }
   window.vibrateTap?.(18);
   window.closeModal();
   window.renderApp();
-  window.playGiftWorldAnimation(gift, qty, target.name);
+  if (targetRoomId && window.triggerGiftAnim) {
+    window.triggerGiftAnim({ ...gift, name: qty > 1 ? `${gift.name} ×${qty}` : gift.name }, me.name, target.name);
+  } else {
+    window.playGiftWorldAnimation(gift, qty, target.name);
+  }
 };
 
 window.sendCoupleProposalUI = function(toUserId, ringId) {
