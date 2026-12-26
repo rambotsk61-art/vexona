@@ -46,61 +46,29 @@ window.renderDiscoverScreen = function() {
   const visibleUsers = q ? users.filter(u => u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q)) : users;
   const recommended = window.state.users.filter(u => u.id !== me.id && !(me.followingIds || []).includes(u.id) && !(window.state.blockedUsers || []).includes(u.id)).slice(0, 3);
 
+  const onlineFriendsCount = window.state.users.filter(u => u.id !== me.id && u.online && !(window.state.blockedUsers || []).includes(u.id)).length;
+
   return `
   <div class="screen-pad">
-    <!-- Search Bar -->
-    <div style="display:flex;align-items:center;gap:8px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:var(--radius-pill);padding:7px 12px;">
-      <span style="opacity:0.7;">🔍</span>
-      <input id="discover-search" type="text" placeholder="Oda, kategori veya kullanıcı ara..." value="${window.esc(window.ui.searchQuery || '')}" oninput="window.setSearchQuery(this.value)" style="flex:1;font-size:12.5px;color:#fff;background:transparent;" />
-      ${q ? `<button aria-label="Aramayı temizle" style="font-size:12px;color:var(--text-muted);" onclick="window.setSearchQuery('')">✕</button>` : ''}
-    </div>
-
     <!-- Stories / Status Rings Strip -->
     ${window.renderStoriesStrip()}
 
-    <!-- Daily Reward & 7-Day Login Streak Hero Banner -->
-    <section class="daily-banner" style="flex-direction:column;align-items:stretch;gap:10px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:2;">
-        <div style="min-width:0;">
-          <div class="daily-banner-title">${dailyReady ? '🎁 Günlük Ödülün Hazır!' : '🔥 Giriş Serisi Aktif!'}</div>
-          <div class="daily-banner-sub">${dailyReady ? `Gün ${Math.min(7, (window.state.loginStreak || 1))}/7 — +${window.VEXONA_STREAK_REWARDS[Math.min(6, (window.state.loginStreak || 1) - 1)]} Orb kazan.` : `Seri: ${window.state.loginStreak || 1} gün üst üste! Yarın ödül daha büyük.`}</div>
+    <!-- 3 Equal Circular Shortcuts: Görevler, Çevrimiçi Arkadaşlar, Sıralama -->
+    <section class="discover-circles-row" aria-label="Hızlı erişim">
+      <button class="discover-circle-btn" onclick="window.openModal('quests')" aria-label="Görevler">
+        <div class="discover-circle-icon circle-quests">🎯</div>
+        <span class="discover-circle-lbl">Görevler</span>
+      </button>
+      <button class="discover-circle-btn" onclick="window.openModal('online_friends')" aria-label="Çevrimiçi Arkadaşlar">
+        <div class="discover-circle-icon circle-online">
+          👥
+          ${onlineFriendsCount > 0 ? `<span class="online-count-badge">${onlineFriendsCount}</span>` : ''}
         </div>
-        ${dailyReady
-          ? `<button class="btn-gold" onclick="window.claimDailyReward()">Al (+${window.VEXONA_STREAK_REWARDS[Math.min(6, (window.state.loginStreak || 1) - 1)]})</button>`
-          : `<button class="btn-secondary" onclick="window.openModal('lucky_wheel')">🎡 Çark</button>`
-        }
-      </div>
-      <div class="streak-row" aria-label="7 günlük giriş serisi">
-        ${window.VEXONA_STREAK_REWARDS.map((rew, i) => {
-          const day = i + 1;
-          const streak = window.state.loginStreak || 1;
-          const isClaimed = dailyReady ? day < streak : day <= streak;
-          const isCurrent = dailyReady && day === streak;
-          return `<div class="streak-day ${isClaimed ? 'claimed' : ''} ${isCurrent ? 'current' : ''}">
-            <span class="streak-d-lbl">G${day}</span>
-            <span class="streak-d-val">${isClaimed ? '✓' : '+' + rew}</span>
-          </div>`;
-        }).join('')}
-      </div>
-    </section>
-
-    <!-- Quick Action Shortcuts -->
-    <section class="quick-row">
-      <button class="quick-chip" onclick="window.openModal('create_room')">
-        <div class="quick-chip-icon" style="background:rgba(139,92,246,0.22);color:#ddd6fe;">➕</div>
-        Oda Aç
+        <span class="discover-circle-lbl">Çevrimiçi Arkadaşlar</span>
       </button>
-      <button class="quick-chip" onclick="window.autoMatchRoom()">
-        <div class="quick-chip-icon" style="background:rgba(34,211,238,0.18);color:#a5f3fc;">⚡</div>
-        Eşleş
-      </button>
-      <button class="quick-chip" onclick="window.openModal('lucky_wheel')">
-        <div class="quick-chip-icon" style="background:rgba(244,114,182,0.2);color:#fbcfe8;">🎡</div>
-        Şans Çarkı
-      </button>
-      <button class="quick-chip" onclick="window.openModal('quests')">
-        <div class="quick-chip-icon" style="background:rgba(16,185,129,0.18);color:#6ee7b7;">🎯</div>
-        Görevler
+      <button class="discover-circle-btn" onclick="window.openModal('leaderboard')" aria-label="Sıralama">
+        <div class="discover-circle-icon circle-trophy">🏆</div>
+        <span class="discover-circle-lbl">Sıralama</span>
       </button>
     </section>
 

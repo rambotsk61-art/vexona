@@ -488,6 +488,132 @@ window.renderActiveModal = function(modal) {
         }).join('')}
       </div>
     `;
+  } else if (type === 'online_friends') {
+    const me = window.getMe();
+    const blocked = window.state.blockedUsers || [];
+    const followingIds = me.followingIds || [];
+    const onlineAll = window.state.users.filter(u => u.id !== me.id && u.online && !blocked.includes(u.id));
+    const friends = onlineAll.filter(u => followingIds.includes(u.id));
+    const others = onlineAll.filter(u => !followingIds.includes(u.id));
+    const renderRow = u => `
+      <div class="list-card" style="gap:10px;">
+        <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
+          ${window.renderUserAvatar(u, 42, true)}
+          <div style="min-width:0;">
+            <div class="list-card-title" style="display:flex;align-items:center;gap:6px;">
+              <span>${window.esc(u.name)}</span>
+              <span class="badge-pill emerald" style="font-size:9px;padding:1px 6px;">Çevrimiçi</span>
+            </div>
+            <div class="list-card-sub" style="font-size:10.5px;">ID: ${window.esc(window.getUserProfileId(u))} • ${window.esc(u.statusQuote || u.bio || 'Lobiyo’da aktif')}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="btn-primary" style="padding:6px 10px;font-size:11px;" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
+          <button class="btn-secondary" style="padding:6px 9px;font-size:11px;" onclick="window.openUserProfileModal('${u.id}')">Profil</button>
+        </div>
+      </div>`;
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🟢 Çevrimiçi Arkadaşlar (${onlineAll.length})</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="display:flex;flex-direction:column;gap:9px;max-height:62vh;overflow-y:auto;">
+        ${friends.length ? `<div class="lb-section-lbl">Arkadaşların (${friends.length})</div>${friends.map(renderRow).join('')}` : `<div class="empty-hint" style="font-size:12px;color:var(--text-secondary);padding:8px 4px;">Şu an takip ettiğin arkadaşların çevrimdışı görünüyor.</div>`}
+        ${others.length ? `<div class="lb-section-lbl" style="margin-top:4px;">Diğer Çevrimiçi Kullanıcılar (${others.length})</div>${others.map(renderRow).join('')}` : ''}
+        ${!onlineAll.length ? `<div style="text-align:center;color:var(--text-secondary);font-size:12.5px;padding:24px 10px;">Şu an çevrimiçi kullanıcı bulunmuyor.</div>` : ''}
+      </div>
+    `;
+  } else if (type === 'leaderboard') {
+    const period = window.ui.lbPeriod || 'today';
+    const scope = window.ui.lbScope || 'global';
+    const periodLabels = { today: 'Bugün', yesterday: 'Dün', last_week: 'Geçen Hafta', last_month: 'Geçen Ay' };
+    const multMap = { today: 1, yesterday: 1.18, last_week: 4.8, last_month: 18.5 };
+    const mult = multMap[period] || 1;
+
+    const localUsers = window.state.users.map((u, i) => ({
+      id: u.id,
+      user: u,
+      name: u.name,
+      country: 'TR',
+      flag: '🇹🇷',
+      countryName: 'Türkiye',
+      score: Math.round(((u.popularity || 1200) * mult) + (period === 'yesterday' ? (i * 340) : period === 'last_week' ? (i * 1100) : period === 'last_month' ? (i * 4200) : 0)),
+      isLocal: true
+    }));
+
+    const intlBase = [
+      { id: 'gl_de', name: 'Kaan_Berlin', initials: 'KB', color: '#38bdf8', country: 'DE', flag: '🇩🇪', countryName: 'Almanya', base: 14800 },
+      { id: 'gl_az', name: 'AyselBaku', initials: 'AB', color: '#f472b6', country: 'AZ', flag: '🇦🇿', countryName: 'Azerbaycan', base: 13950 },
+      { id: 'gl_us', name: 'NovaPulse', initials: 'NP', color: '#a78bfa', country: 'US', flag: '🇺🇸', countryName: 'ABD', base: 12700 },
+      { id: 'gl_gb', name: 'LunaLDN', initials: 'LL', color: '#34d399', country: 'GB', flag: '🇬🇧', countryName: 'İngiltere', base: 11400 },
+      { id: 'gl_jp', name: 'SoraTokyo', initials: 'ST', color: '#fbbf24', country: 'JP', flag: '🇯🇵', countryName: 'Japonya', base: 10850 },
+      { id: 'gl_br', name: 'RafaelBR', initials: 'RB', color: '#fb7185', country: 'BR', flag: '🇧🇷', countryName: 'Brezilya', base: 9600 }
+    ];
+    const intlUsers = intlBase.map((g, i) => ({
+      id: g.id,
+      user: null,
+      name: g.name,
+      initials: g.initials,
+      color: g.color,
+      country: g.country,
+      flag: g.flag,
+      countryName: g.countryName,
+      score: Math.round((g.base * mult) + (period === 'yesterday' ? ((5 - i) * 950) : period === 'last_week' ? (i * 2100) : period === 'last_month' ? ((5 - i) * 7800) : 0)),
+      isLocal: false
+    }));
+
+    const list = (scope === 'tr' ? localUsers : [...localUsers, ...intlUsers]).sort((a, b) => b.score - a.score);
+    const top1 = list[0];
+    const top2 = list[1];
+    const top3 = list[2];
+
+    const renderLbAvatar = (item, size) => item.user
+      ? window.renderUserAvatar(item.user, size, false)
+      : `<div class="lb-intl-av" style="width:${size}px;height:${size}px;background:${item.color};font-size:${Math.round(size * 0.36)}px;">${window.esc(item.initials)}</div>`;
+
+    const renderPodiumCol = (item, rank, cls) => !item ? '' : `
+      <div class="lb-podium-col ${cls}" ${item.isLocal ? `onclick="window.openUserProfileModal('${item.id}')"` : ''}>
+        <div class="lb-pod-crown">${rank === 1 ? '👑' : rank === 2 ? '🥈' : '🥉'}</div>
+        <div class="lb-pod-av-wrap">${renderLbAvatar(item, rank === 1 ? 56 : 46)}<span class="lb-pod-flag">${item.flag}</span></div>
+        <div class="lb-pod-name">${window.esc(item.name)}</div>
+        <div class="lb-pod-score">⭐ ${item.score.toLocaleString('tr-TR')}</div>
+        <div class="lb-pod-bar">#${rank}</div>
+      </div>`;
+
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🏆 Popülerlik Sıralaması</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="pill-tabs" style="margin-bottom:6px;">
+        <button class="pill-tab ${period === 'today' ? 'active' : ''}" onclick="window.setLbPeriod('today')">Bugün</button>
+        <button class="pill-tab ${period === 'yesterday' ? 'active' : ''}" onclick="window.setLbPeriod('yesterday')">Dün</button>
+        <button class="pill-tab ${period === 'last_week' ? 'active' : ''}" onclick="window.setLbPeriod('last_week')">Geçen Hafta</button>
+        <button class="pill-tab ${period === 'last_month' ? 'active' : ''}" onclick="window.setLbPeriod('last_month')">Geçen Ay</button>
+      </div>
+      <div class="pill-tabs" style="margin-bottom:10px;">
+        <button class="pill-tab ${scope === 'global' ? 'active' : ''}" onclick="window.setLbScope('global')">🌍 Ülkeler Arası</button>
+        <button class="pill-tab ${scope === 'tr' ? 'active' : ''}" onclick="window.setLbScope('tr')">🇹🇷 Türkiye</button>
+      </div>
+      ${top1 ? `
+        <div class="lb-winner-banner">
+          <span>🏆 <strong>${periodLabels[period]} Birincisi${scope === 'global' ? ' (Global)' : ' (TR)'}:</strong> ${top1.flag} ${window.esc(top1.name)}</span>
+          <span class="lb-winner-pts">${top1.score.toLocaleString('tr-TR')} puan</span>
+        </div>
+        <div class="lb-podium">
+          ${renderPodiumCol(top2, 2, 'p2')}
+          ${renderPodiumCol(top1, 1, 'p1')}
+          ${renderPodiumCol(top3, 3, 'p3')}
+        </div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:7px;max-height:36vh;overflow-y:auto;margin-top:8px;">
+        ${list.slice(3).map((item, idx) => `
+          <div class="list-card lb-row" ${item.isLocal ? `onclick="window.openUserProfileModal('${item.id}')" style="cursor:pointer;"` : ''}>
+            <div class="list-card-left" style="gap:9px;">
+              <span class="lb-rank-num">#${idx + 4}</span>
+              ${renderLbAvatar(item, 36)}
+              <div style="min-width:0;">
+                <div class="list-card-title" style="font-size:12.5px;">${item.flag} ${window.esc(item.name)}</div>
+                <div class="list-card-sub" style="font-size:10.5px;">${window.esc(item.countryName)} • ${periodLabels[period]}</div>
+              </div>
+            </div>
+            <span class="lb-row-score">⭐ ${item.score.toLocaleString('tr-TR')}</span>
+          </div>`).join('')}
+      </div>
+    `;
   } else if (type === 'exchange') {
     body = `
       <div class="sheet-header"><div class="sheet-title">📋 GAME EXCHANGE — İlan Panosu</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>

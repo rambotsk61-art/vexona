@@ -1365,6 +1365,18 @@ window.deleteBlogPost = function(id) {
   window.showToast('Blog kaydı silindi');
 };
 
+window.setLbPeriod = function(p) {
+  window.vibrateTap(8);
+  window.ui.lbPeriod = p;
+  window.renderOverlays();
+};
+
+window.setLbScope = function(s) {
+  window.vibrateTap(8);
+  window.ui.lbScope = s;
+  window.renderOverlays();
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   window.renderApp();
   const splash = document.getElementById('vexona-splash');
