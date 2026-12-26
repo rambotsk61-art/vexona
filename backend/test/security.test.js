@@ -716,3 +716,68 @@ test('payments & ledger: webhook HMAC/replay, price tampering, idempotent spend,
     await t.close();
   }
 });
+
+test('Google Play Store: Integrity nonce check, Billing duplicate purchaseToken block & RTDN refund reversal', async () => {
+  const config = loadConfig({ NODE_ENV: 'test', CORS_ALLOWED_ORIGINS: 'https://vexona.app' });
+  const app = createVexonaSecurityServer(config, {
+    playIntegrityDecoder: async (tok) => (tok === 'valid_tok'
+      ? {
+          requestDetails: { requestPackageName: 'com.vexona.app', nonce: 'nonce_0123456789abcdef' },
+          appIntegrity: { appRecognitionVerdict: 'PLAY_RECOGNIZED' },
+          deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_DEVICE_INTEGRITY'] },
+        }
+      : {
+          requestDetails: { requestPackageName: 'com.fake.app', nonce: 'wrong' },
+          appIntegrity: { appRecognitionVerdict: 'UNRECOGNIZED_VERSION' },
+          deviceIntegrity: { deviceRecognitionVerdict: [] },
+        }),
+    playBillingVerifier: async ({ purchaseToken }) => ({
+      purchaseState: purchaseToken.startsWith('good_') ? 0 : 1,
+      orderId: 'GPA.1234-5678-9012',
+    }),
+  });
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  const { port } = app.server.address();
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    await reqJson(base, 'POST', '/api/v1/auth/register', { body: { email: 'play@vexona.app', password: 'Play!Strong2026', displayName: 'PlayUser' } });
+    const tok = (await reqJson(base, 'POST', '/api/v1/auth/login', { body: { email: 'play@vexona.app', password: 'Play!Strong2026' } })).json.accessToken;
+
+    // 1. Play Integrity rejects tampered/wrong-nonce token, accepts valid token
+    const badInt = await reqJson(base, 'POST', '/api/v1/play/integrity/verify', {
+      token: tok, body: { integrityToken: 'fake_tok', expectedNonce: 'nonce_0123456789abcdef' },
+    });
+    assert.equal(badInt.status, 403);
+    const okInt = await reqJson(base, 'POST', '/api/v1/play/integrity/verify', {
+      token: tok, body: { integrityToken: 'valid_tok', expectedNonce: 'nonce_0123456789abcdef' },
+    });
+    assert.equal(okInt.status, 200);
+
+    // 2. Play Billing credits once, rejects duplicate purchaseToken (409)
+    const bill1 = await reqJson(base, 'POST', '/api/v1/play/billing/verify', {
+      token: tok, body: { purchaseToken: 'good_purchase_token_12345', productId: 'pack_starter' },
+    });
+    assert.equal(bill1.status, 201);
+    assert.equal(bill1.json.balanceOrbs, 500);
+    const billDup = await reqJson(base, 'POST', '/api/v1/play/billing/verify', {
+      token: tok, body: { purchaseToken: 'good_purchase_token_12345', productId: 'pack_starter' },
+    });
+    assert.equal(billDup.status, 409);
+
+    // 3. RTDN refund reverses the ledger entry back to 0 Orbs (duplicate ignored)
+    const rawRtdn = JSON.stringify({ purchaseToken: 'good_purchase_token_12345', notificationType: 'refund' });
+    const ts = Math.floor(Date.now() / 1000);
+    const sig = 'sha256=' + crypto.createHmac('sha256', config.webhookSecret).update(`${ts}.${rawRtdn}`).digest('hex');
+    const rtdnRes = await fetch(`${base}/api/v1/play/rtdn`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-RTDN-Timestamp': String(ts), 'X-RTDN-Signature': sig },
+      body: rawRtdn,
+    });
+    assert.equal(rtdnRes.status, 200);
+    assert.equal((await rtdnRes.json()).status, 'refunded');
+    assert.equal((await reqJson(base, 'GET', '/api/v1/wallet/balance', { token: tok })).json.balanceOrbs, 0);
+    assert.equal(app.ledger.verifyLedgerChain().valid, true);
+  } finally {
+    await new Promise(resolve => app.server.close(resolve));
+  }
+});

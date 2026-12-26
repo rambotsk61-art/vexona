@@ -19,6 +19,7 @@ import {
 import { AuditLogger } from './security/audit.js';
 import { validateMediaUpload, createSignedMediaUrl, verifySignedMediaUrl } from './security/media.js';
 import { DoubleEntryLedger, ORB_CATALOG, verifyWebhookSignature } from './security/ledger.js';
+import { verifyPlayIntegrityToken, verifyPlayBillingPurchase, verifyRtdnSignature } from './security/play.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -62,7 +63,7 @@ function parseBearer(req) {
   return h.slice(7).trim();
 }
 
-export function createVexonaSecurityServer(customConfig = null, { scanBuffer = null } = {}) {
+export function createVexonaSecurityServer(customConfig = null, { scanBuffer = null, playIntegrityDecoder = null, playBillingVerifier = null } = {}) {
   const config = customConfig || loadConfig();
   const audit = new AuditLogger();
   const limiter = new SlidingWindowRateLimiter();
@@ -77,6 +78,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const conversations = new Map(); // convId -> { id, participants: [], messages: [] }
   const mediaStore = new Map(); // mediaId -> { id, ownerId, allowedUserIds, format, mime, buffer, createdAt }
   const voiceRooms = new Map(); // roomId -> { id, allowedUserIds: Set<string>, locked: boolean }
+  const playPurchases = new Map(); // purchaseTokenHash -> { userId, productId, orderId, ledgerEntryId, status }
   const verificationTokens = new Map(); // tokenHash -> { userId, channel, target, expiresAt, used }
   const resetTokens = new Map(); // tokenHash -> { userId, expiresAt, used }
   const recoveryCodes = new Map(); // userId -> Set<codeHash>
@@ -1214,6 +1216,89 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         const rev = ledger.reverseEntry(String(body.entryId || ''), body.reason || 'chargeback', auth.user.id);
         audit.log({ eventType: 'LEDGER_REVERSAL', severity: 'HIGH', actorId: auth.user.id, targetId: rev.id, ip, meta: { origId: body.entryId } });
         return sendJson(res, 201, { ok: true, reversalEntryId: rev.id });
+      }
+
+      /* 8. GOOGLE PLAY INTEGRITY, BILLING & RTDN */
+      if (req.method === 'POST' && p === '/api/v1/play/integrity/verify') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const check = await verifyPlayIntegrityToken({
+          integrityToken: body.integrityToken,
+          expectedNonce: body.expectedNonce,
+          decodeVerdict: playIntegrityDecoder,
+        });
+        if (!check.ok) {
+          audit.log({ eventType: 'PLAY_INTEGRITY_FAILED', severity: 'HIGH', actorId: auth.user.id, ip, meta: { reason: check.reason } });
+          return sendJson(res, 403, { error: check.reason });
+        }
+        audit.log({ eventType: 'PLAY_INTEGRITY_VERIFIED', severity: 'INFO', actorId: auth.user.id, ip });
+        return sendJson(res, 200, { ok: true, verdict: check.verdict, deviceLabels: check.deviceLabels });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/play/billing/verify') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const check = await verifyPlayBillingPurchase({
+          purchaseToken: body.purchaseToken,
+          productId: body.productId,
+          verifyWithGoogleApi: playBillingVerifier,
+        });
+        if (!check.ok) {
+          audit.log({ eventType: 'PLAY_BILLING_REJECTED', severity: 'HIGH', actorId: auth.user.id, ip, meta: { reason: check.reason } });
+          return sendJson(res, 400, { error: check.reason });
+        }
+        // Prevent duplicate purchaseToken credit
+        if (playPurchases.has(check.purchaseTokenHash)) {
+          return sendJson(res, 409, { error: 'purchase_token_already_redeemed' });
+        }
+        const entry = ledger.postEntry({
+          debitAccount: 'platform:play_store_receivable',
+          creditAccount: `user:${auth.user.id}`,
+          amount: check.pack.orbs,
+          kind: 'play_deposit',
+          refId: check.orderId,
+          meta: { productId: check.pack.id, priceCents: check.pack.priceCents },
+        });
+        playPurchases.set(check.purchaseTokenHash, {
+          userId: auth.user.id,
+          productId: check.pack.id,
+          orderId: check.orderId,
+          ledgerEntryId: entry.id,
+          status: 'purchased',
+        });
+        pushNotification(auth.user.id, 'WALLET_DEPOSIT', `Google Play ile ${check.pack.orbs} Orb yüklendi.`);
+        audit.log({ eventType: 'PLAY_BILLING_CREDITED', severity: 'INFO', actorId: auth.user.id, targetId: entry.id, ip, meta: { productId: check.pack.id, orbs: check.pack.orbs } });
+        return sendJson(res, 201, { ok: true, entryId: entry.id, creditedOrbs: check.pack.orbs, balanceOrbs: ledger.getBalance(`user:${auth.user.id}`) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/play/rtdn') {
+        const rawBody = await readRawBody(req, config.maxJsonBytes);
+        const sigCheck = verifyRtdnSignature({
+          rawBody,
+          signatureHeader: req.headers['x-rtdn-signature'],
+          timestampHeader: req.headers['x-rtdn-timestamp'],
+          secret: config.webhookSecret,
+        });
+        if (!sigCheck.ok) {
+          audit.log({ eventType: 'PLAY_RTDN_REJECTED', severity: 'HIGH', ip, meta: { reason: sigCheck.reason } });
+          return sendJson(res, 401, { error: sigCheck.reason });
+        }
+        let body;
+        try { body = JSON.parse(rawBody); } catch { return sendJson(res, 400, { error: 'invalid_json' }); }
+        const tokHash = sha256Hex(String(body.purchaseToken || ''));
+        const rec = playPurchases.get(tokHash);
+        if (!rec) return sendJson(res, 404, { error: 'purchase_not_found' });
+        if (body.notificationType === 'refund' || body.notificationType === 'revoked') {
+          if (rec.status !== 'purchased') return sendJson(res, 200, { ok: true, duplicate: true });
+          rec.status = body.notificationType === 'refund' ? 'refunded' : 'revoked';
+          const rev = ledger.reverseEntry(rec.ledgerEntryId, `play_${rec.status}`, 'google_rtdn');
+          pushNotification(rec.userId, 'WALLET_REVERSAL', `Google Play işlemi iptal/iade edildi.`);
+          audit.log({ eventType: 'PLAY_RTDN_REVERSED', severity: 'HIGH', actorId: rec.userId, targetId: rev.id, ip, meta: { status: rec.status } });
+          return sendJson(res, 200, { ok: true, status: rec.status, reversalEntryId: rev.id });
+        }
+        return sendJson(res, 200, { ok: true, status: rec.status });
       }
 
       return sendJson(res, 404, { error: 'not_found' });

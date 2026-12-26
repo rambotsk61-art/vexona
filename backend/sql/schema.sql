@@ -223,7 +223,17 @@ CREATE TABLE IF NOT EXISTS admin_approvals (
   status          VARCHAR(16) NOT NULL CHECK (status IN ('pending','approved','rejected'))
 );
 
+CREATE TABLE IF NOT EXISTS play_purchases (
+  purchase_token_hash CHAR(64) PRIMARY KEY,
+  user_id             UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  product_id          VARCHAR(64) NOT NULL,
+  order_id            VARCHAR(128) NOT NULL UNIQUE,
+  ledger_entry_id     UUID NOT NULL REFERENCES ledger_entries(id),
+  status              VARCHAR(16) NOT NULL CHECK (status IN ('purchased','refunded','revoked')),
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals TO vexona_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log TO vexona_app; -- Append-only (no UPDATE/DELETE)

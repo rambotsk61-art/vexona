@@ -5,6 +5,7 @@ android/debug.keystore
 *.keystore
 *.jks
 *.apk
+*.aab
 *.idsig
 
 # OS / Editor

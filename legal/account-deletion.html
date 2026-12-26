@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VEXONA — Hesap ve Veri Silme</title>
+  <style>
+    body{font-family:Inter,system-ui,sans-serif;background:#060812;color:#f3f5ff;line-height:1.65;max-width:760px;margin:0 auto;padding:28px 20px;}
+    h1,h2{color:#22d3ee;} .card{background:#12172e;border:1px solid rgba(148,163,255,.2);border-radius:16px;padding:18px 20px;margin-top:16px;}
+    code{background:#0b0e1e;padding:2px 6px;border-radius:6px;}
+  </style>
+</head>
+<body>
+  <h1>VEXONA — Hesap ve Veri Silme</h1>
+  <div class="card">
+    <h2>Uygulama İçinden Anında Silme</h2>
+    <p><strong>Profilim → Güvenlik → 🗑️ Hesabı &amp; Verileri Sil</strong> adımlarını izleyin. Üretim API'sinde (<code>DELETE /api/v1/account</code>) işlem yeniden doğrulama (re-auth + MFA) gerektirir.</p>
+    <h2>Silinen Veriler</h2>
+    <ul>
+      <li>Profil bilgileri, e-posta ve parola özetleri</li>
+      <li>Aktif oturumlar, yenileme token'ları, kurtarma kodları ve passkey kayıtları</li>
+      <li>E2EE cihaz anahtar paketleri ve yüklenen şifreli ekler / medya dosyaları</li>
+      <li>Güvenlik bildirimleri ve doğrulama/sıfırlama token'ları</li>
+    </ul>
+    <h2>Yasal Saklama İstisnası</h2>
+    <p>Ödeme ve muhasebe defteri kayıtları (<code>ledger_entries</code>) yalnızca yasal yükümlülükler ve dolandırıcılık önleme süresi boyunca anonimleştirilmiş olarak saklanır.</p>
+    <h2>Web Üzerinden Talep</h2>
+    <p>Uygulamaya erişemiyorsanız kayıtlı e-posta adresinizden <code>privacy@vexona.app</code> adresine “Hesap Silme Talebi” başlığıyla yazabilirsiniz.</p>
+  </div>
+</body>
+</html>
