@@ -258,7 +258,7 @@ window.renderActiveModal = function(modal) {
           <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
         </div>
         <div class="exchange-disclaimer" style="font-size:11px;">
-          Her kullanıcı en fazla 4 oda açabilir (toplam oda sayısında sınır yoktur). Odanı kapattığında yeni oda açabilirsin. Boş kalan odalar 24 saat sonra otomatik kapanıp silinir.
+          Her kullanıcı en fazla 4 oda açabilir. Odanı kapattığında yeni oda açabilirsin. Boş kalan odalar 24 saat sonra otomatik kapanıp silinir.
         </div>
         <div class="pill-tabs" style="margin-bottom:4px;">
           <button class="pill-tab ${filter==='all'?'active':''}" onclick="window.ui.myRoomsFilter='all';window.renderOverlays();">Tümü (${allRooms.length})</button>
