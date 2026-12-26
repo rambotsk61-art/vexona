@@ -105,6 +105,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
 
     <div style="position:relative;z-index:2;padding:6px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5f5;">
       <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📜 ${window.esc(room.rules)}</span>
+      ${room.roomCode ? `<button type="button" onclick="window.copyRoomCode('${window.esc(room.roomCode)}')" title="Oda ID Kopyala" style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;background:rgba(34,211,238,0.16);border:1px solid rgba(34,211,238,0.45);color:#67e8f9;font-size:10.5px;font-weight:800;letter-spacing:0.03em;cursor:pointer;">ODA ID: ${window.esc(room.roomCode)} <span>📋</span></button>` : ''}
     </div>
 
     <!-- Circular Seats Stage -->
@@ -216,11 +217,15 @@ window.renderActiveModal = function(modal) {
         <button class="btn-primary" style="padding:12px;" onclick="window.openModal('create_room','${cat.id}')">➕ ODA AÇ</button>
         <button class="btn-gold" style="padding:12px;" onclick="window.autoMatchRoom('${cat.id}')">⚡ EŞLEŞ</button>
       </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <input id="cat-room-code-input" type="text" maxlength="16" placeholder="ODA ID ile katıl (örn: ${(window.ROOM_CATEGORY_PREFIXES && window.ROOM_CATEGORY_PREFIXES[cat.id]) || 'BR'}-8K29X5)" style="flex:1;padding:9px 11px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,255,0.28);color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;" />
+        <button class="btn-primary" style="padding:9px 13px;font-size:12px;white-space:nowrap;" onclick="window.joinRoomByCode('${cat.id}','cat-room-code-input')">ID ile Gir</button>
+      </div>
       ${matchingRooms.length ? `
         <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Bu Kategorideki Odalar</div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          ${matchingRooms.map(r => `<div class="list-card" style="cursor:pointer;" onclick="window.closeModal();window.joinVoiceRoom('${r.id}')"><div><div class="list-card-title">${window.esc(r.name)}</div><div class="list-card-sub">${r.seats.filter(Boolean).length}/${r.maxUsers} kişi</div></div><span style="color:var(--accent-cyan);font-weight:700;">Katıl →</span></div>`).join('')}
-        </div>` : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">İlk odayı sen kurabilir veya genel eşleşmeyi başlatabilirsin!</span></div>`}
+          ${matchingRooms.map(r => `<div class="list-card" style="cursor:pointer;" onclick="window.closeModal();window.joinVoiceRoom('${r.id}')"><div><div class="list-card-title">${window.esc(r.name)}</div><div class="list-card-sub">${r.roomCode ? `<span style="color:#67e8f9;font-weight:700;">${window.esc(r.roomCode)}</span> • ` : ''}${r.seats.filter(Boolean).length}/${r.maxUsers} kişi</div></div><span style="color:var(--accent-cyan);font-weight:700;">Katıl →</span></div>`).join('')}
+        </div>` : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Bu kategoride henüz oda yok. İlk odayı sen açabilirsin!</span></div>`}
     `;
   } else if (type === 'my_rooms') {
     const me = window.getMe();

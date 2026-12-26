@@ -245,7 +245,7 @@ window.VEXONA_INITIAL_STATE = {
   ],
   rooms: [
     {
-      id: 'rm_1', name: 'Battle Royale Squad Odası', desc: 'Duo/Squad kur, son hayatta kalan takım ol!',
+      id: 'rm_1', roomCode: 'BR-8K29X5', name: 'Battle Royale Squad Odası', desc: 'Duo/Squad kur, son hayatta kalan takım ol!',
       categoryId: 'battle_royale', cover: 'assets/cat_battle_royale.jpg',
       ownerId: 'u_emir', modIds: ['u_selin'], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: false,
@@ -264,7 +264,7 @@ window.VEXONA_INITIAL_STATE = {
       ]
     },
     {
-      id: 'rm_2', name: 'MOBA Arena 5v5 Dereceli', desc: 'Koridor stratejisi ve takım savaşı odası.',
+      id: 'rm_2', roomCode: 'MO-4P72N9', name: 'MOBA Arena 5v5 Dereceli', desc: 'Koridor stratejisi ve takım savaşı odası.',
       categoryId: 'moba_arena', cover: 'assets/cat_moba_arena.jpg',
       ownerId: 'u_mira', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
@@ -280,7 +280,7 @@ window.VEXONA_INITIAL_STATE = {
       ]
     },
     {
-      id: 'rm_3', name: 'Köylü Vampir Gecesi', desc: 'Kim hain, kim masum? Sesli tartışma ve oylama!',
+      id: 'rm_3', roomCode: 'IH-6R31M4', name: 'Köylü Vampir Gecesi', desc: 'Kim hain, kim masum? Sesli tartışma ve oylama!',
       categoryId: 'goose_deduction', cover: 'assets/cat_goose_deduction.jpg',
       ownerId: 'u_zeynep', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
@@ -294,7 +294,7 @@ window.VEXONA_INITIAL_STATE = {
       ]
     },
     {
-      id: 'rm_4', name: 'Gece Satranç Kulübü', desc: 'Hızlı blitz maçları ve açılış analizi.',
+      id: 'rm_4', roomCode: 'SA-9T54W2', name: 'Gece Satranç Kulübü', desc: 'Hızlı blitz maçları ve açılış analizi.',
       categoryId: 'chess', cover: 'assets/cat_chess.jpg',
       ownerId: 'u_arden', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: false, locked: false, isNew: false,
@@ -309,7 +309,7 @@ window.VEXONA_INITIAL_STATE = {
       ]
     },
     {
-      id: 'rm_5', name: '5vs5 Arena Kapışma Odası', desc: 'Takımını kur, 5v5 eğlenceli arena maçına katıl!',
+      id: 'rm_5', roomCode: 'AR-7D83V6', name: '5vs5 Arena Kapışma Odası', desc: 'Takımını kur, 5v5 eğlenceli arena maçına katıl!',
       categoryId: 'brawl_5v5', cover: 'assets/cat_brawl_5v5.jpg',
       ownerId: 'u_selin', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
@@ -324,7 +324,7 @@ window.VEXONA_INITIAL_STATE = {
       ]
     },
     {
-      id: 'rm_6', name: 'Okey Muhabbet Masası', desc: 'Çayını kap gel, keyifli okey sohbetine katıl!',
+      id: 'rm_6', roomCode: 'OK-5C61Q8', name: 'Okey Muhabbet Masası', desc: 'Çayını kap gel, keyifli okey sohbetine katıl!',
       categoryId: 'okey', cover: 'assets/cat_okey.jpg',
       ownerId: 'u_emir', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,

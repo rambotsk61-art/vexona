@@ -436,10 +436,78 @@ CREATE TABLE IF NOT EXISTS anti_spam_flags (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+/* 13. CATEGORY-ISOLATED CHAT ROOMS & MATCHMAKING SYSTEM */
+CREATE TABLE IF NOT EXISTS room_categories (
+  category_id     VARCHAR(32) PRIMARY KEY,
+  display_name    VARCHAR(64) NOT NULL,
+  code_prefix     VARCHAR(4)  NOT NULL UNIQUE,
+  is_active       BOOLEAN     NOT NULL DEFAULT TRUE
+);
+
+INSERT INTO room_categories (category_id, display_name, code_prefix) VALUES
+  ('battle_royale', 'Battle Royale', 'BR'),
+  ('moba_arena', 'MOBA Arena', 'MO'),
+  ('goose_deduction', 'İhanet', 'IH'),
+  ('chess', 'Satranç', 'SA'),
+  ('brawl_5v5', '5vs5 Arena', 'AR'),
+  ('okey', 'Okey', 'OK')
+ON CONFLICT (category_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS chat_rooms (
+  room_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  public_room_code  VARCHAR(24) NOT NULL UNIQUE,
+  category_id       VARCHAR(32) NOT NULL REFERENCES room_categories(category_id),
+  owner_user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  room_name         VARCHAR(64) NOT NULL,
+  description       VARCHAR(200) NOT NULL DEFAULT '',
+  room_status       VARCHAR(16) NOT NULL DEFAULT 'active' CHECK (room_status IN ('active','empty','closed','deleted')),
+  participant_count INTEGER NOT NULL DEFAULT 0 CHECK (participant_count >= 0),
+  max_users         INTEGER NOT NULL DEFAULT 10 CHECK (max_users BETWEEN 2 AND 10),
+  auto_match        BOOLEAN NOT NULL DEFAULT TRUE,
+  is_private        BOOLEAN NOT NULL DEFAULT FALSE,
+  password_hash     TEXT,
+  rules             VARCHAR(240) NOT NULL DEFAULT '',
+  ever_used         BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_activity_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  empty_since       TIMESTAMPTZ,
+  closed_at         TIMESTAMPTZ
+);
+
+-- Fast category-isolated paginated listings & matchmaking
+CREATE INDEX IF NOT EXISTS idx_chat_rooms_category_status
+  ON chat_rooms (category_id, room_status, last_activity_at DESC);
+
+-- Fast per-owner 4-room quota enforcement across all categories
+CREATE INDEX IF NOT EXISTS idx_chat_rooms_owner_active
+  ON chat_rooms (owner_user_id)
+  WHERE room_status IN ('active', 'empty');
+
+-- Fast 24h auto-close cleanup scan
+CREATE INDEX IF NOT EXISTS idx_chat_rooms_empty_cleanup
+  ON chat_rooms (empty_since)
+  WHERE room_status = 'empty' AND empty_since IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS room_participants (
+  room_id     UUID NOT NULL REFERENCES chat_rooms(room_id) ON DELETE CASCADE,
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  joined_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (room_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS room_events (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_id     UUID NOT NULL REFERENCES chat_rooms(room_id) ON DELETE CASCADE,
+  event_type  VARCHAR(32) NOT NULL,
+  actor_id    UUID REFERENCES users(id) ON DELETE SET NULL,
+  meta_json   JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events TO vexona_app; -- Append-only (no UPDATE/DELETE)
 
 
 

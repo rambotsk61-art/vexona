@@ -23,6 +23,7 @@ import { verifyPlayIntegrityToken, verifyPlayBillingPurchase, verifyRtdnSignatur
 import { GlobalService } from './global/service.js';
 import { GiftWorldService } from './gifts/service.js';
 import { SocialLeagueService } from './league/service.js';
+import { RoomService } from './rooms/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -74,6 +75,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const globalSvc = new GlobalService(process.env);
   const giftWorld = new GiftWorldService(ledger);
   const league = new SocialLeagueService();
+  const roomSvc = new RoomService();
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -1570,21 +1572,126 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { ok: true, weights });
       }
 
+      /* 13. CATEGORY-ISOLATED CHAT ROOMS & MATCHMAKING SYSTEM */
+      if (req.method === 'GET' && p === '/api/v1/rooms/categories') {
+        return sendJson(res, 200, { categories: roomSvc.getCategories() });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/rooms/mine') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const rooms = roomSvc.getOwnerActiveRooms(auth.user.id);
+        return sendJson(res, 200, { count: rooms.length, maxPerUser: 4, rooms });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/rooms') {
+        const categoryId = String(url.searchParams.get('categoryId') || '');
+        const page = url.searchParams.get('page') || '1';
+        const pageSize = url.searchParams.get('pageSize') || '20';
+        const result = roomSvc.listRooms({ categoryId, page, pageSize });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/rooms') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const room = roomSvc.createRoom({
+          ownerUserId: auth.user.id,
+          categoryId: String(body.categoryId || ''),
+          roomName: body.roomName || body.name,
+          description: body.description || body.desc,
+          maxUsers: body.maxUsers,
+          isPrivate: Boolean(body.isPrivate),
+          passwordHash: body.passwordHash || '',
+          autoMatch: body.autoMatch !== undefined ? Boolean(body.autoMatch) : true,
+          rules: body.rules,
+          startEmpty: Boolean(body.startEmpty),
+        });
+        audit.log({ eventType: 'ROOM_CREATED', severity: 'INFO', actorId: auth.user.id, targetId: room.room_id, ip, meta: { categoryId: room.category_id, code: room.public_room_code } });
+        return sendJson(res, 201, { ok: true, room });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/rooms/match') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const result = roomSvc.matchmake({ userId: auth.user.id, categoryId: String(body.categoryId || '') });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/rooms/join-by-code') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const result = roomSvc.joinRoom({
+          userId: auth.user.id,
+          categoryId: String(body.categoryId || ''),
+          publicRoomCode: String(body.publicRoomCode || body.roomCode || body.code || ''),
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/join')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length, -'/join'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const result = roomSvc.joinRoom({
+          userId: auth.user.id,
+          categoryId: String(body.categoryId || ''),
+          roomId,
+        });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/leave')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length, -'/leave'.length));
+        const result = roomSvc.leaveRoom({ userId: auth.user.id, roomId });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'DELETE' && p.startsWith('/api/v1/rooms/')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length));
+        const isAdmin = assertRole(auth.user, 'admin');
+        const result = roomSvc.deleteRoom({ userId: auth.user.id, isAdmin, roomId });
+        audit.log({ eventType: 'ROOM_DELETED', severity: 'INFO', actorId: auth.user.id, targetId: roomId, ip });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/admin/rooms/cleanup') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        return sendJson(res, 200, roomSvc.runCleanup());
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
       if (status >= 500) {
         audit.log({ eventType: 'SERVER_ERROR', severity: 'HIGH', ip, meta: { path: p } });
       }
-      return sendJson(res, status, { error: status >= 500 ? 'internal_error' : err.message });
+      return sendJson(res, status, { error: err.code || (status >= 500 ? 'internal_error' : err.message), message: status >= 500 ? 'internal_error' : err.message });
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, giftWorld, league, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { server, config } = createVexonaSecurityServer();
+  const { server, config, roomSvc } = createVexonaSecurityServer();
+  // Scheduled server-side 24h empty/unused room cleanup (runs even when apps are closed)
+  const cleanupTimer = setInterval(() => {
+    const out = roomSvc.runCleanup();
+    if (out.closedCount > 0) console.log(`[RoomCleanup] Auto-closed ${out.closedCount} expired room(s).`);
+  }, 60 * 60 * 1000);
+  cleanupTimer.unref();
+
   server.listen(config.port, '127.0.0.1', () => {
     console.log(`VEXONA Security API listening on http://127.0.0.1:${config.port} (pwAlg=${passwordAlgorithm()})`);
   });

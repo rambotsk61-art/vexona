@@ -299,13 +299,12 @@ window.claimQuest = function(qid) {
   window.showToast(`+${q.reward} Orb kazandın!`);
 };
 
-/* Voice Rooms & Real-Time Matching */
+/* Voice Rooms & Real-Time Matching (Strict Category Isolation) */
 window.autoMatchRoom = function(catId = null) {
-  const pool = window.state.rooms.filter(r => !r.locked && !r.isPrivate && r.seats.some(s => !s) && (!catId || r.categoryId === catId));
-  const fallback = window.state.rooms.filter(r => !r.locked && r.seats.some(s => !s));
-  const target = pool[0] || fallback[0];
+  const pool = window.state.rooms.filter(r => !r.locked && !r.isPrivate && r.autoMatch !== false && r.seats.some(s => !s) && (!catId || r.categoryId === catId));
+  const target = pool[0] || null;
   if (!target) {
-    window.showToast('Uygun oda bulunamadı, yeni oda açabilirsin!');
+    window.showToast('Bu kategoride uygun eşleşme odası bulunamadı. Yeni oda açabilirsin!');
     window.openModal('create_room', catId);
     return;
   }
@@ -315,9 +314,9 @@ window.autoMatchRoom = function(catId = null) {
 };
 
 window.submitCreateRoom = async function() {
-  const name = (document.getElementById('cr-name')?.value || '').trim() || 'VEXONA Sesli Oda';
+  const name = (document.getElementById('cr-name')?.value || '').trim() || 'LOBIYOGO Sesli Oda';
   const desc = (document.getElementById('cr-desc')?.value || '').trim() || 'Keyifli sohbet ve oyun odası';
-  const catId = document.getElementById('cr-cat')?.value || 'battle_arena';
+  const catId = document.getElementById('cr-cat')?.value || 'battle_royale';
   const maxUsers = Math.min(10, Math.max(2, parseInt(document.getElementById('cr-max')?.value || '10', 10) || 10));
   const rules = (document.getElementById('cr-rules')?.value || '').trim() || 'Saygılı iletişim.';
   const isPrivate = !!document.getElementById('cr-private')?.checked;
@@ -327,20 +326,26 @@ window.submitCreateRoom = async function() {
   const cat = window.getCat(catId);
   const me = window.getMe();
   const MAX_ROOMS_PER_USER = 4;
+  if (typeof window.pruneEmptyRooms === 'function') window.pruneEmptyRooms();
   const myRoomCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
   if (myRoomCount >= MAX_ROOMS_PER_USER) {
-    window.showToast(`⚠️ Her kullanıcı en fazla ${MAX_ROOMS_PER_USER} oda açabilir. Yeni oda açmak için mevcut bir odanı kapat.`);
+    window.showToast(`⚠️ Her kullanıcı tüm kategorilerde en fazla ${MAX_ROOMS_PER_USER} oda açabilir. Yeni oda açmak için mevcut bir odanı kapat.`);
     return;
   }
 
+  const roomCode = typeof window.generateUniqueRoomCode === 'function'
+    ? window.generateUniqueRoomCode(catId)
+    : `${catId.slice(0, 2).toUpperCase()}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+  const nowMs = Date.now();
   const seats = Array.from({ length: maxUsers }, (_, i) => i === 0 ? { userId: me.id, micOn: true, speaking: false, muted: false } : null);
   const room = {
-    id: 'rm_' + Date.now(), name, desc, categoryId: catId, cover: cat.img,
+    id: 'rm_' + nowMs, roomCode, name, desc, categoryId: catId, cover: cat.img,
     ownerId: me.id, modIds: [], maxUsers, isPrivate,
     passwordHash: pwObj?.hash || '', passwordSalt: pwObj?.salt || '',
-    autoMatch, locked: false, isNew: true,
+    autoMatch, locked: false, isNew: true, roomStatus: 'active',
+    createdAt: nowMs, lastActivityAt: nowMs, emptySince: null, everUsed: false,
     rules, seats,
-    messages: [{ id: 'ms_' + Date.now(), type: 'system', text: 'Oda kuruldu! Sen oda sahibisin.' }]
+    messages: [{ id: 'ms_' + nowMs, type: 'system', text: `Oda kuruldu! Oda ID: ${roomCode}` }]
   };
   window.state.rooms.unshift(room);
   window.addLog(`Yeni oda açıldı: ${name}`);

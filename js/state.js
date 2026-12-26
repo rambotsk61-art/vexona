@@ -63,7 +63,10 @@ window.loadVexonaState = function() {
             const lockedSeats = Array.isArray(r.lockedSeats) ? r.lockedSeats.filter(idx => idx >= 0 && idx < targetMax) : [];
             const occupied = seats.some(Boolean) || (Array.isArray(r.audienceIds) && r.audienceIds.length > 0);
             const emptySince = occupied ? null : (typeof r.emptySince === 'number' ? r.emptySince : now);
-            return { ...r, maxUsers: targetMax, seats, lockedSeats, emptySince };
+            const roomCode = (r.roomCode && typeof r.roomCode === 'string')
+              ? r.roomCode.toUpperCase()
+              : (typeof window.generateUniqueRoomCode === 'function' ? window.generateUniqueRoomCode(r.categoryId) : `RM-${String(r.id || '').slice(-6).toUpperCase()}`);
+            return { ...r, roomCode, maxUsers: targetMax, seats, lockedSeats, emptySince };
           }).filter(r => {
             if (!r || typeof r !== 'object') return false;
             if (!r.emptySince) return true;
