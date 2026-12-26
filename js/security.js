@@ -36,8 +36,46 @@ window.SENTINEL = (function() {
     return 'fb_' + (h >>> 0).toString(16).padStart(8, '0');
   }
 
+  // CSPRNG hex generator (never use Math.random() for security-sensitive values)
+  function randomHex(byteLen = 16) {
+    if (globalThis.crypto?.getRandomValues) {
+      const arr = new Uint8Array(byteLen);
+      globalThis.crypto.getRandomValues(arr);
+      return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    throw new Error('CSPRNG (crypto.getRandomValues) kullanılamıyor');
+  }
+
+  // Constant-time string comparison to reduce timing side-channels
+  function timingSafeEqual(a, b) {
+    const sa = String(a ?? '');
+    const sb = String(b ?? '');
+    const maxLen = Math.max(sa.length, sb.length);
+    let diff = sa.length ^ sb.length;
+    for (let i = 0; i < maxLen; i++) {
+      diff |= (sa.charCodeAt(i) || 0) ^ (sb.charCodeAt(i) || 0);
+    }
+    return diff === 0;
+  }
+
+  // Strict external URL validator (allows only https:// and mailto:, rejects IP literals and dangerous schemes)
+  function sanitizeExternalUrl(raw) {
+    const s = String(raw ?? '').trim();
+    if (!s) return null;
+    if (/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(s)) return s;
+    try {
+      const u = new URL(s);
+      if (u.protocol !== 'https:') return null;
+      if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(u.hostname)) return null;
+      if (u.username || u.password) return null;
+      return u.toString();
+    } catch {
+      return null;
+    }
+  }
+
   async function hashRoomSecret(secret, salt = '') {
-    const s = salt || ('vx_' + Math.random().toString(36).slice(2, 10));
+    const s = salt || ('vx_' + randomHex(12));
     const hash = await sha256(s + '::' + secret);
     return { salt: s, hash };
   }
@@ -179,7 +217,7 @@ window.SENTINEL = (function() {
     const prev = sec.events[0]?.hash || 'GENESIS';
     const time = window.nowTime ? window.nowTime() : new Date().toISOString().slice(11, 16);
     const entry = {
-      id: 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      id: 'sec_' + Date.now() + '_' + randomHex(4),
       time,
       type: String(type || 'EVENT').slice(0, 32),
       severity: String(severity || 'DÜŞÜK'),
@@ -195,6 +233,28 @@ window.SENTINEL = (function() {
       entry.hash = h.slice(0, 16);
       if (window.saveVexonaState) window.saveVexonaState();
     });
+  }
+
+  // Verify hash chain integrity across recorded security events (oldest -> newest)
+  async function verifyAuditChain() {
+    const sec = ensureSecurityState();
+    const ordered = [...sec.events].reverse();
+    let expectedPrev = null;
+    for (const ev of ordered) {
+      if (ev.id === 'sec_init' || ev.hash === 'pending') {
+        expectedPrev = ev.hash;
+        continue;
+      }
+      if (expectedPrev && ev.prevHash !== expectedPrev) {
+        return { valid: false, brokenAt: ev.id };
+      }
+      const computed = (await sha256(`${ev.prevHash}|${ev.time}|${ev.type}|${ev.severity}|${ev.summary}`)).slice(0, 16);
+      if (!timingSafeEqual(computed, ev.hash)) {
+        return { valid: false, brokenAt: ev.id };
+      }
+      expectedPrev = ev.hash;
+    }
+    return { valid: true, count: ordered.length };
   }
 
   // Active session management
@@ -241,8 +301,23 @@ window.SENTINEL = (function() {
     logSecurityEvent('KVKK_EXPORT', 'DÜŞÜK', 'Kullanıcı veri dışa aktarım paketi indirildi');
   }
 
+  // KVKK / GDPR right-to-erasure (client demo wipe)
+  function deleteAccountData() {
+    if (window.resetVexonaState) {
+      window.resetVexonaState();
+    } else if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('vexona_state_v1');
+    }
+    if (window.state) {
+      window.state.authenticated = false;
+    }
+  }
+
   return {
     escAttr,
+    randomHex,
+    timingSafeEqual,
+    sanitizeExternalUrl,
     sha256,
     hashRoomSecret,
     validatePassword,
@@ -252,8 +327,10 @@ window.SENTINEL = (function() {
     validateMediaSignature,
     ensureSecurityState,
     logSecurityEvent,
+    verifyAuditChain,
     terminateSession,
     terminateOtherSessions,
-    exportUserDataKVKK
+    exportUserDataKVKK,
+    deleteAccountData
   };
 })();

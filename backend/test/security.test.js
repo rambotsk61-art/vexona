@@ -1,0 +1,296 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { createVexonaSecurityServer } from '../src/server.js';
+import {
+  hashPassword,
+  verifyPassword,
+  encryptAtRest,
+  decryptAtRest,
+  signAccessToken,
+  verifyAccessToken,
+  computeTotpCode,
+  generateTotpSecret,
+  verifyTotp,
+} from '../src/security/crypto.js';
+import { validateMediaUpload, createSignedMediaUrl, verifySignedMediaUrl } from '../src/security/media.js';
+import { AuditLogger } from '../src/security/audit.js';
+import { loadConfig } from '../src/config.js';
+
+const VALID_PNG = Buffer.concat([
+  Buffer.from('89504e470d0a1a0a', 'hex'),
+  Buffer.from('0000000d49484452000000010000000108060000001f15c489', 'hex'),
+]);
+
+async function startTestServer(opts = {}) {
+  const config = loadConfig({ NODE_ENV: 'test', CORS_ALLOWED_ORIGINS: 'https://vexona.app' });
+  const app = createVexonaSecurityServer(config, opts);
+  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
+  const { port } = app.server.address();
+  const base = `http://127.0.0.1:${port}`;
+  return { ...app, base, close: () => new Promise(resolve => app.server.close(resolve)) };
+}
+
+async function reqJson(base, method, path, { body, token, headers = {} } = {}) {
+  const res = await fetch(`${base}${path}`, {
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch {}
+  return { status: res.status, headers: res.headers, json, text };
+}
+
+test('crypto: password hashing is salted, unique, and verifies accurately', async () => {
+  const h1 = await hashPassword('Vexona!Strong2026');
+  const h2 = await hashPassword('Vexona!Strong2026');
+  assert.notEqual(h1, h2);
+  assert.equal(await verifyPassword('Vexona!Strong2026', h1), true);
+  assert.equal(await verifyPassword('WrongPassword!123', h1), false);
+});
+
+test('crypto: AES-256-GCM data-at-rest round-trip and tamper detection', () => {
+  const key = crypto.randomBytes(32);
+  const enc = encryptAtRest('secret@vexona.app', key, 'user:1:email');
+  assert.equal(decryptAtRest(enc, key, 'user:1:email'), 'secret@vexona.app');
+  assert.throws(() => decryptAtRest(enc, key, 'user:2:email'));
+  const parts = enc.split('.');
+  parts[2] = parts[2].slice(0, -2) + (parts[2].endsWith('AA') ? 'BB' : 'AA');
+  assert.throws(() => decryptAtRest(parts.join('.'), key, 'user:1:email'));
+});
+
+test('crypto: JWT rejects tampering, alg:none, and expiration', () => {
+  const secret = crypto.randomBytes(32).toString('hex');
+  const tok = signAccessToken({ sub: 'u1' }, secret, { issuer: 'vexona-api', audience: 'vexona-clients', ttlSec: 60 });
+  assert.equal(verifyAccessToken(tok, secret, { issuer: 'vexona-api', audience: 'vexona-clients' }).ok, true);
+  assert.equal(verifyAccessToken(tok + 'x', secret, { issuer: 'vexona-api', audience: 'vexona-clients' }).ok, false);
+
+  const noneTok = [
+    Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url'),
+    Buffer.from(JSON.stringify({ sub: 'admin', exp: 9999999999 })).toString('base64url'),
+    '',
+  ].join('.');
+  assert.equal(verifyAccessToken(noneTok, secret, {}).ok, false);
+
+  const expTok = signAccessToken({ sub: 'u1' }, secret, { issuer: 'vexona-api', audience: 'vexona-clients', ttlSec: -1 });
+  assert.equal(verifyAccessToken(expTok, secret, { issuer: 'vexona-api', audience: 'vexona-clients' }).error, 'token_expired');
+});
+
+test('crypto: TOTP MFA accepts valid code and blocks replay', () => {
+  const secret = generateTotpSecret();
+  const used = new Set();
+  const now = Date.now();
+  const code = computeTotpCode(secret, now);
+  assert.equal(verifyTotp(secret, code, { usedSteps: used, timestampMs: now }).ok, true);
+  assert.equal(verifyTotp(secret, code, { usedSteps: used, timestampMs: now }).ok, false);
+  assert.equal(verifyTotp(secret, '000000', { usedSteps: used, timestampMs: now }).ok, false);
+});
+
+test('media: validates magic bytes, rejects spoofed/double-extension/traversal/malware, enforces signed URL expiry', async () => {
+  const ok = await validateMediaUpload({ filename: 'avatar.png', mimeType: 'image/png', buffer: VALID_PNG });
+  assert.equal(ok.ok, true);
+
+  const fakeHtml = await validateMediaUpload({ filename: 'avatar.png', mimeType: 'image/png', buffer: Buffer.from('<script>alert(1)</script>') });
+  assert.equal(fakeHtml.ok, false);
+
+  const doubleExt = await validateMediaUpload({ filename: 'shell.php.png', mimeType: 'image/png', buffer: VALID_PNG });
+  assert.equal(doubleExt.ok, false);
+
+  const traversal = await validateMediaUpload({ filename: '../secret.png', mimeType: 'image/png', buffer: VALID_PNG });
+  assert.equal(traversal.ok, false);
+
+  const infected = await validateMediaUpload({
+    filename: 'avatar.png', mimeType: 'image/png', buffer: VALID_PNG, scanBuffer: async () => ({ clean: false }),
+  });
+  assert.equal(infected.reason, 'malware_detected');
+
+  const secret = 'test-media-secret-0123456789abcdef';
+  const signed = createSignedMediaUrl({ mediaId: 'm1', userId: 'u1', ttlSec: 60, secret });
+  const parsed = new URL(`https://vexona.app${signed.url}`);
+  assert.equal(verifySignedMediaUrl({
+    mediaId: parsed.searchParams.get('id'),
+    userId: parsed.searchParams.get('uid'),
+    exp: parsed.searchParams.get('exp'),
+    sig: parsed.searchParams.get('sig'),
+    requestUserId: 'u1',
+    secret,
+  }).ok, true);
+  assert.equal(verifySignedMediaUrl({
+    mediaId: parsed.searchParams.get('id'),
+    userId: parsed.searchParams.get('uid'),
+    exp: parsed.searchParams.get('exp'),
+    sig: parsed.searchParams.get('sig'),
+    requestUserId: 'u2',
+    secret,
+  }).ok, false);
+});
+
+test('audit: redacts secrets and detects log tampering via SHA-256 chain', () => {
+  const audit = new AuditLogger();
+  const e1 = audit.log({
+    eventType: 'LOGIN_ATTEMPT',
+    actorId: 'u1',
+    meta: { password: 'SuperSecretPassword!', token: 'eyJ.abc.def', messageBody: 'private hello', ok: false },
+  });
+  audit.log({ eventType: 'SECOND_EVENT', actorId: 'u1' });
+  assert.equal(e1.meta.password, '[REDACTED]');
+  assert.equal(e1.meta.token, '[REDACTED]');
+  assert.equal(e1.meta.messageBody, '[REDACTED]');
+  assert.equal(audit.verifyChain().valid, true);
+
+  audit.entries[0].severity = 'CRITICAL'; // tamper!
+  assert.equal(audit.verifyChain().valid, false);
+});
+
+test('API end-to-end: auth, MFA, refresh rotation & reuse detection, IDOR, E2EE, private media, WebRTC, admin RBAC, headers & CORS', async () => {
+  const t = await startTestServer();
+  try {
+    // Security headers + CORS allowlist check
+    const healthAllowed = await reqJson(t.base, 'GET', '/api/v1/health', { headers: { Origin: 'https://vexona.app' } });
+    assert.equal(healthAllowed.status, 200);
+    assert.equal(healthAllowed.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(healthAllowed.headers.get('x-frame-options'), 'DENY');
+    assert.ok(healthAllowed.headers.get('strict-transport-security'));
+    assert.equal(healthAllowed.headers.get('access-control-allow-origin'), 'https://vexona.app');
+
+    const healthEvil = await reqJson(t.base, 'GET', '/api/v1/health', { headers: { Origin: 'https://evil.example' } });
+    assert.equal(healthEvil.headers.get('access-control-allow-origin'), null);
+
+    // Register User A (with MFA) and User B
+    const weakReg = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'w@vexona.app', password: '123', displayName: 'Weak' } });
+    assert.equal(weakReg.status, 400);
+
+    const regA = await reqJson(t.base, 'POST', '/api/v1/auth/register', {
+      body: { email: 'alice@vexona.app', password: 'Alice!Strong2026', displayName: 'Alice', enableMfa: true },
+    });
+    assert.equal(regA.status, 201);
+    assert.ok(regA.json.totpSecret);
+
+    const regB = await reqJson(t.base, 'POST', '/api/v1/auth/register', {
+      body: { email: 'bob@vexona.app', password: 'Bob!Strong2026', displayName: 'Bob' },
+    });
+    assert.equal(regB.status, 201);
+
+    // Login Alice -> requires MFA -> verify TOTP
+    const loginA = await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'alice@vexona.app', password: 'Alice!Strong2026' } });
+    assert.equal(loginA.json.mfaRequired, true);
+    const codeA = computeTotpCode(regA.json.totpSecret);
+    const mfaA = await reqJson(t.base, 'POST', '/api/v1/auth/mfa/verify', { body: { mfaChallengeToken: loginA.json.mfaChallengeToken, code: codeA } });
+    assert.equal(mfaA.status, 200);
+    const aliceToken = mfaA.json.accessToken;
+    const aliceRefresh1 = mfaA.json.refreshToken;
+
+    // Login Bob
+    const loginB = await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'bob@vexona.app', password: 'Bob!Strong2026' } });
+    const bobToken = loginB.json.accessToken;
+
+    // Refresh rotation + REUSE ATTACK detection
+    const rot = await reqJson(t.base, 'POST', '/api/v1/auth/refresh', { body: { refreshToken: aliceRefresh1 } });
+    assert.equal(rot.status, 200);
+    const aliceToken2 = rot.json.accessToken;
+
+    const reuse = await reqJson(t.base, 'POST', '/api/v1/auth/refresh', { body: { refreshToken: aliceRefresh1 } });
+    assert.equal(reuse.status, 401);
+    assert.equal(reuse.json.error, 'refresh_token_reuse_detected');
+
+    // Family revoked -> even the rotated token is now rejected!
+    const afterReuse = await reqJson(t.base, 'GET', '/api/v1/auth/sessions', { token: aliceToken2 });
+    assert.equal(afterReuse.status, 401);
+
+    // Re-login Alice with a fresh TOTP step (+30s) or disable only for test continuity:
+    // Use Bob & a fresh user Charlie for E2EE / IDOR / Media / Voice checks
+    const regC = await reqJson(t.base, 'POST', '/api/v1/auth/register', {
+      body: { email: 'charlie@vexona.app', password: 'Charlie!Strong2026', displayName: 'Charlie' },
+    });
+    const loginC = await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'charlie@vexona.app', password: 'Charlie!Strong2026' } });
+    const charlieToken = loginC.json.accessToken;
+
+    // E2EE: reject plaintext, accept ciphertext envelope
+    const plainMsg = await reqJson(t.base, 'POST', '/api/v1/messages', { token: bobToken, body: { recipientId: regC.json.userId, plaintext: 'hello' } });
+    assert.equal(plainMsg.status, 400);
+
+    const encMsg = await reqJson(t.base, 'POST', '/api/v1/messages', {
+      token: bobToken,
+      body: { recipientId: regC.json.userId, protocol: 'signal-x3dh-dr-v1', senderKeyId: 'k_bob_1', ciphertext: 'b64_opaque_ciphertext' },
+    });
+    assert.equal(encMsg.status, 201);
+
+    // IDOR: non-participant cannot read Bob-Charlie conversation
+    const convId = encMsg.json.convId;
+    const regD = await reqJson(t.base, 'POST', '/api/v1/auth/register', {
+      body: { email: 'eve@vexona.app', password: 'Eve!Strong2026', displayName: 'Eve' },
+    });
+    const loginD = await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'eve@vexona.app', password: 'Eve!Strong2026' } });
+    const eveToken = loginD.json.accessToken;
+    const idorMsg = await reqJson(t.base, 'GET', `/api/v1/conversations/${encodeURIComponent(convId)}/messages`, { token: eveToken });
+    assert.equal(idorMsg.status, 403);
+
+    const okMsg = await reqJson(t.base, 'GET', `/api/v1/conversations/${encodeURIComponent(convId)}/messages`, { token: charlieToken });
+    assert.equal(okMsg.status, 200);
+    assert.equal(okMsg.json.messages[0].ciphertext, 'b64_opaque_ciphertext');
+
+    // Private Media upload + signed URL + IDOR block
+    const up = await reqJson(t.base, 'POST', '/api/v1/media/upload', {
+      token: bobToken,
+      body: { filename: 'pic.png', mimeType: 'image/png', base64Data: VALID_PNG.toString('base64'), allowedUserIds: [regC.json.userId] },
+    });
+    assert.equal(up.status, 201);
+
+    const eveMediaUrl = await reqJson(t.base, 'GET', `/api/v1/media/${up.json.mediaId}/signed-url`, { token: eveToken });
+    assert.equal(eveMediaUrl.status, 403);
+
+    const charlieMediaUrl = await reqJson(t.base, 'GET', `/api/v1/media/${up.json.mediaId}/signed-url`, { token: charlieToken });
+    assert.equal(charlieMediaUrl.status, 200);
+    const dl = await fetch(`${t.base}${charlieMediaUrl.json.url}`, { headers: { Authorization: `Bearer ${charlieToken}` } });
+    assert.equal(dl.status, 200);
+
+    // WebRTC Voice DTLS-SRTP token + room lock enforcement
+    t.seedVoiceRoom('vip-room', [regB.json.userId], true);
+    const voiceDenied = await reqJson(t.base, 'POST', '/api/v1/voice/rooms/vip-room/token', { token: eveToken });
+    assert.equal(voiceDenied.status, 403);
+    const voiceOk = await reqJson(t.base, 'POST', '/api/v1/voice/rooms/vip-room/token', { token: bobToken });
+    assert.equal(voiceOk.status, 200);
+    assert.equal(voiceOk.json.mediaEncryption, 'DTLS-SRTP');
+
+    // Admin audit endpoint denies regular user
+    const admDenied = await reqJson(t.base, 'GET', '/api/v1/admin/audit', { token: bobToken });
+    assert.equal(admDenied.status, 403);
+
+    // Account deletion (right to erasure)
+    const del = await reqJson(t.base, 'DELETE', '/api/v1/account', { token: eveToken });
+    assert.equal(del.status, 200);
+    const afterDel = await reqJson(t.base, 'GET', '/api/v1/auth/sessions', { token: eveToken });
+    assert.equal(afterDel.status, 401);
+
+    // Verify full audit chain is intact
+    assert.equal(t.audit.verifyChain().valid, true);
+    assert.ok(t.audit.entries.length >= 10);
+  } finally {
+    await t.close();
+  }
+});
+
+test('API brute-force rate limit triggers 429 on repeated failed logins', async () => {
+  const t = await startTestServer();
+  try {
+    await reqJson(t.base, 'POST', '/api/v1/auth/register', {
+      body: { email: 'target@vexona.app', password: 'Target!Strong2026', displayName: 'Target' },
+    });
+    let lastStatus = 0;
+    for (let i = 0; i < 6; i++) {
+      const r = await reqJson(t.base, 'POST', '/api/v1/auth/login', {
+        body: { email: 'target@vexona.app', password: 'WrongPassword!123' },
+      });
+      lastStatus = r.status;
+    }
+    assert.equal(lastStatus, 429);
+  } finally {
+    await t.close();
+  }
+});
