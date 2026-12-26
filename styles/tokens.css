@@ -1,37 +1,38 @@
 :root {
-  /* Palette — Deep Navy & Violet with Controlled Neon Accents */
-  --bg-void: #060812;
-  --bg-canvas: #0b0e1e;
-  --bg-surface: #12172e;
-  --bg-elevated: #181f3d;
-  --bg-card: rgba(20, 26, 52, 0.78);
-  --bg-glass: rgba(14, 18, 38, 0.76);
+  /* Palette — Vibrant Luminous Indigo & Violet with Crisp Neon Accents */
+  --bg-void: #090d1f;
+  --bg-canvas: #101630;
+  --bg-surface: #192145;
+  --bg-elevated: #222c58;
+  --bg-card: rgba(28, 37, 76, 0.84);
+  --bg-glass: rgba(18, 24, 52, 0.8);
 
-  --border-subtle: rgba(148, 163, 255, 0.12);
-  --border-strong: rgba(148, 163, 255, 0.24);
-  --border-glow: rgba(124, 92, 255, 0.55);
+  --border-subtle: rgba(167, 139, 250, 0.22);
+  --border-strong: rgba(125, 211, 252, 0.36);
+  --border-glow: rgba(167, 139, 250, 0.72);
 
-  --text-primary: #f3f5ff;
-  --text-secondary: #a4aed0;
-  --text-muted: #6c769b;
+  --text-primary: #ffffff;
+  --text-secondary: #bcc6eb;
+  --text-muted: #8894be;
 
-  --accent-violet: #8b5cf6;
-  --accent-indigo: #6366f1;
-  --accent-cyan: #22d3ee;
-  --accent-emerald: #10b981;
-  --accent-amber: #f59e0b;
-  --accent-rose: #f43f5e;
-  --accent-pink: #ec4899;
+  --accent-violet: #a78bfa;
+  --accent-indigo: #818cf8;
+  --accent-cyan: #22e6ff;
+  --accent-emerald: #10f0a4;
+  --accent-amber: #fbbf24;
+  --accent-rose: #fb4c75;
+  --accent-pink: #f472b6;
 
-  --grad-brand: linear-gradient(135deg, #7c3aed 0%, #4f46e5 55%, #06b6d4 100%);
-  --grad-gold: linear-gradient(135deg, #fbbf24 0%, #f59e0b 60%, #d97706 100%);
-  --grad-shield: linear-gradient(135deg, #22d3ee 0%, #3b82f6 100%);
-  --grad-rose: linear-gradient(135deg, #f43f5e 0%, #ec4899 100%);
-  --grad-card: linear-gradient(180deg, rgba(28, 35, 68, 0.65) 0%, rgba(14, 18, 38, 0.88) 100%);
+  --grad-brand: linear-gradient(135deg, #9333ea 0%, #6366f1 48%, #06d6f0 100%);
+  --grad-title: linear-gradient(90deg, #22e6ff 0%, #a78bfa 52%, #f472b6 100%);
+  --grad-gold: linear-gradient(135deg, #fde047 0%, #f59e0b 60%, #ea580c 100%);
+  --grad-shield: linear-gradient(135deg, #22e6ff 0%, #3b82f6 100%);
+  --grad-rose: linear-gradient(135deg, #fb4c75 0%, #f472b6 100%);
+  --grad-card: linear-gradient(180deg, rgba(40, 52, 102, 0.76) 0%, rgba(20, 27, 56, 0.92) 100%);
 
-  --shadow-card: 0 8px 28px rgba(3, 6, 18, 0.48);
-  --shadow-neon-v: 0 0 24px rgba(139, 92, 246, 0.34);
-  --shadow-neon-c: 0 0 20px rgba(34, 211, 238, 0.28);
+  --shadow-card: 0 10px 30px rgba(6, 10, 28, 0.52);
+  --shadow-neon-v: 0 0 28px rgba(167, 139, 250, 0.48);
+  --shadow-neon-c: 0 0 24px rgba(34, 230, 255, 0.4);
 
   --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -44,7 +45,7 @@
   --radius-pill: 999px;
 
   --nav-height: 70px;
-  --topbar-height: 60px;
+  --topbar-height: 62px;
   --app-max-width: 480px;
 }
 
@@ -60,9 +61,10 @@ html, body {
   min-height: 100%;
   background-color: var(--bg-void);
   background-image:
-    radial-gradient(circle at 15% 12%, rgba(99, 102, 241, 0.16), transparent 36%),
-    radial-gradient(circle at 85% 8%, rgba(34, 211, 238, 0.11), transparent 32%),
-    radial-gradient(circle at 50% 95%, rgba(139, 92, 246, 0.14), transparent 40%);
+    radial-gradient(circle at 12% 10%, rgba(129, 140, 248, 0.28), transparent 38%),
+    radial-gradient(circle at 88% 8%, rgba(34, 230, 255, 0.22), transparent 34%),
+    radial-gradient(circle at 75% 70%, rgba(244, 114, 182, 0.14), transparent 36%),
+    radial-gradient(circle at 50% 95%, rgba(167, 139, 250, 0.24), transparent 42%);
   color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 14px;

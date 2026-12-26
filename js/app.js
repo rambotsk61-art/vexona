@@ -7,8 +7,11 @@ window.renderTopbar = function() {
   top.innerHTML = `
     <div class="topbar-left">
       <button class="brand-mark" onclick="window.setTab('discover')" aria-label="VEXONA Ana Sayfa">
-        ${window.VEXONA_ICONS.logo(27)}
-        <span>VEXONA</span>
+        ${window.VEXONA_ICONS.logo(29)}
+        <span class="brand-text-stack">
+          <span class="welcome-kicker">Hoş geldiniz</span>
+          <span class="brand-title">VEXONA</span>
+        </span>
       </button>
     </div>
     <div class="topbar-right">

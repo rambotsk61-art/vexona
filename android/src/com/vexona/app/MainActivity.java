@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0b0e1e"));
+        root.setBackgroundColor(Color.parseColor("#101630"));
 
         // Handle Android 15+ edge-to-edge: keep WebView clear of status bar, camera cutout, nav bar & keyboard
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         });
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0b0e1e"));
+        webView.setBackgroundColor(Color.parseColor("#101630"));
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
