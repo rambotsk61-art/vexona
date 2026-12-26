@@ -2649,6 +2649,24 @@
   cursor: pointer;
 }
 
+/* Custom LOBIYO Brand Logo Image */
+.lobiyo-logo-img {
+  border-radius: 26%;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.45);
+}
+.splash-logo-img {
+  position: relative;
+  z-index: 2;
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  object-fit: cover;
+  box-shadow: 0 0 26px rgba(244, 114, 182, 0.55);
+}
+
 
 
 

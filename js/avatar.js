@@ -2,19 +2,7 @@
 
 window.VEXONA_ICONS = {
   logo(size = 28) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" fill="none" aria-label="LOBIYO Logo">
-      <defs>
-        <linearGradient id="vexonaGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#8b5cf6"/>
-          <stop offset="55%" stop-color="#4f46e5"/>
-          <stop offset="100%" stop-color="#22d3ee"/>
-        </linearGradient>
-      </defs>
-      <circle cx="20" cy="20" r="10.5" fill="url(#vexonaGrad)"/>
-      <circle cx="17" cy="17" r="3" fill="rgba(255,255,255,0.45)"/>
-      <ellipse cx="20" cy="20" rx="17" ry="6.5" transform="rotate(-24 20 20)" stroke="#22d3ee" stroke-width="2.4" fill="none"/>
-      <circle cx="33.5" cy="14" r="2.6" fill="#fde68a"/>
-    </svg>`;
+    return `<img src="assets/logo.png" width="${size}" height="${size}" class="lobiyo-logo-img" alt="LOBIYO Logo" />`;
   },
 
   orb(size = 15) {
