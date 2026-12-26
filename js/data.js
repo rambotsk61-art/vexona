@@ -3,7 +3,7 @@
 window.VEXONA_CATEGORIES = [
   { id: 'battle_royale', name: 'Battle Royale', sub: 'Hayatta Kal & Kazan', emoji: '🪂', img: 'assets/cat_battle_royale.jpg', activeRooms: 142, layout: '', color: '#06b6d4', empty: false },
   { id: 'moba_arena', name: 'MOBA Arena', sub: '5v5 Strateji & Takım', emoji: '⚔️', img: 'assets/cat_moba_arena.jpg', activeRooms: 98, layout: '', color: '#a855f7', empty: false },
-  { id: 'goose_deduction', name: 'Sosyal Çıkarım', sub: 'Kaz & Ördek Dedektif', emoji: '🦆', img: 'assets/cat_goose_deduction.jpg', activeRooms: 76, layout: '', color: '#f59e0b', empty: false },
+  { id: 'goose_deduction', name: 'İhanet', sub: 'Köylü Vampir', emoji: '🧛', img: 'assets/cat_goose_deduction.jpg', activeRooms: 76, layout: '', color: '#f59e0b', empty: false },
   { id: 'chess', name: 'Satranç', sub: 'Zekâ & Hamle Düellosu', emoji: '♟️', img: 'assets/cat_chess.jpg', activeRooms: 64, layout: '', color: '#22d3ee', empty: false },
   { id: 'brawl_5v5', name: '5vs5 Arena', sub: 'Takım Savaşı & Eğlence', emoji: '💥', img: 'assets/cat_brawl_5v5.jpg', activeRooms: 58, layout: '', color: '#3b82f6', empty: false },
   { id: 'okey', name: 'Okey', sub: 'Masa Kur, Çay & Sohbet', emoji: '🀄', img: 'assets/cat_okey.jpg', activeRooms: 84, layout: '', color: '#f59e0b', empty: false }
@@ -280,7 +280,7 @@ window.VEXONA_INITIAL_STATE = {
       ]
     },
     {
-      id: 'rm_3', name: 'Kaz & Ördek Dedektif Gecesi', desc: 'Kim hain, kim masum? Sesli tartışma ve oylama!',
+      id: 'rm_3', name: 'Köylü Vampir Gecesi', desc: 'Kim hain, kim masum? Sesli tartışma ve oylama!',
       categoryId: 'goose_deduction', cover: 'assets/cat_goose_deduction.jpg',
       ownerId: 'u_zeynep', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
