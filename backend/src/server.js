@@ -21,6 +21,7 @@ import { validateMediaUpload, createSignedMediaUrl, verifySignedMediaUrl } from 
 import { DoubleEntryLedger, ORB_CATALOG, verifyWebhookSignature } from './security/ledger.js';
 import { verifyPlayIntegrityToken, verifyPlayBillingPurchase, verifyRtdnSignature } from './security/play.js';
 import { GlobalService } from './global/service.js';
+import { GiftWorldService } from './gifts/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -70,6 +71,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const limiter = new SlidingWindowRateLimiter();
   const ledger = new DoubleEntryLedger();
   const globalSvc = new GlobalService(process.env);
+  const giftWorld = new GiftWorldService(ledger);
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -1433,8 +1435,93 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
       if (req.method === 'GET' && p === '/api/v1/admin/global/overview') {
         const auth = authenticate(req);
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
-        assertRole(auth.user, ['admin']);
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
         return sendJson(res, 200, globalSvc.getAdminOverview());
+      }
+
+      /* 11. LOBI GIFT WORLD & VIRTUAL COUPLE / MARRIAGE SYSTEM */
+      if (req.method === 'GET' && p === '/api/v1/gifts/catalog') {
+        const category = url.searchParams.get('category') || 'all';
+        const search = url.searchParams.get('search') || '';
+        const sort = url.searchParams.get('sort') || 'default';
+        return sendJson(res, 200, { categories: giftWorld.categories, gifts: giftWorld.listCatalog({ category, search, sort }) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/gifts/send') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const result = giftWorld.sendGift({
+          senderId: auth.user.id,
+          recipientId: String(body.recipientId || ''),
+          giftId: String(body.giftId || ''),
+          quantity: body.quantity ?? 1,
+          context: String(body.context || 'profile'),
+          roomId: body.roomId ? String(body.roomId) : null,
+          idempotencyKey: req.headers['idempotency-key'] || body.idempotencyKey,
+        });
+        audit.log({ eventType: 'GIFT_SENT', severity: 'INFO', actorId: auth.user.id, targetId: String(body.recipientId || ''), ip, meta: { giftId: body.giftId, qty: body.quantity ?? 1, totalCost: result.transaction.totalCost } });
+        return sendJson(res, 201, result);
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/gifts/history') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, giftWorld.getHistoryForUser(auth.user.id));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/couples/propose') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const proposal = giftWorld.proposeCouple({
+          fromUserId: auth.user.id,
+          toUserId: String(body.toUserId || ''),
+          ringId: body.ringId,
+          stage: body.stage,
+          message: body.message,
+        });
+        return sendJson(res, 201, { ok: true, proposal });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/couples/respond') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const out = giftWorld.respondProposal({ userId: auth.user.id, proposalId: body.proposalId, accept: Boolean(body.accept) });
+        return sendJson(res, 200, out);
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/couples/upgrade') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const out = giftWorld.upgradeCoupleStage({ userId: auth.user.id, coupleId: body.coupleId, targetStage: body.targetStage });
+        return sendJson(res, 200, out);
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/couples/end') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const out = giftWorld.endCouple({ userId: auth.user.id, coupleId: body.coupleId });
+        return sendJson(res, 200, out);
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/admin/gifts/stats') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        return sendJson(res, 200, giftWorld.adminStats());
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/admin/gifts') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const gift = giftWorld.adminUpsertGift(body);
+        return sendJson(res, 201, { ok: true, gift });
       }
 
       return sendJson(res, 404, { error: 'not_found' });
@@ -1447,7 +1534,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

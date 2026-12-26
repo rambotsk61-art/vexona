@@ -756,14 +756,26 @@ window.renderActiveModal = function(modal) {
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${window.state.reports.map(r => `<div class="list-card"><div><div class="list-card-title" style="font-size:12.5px;">${window.esc(r.target)}</div><div class="list-card-sub">${window.esc(r.reason)} • ${r.date}</div></div><button class="btn-primary" style="padding:5px 9px;font-size:11px;" onclick="window.resolveReport('${r.id}')">Çöz</button></div>`).join('') || `<div class="list-card">Açık şikâyet yok!</div>`}
         </div>
-      ` : at === 'store' ? `
-        <div class="field"><label>Yeni Hediye Adı</label><input id="adm-g-name" type="text" placeholder="Örn: Süpernova Kristali" /></div>
-        <div class="grid-2">
-          <div class="field"><label>Emoji / İkon</label><input id="adm-g-icon" type="text" value="💎" /></div>
-          <div class="field"><label>Fiyat (Orb)</label><input id="adm-g-cost" type="number" value="300" /></div>
+      ` : at === 'store' ? (() => {
+        const gh = window.state.giftHistory || [];
+        const totalSpent = gh.reduce((s, x) => s + (x.totalCost || 0), 0);
+        return `
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-num">${(window.LOBI_GIFTS_CATALOG || []).length}</div><div class="kpi-lbl">Hediye</div></div>
+          <div class="kpi-card"><div class="kpi-num">16</div><div class="kpi-lbl">Kategori</div></div>
+          <div class="kpi-card"><div class="kpi-num">${gh.length}</div><div class="kpi-lbl">Gönderim</div></div>
+          <div class="kpi-card"><div class="kpi-num">${totalSpent.toLocaleString('tr-TR')}</div><div class="kpi-lbl">Coin Hacmi</div></div>
         </div>
-        <button class="btn-primary" onclick="window.adminAddGift()">Mağazaya Hediye Ekle</button>
-      ` : at === 'events' ? `
+        <div class="field"><label>Yeni Hediye Adı</label><input id="adm-gw-name" type="text" placeholder="Örn: Bayram Yıldızı" /></div>
+        <div class="grid-2">
+          <div class="field"><label>Kategori</label>
+            <select id="adm-gw-cat">${(window.LOBI_GIFT_CATS || []).filter(c => c.id !== 'all' && c.id !== 'fav').map(c => `<option value="${c.id}">${c.icon} ${window.esc(c.name)}</option>`).join('')}</select>
+          </div>
+          <div class="field"><label>İkon</label><input id="adm-gw-icon" type="text" value="💎" /></div>
+        </div>
+        <div class="field"><label>Fiyat (1 – 100.000 LOBI Coin)</label><input id="adm-gw-cost" type="number" min="1" max="100000" value="300" /></div>
+        <button class="btn-primary" onclick="window.adminAddGiftWorld()">🎁 Hediye Kataloğuna Ekle</button>`;
+      })() : at === 'events' ? `
         <div class="field"><label>Yeni Görev / Etkinlik Başlığı</label><input id="adm-q-title" type="text" placeholder="Örn: Hafta Sonu Turnuvasına Katıl" /></div>
         <div class="field"><label>Ödül (Orb)</label><input id="adm-q-reward" type="number" value="400" /></div>
         <button class="btn-gold" onclick="window.adminAddQuest()">Etkinlik / Görev Yayınla</button>
@@ -851,6 +863,75 @@ window.renderActiveModal = function(modal) {
       <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Güvenli Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
       <p style="font-size:10.5px;color:var(--text-muted);text-align:center;">Kart bilgisi saklanmaz. Üretimde imzalı webhook + idempotency + çift taraflı ledger doğrulaması zorunludur.</p>
       ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Coin</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
+    `;
+  } else if (type === 'gw_confirm') {
+    const cfg = window.ui.gwConfirm || { giftId: 'gw_single_heart', recipientId: '', qty: 1 };
+    const gift = (window.LOBI_GIFTS_CATALOG || []).find(g => g.id === cfg.giftId) || window.LOBI_GIFTS_CATALOG[0];
+    const tier = window.getGiftAnimTier(gift.cost);
+    const qty = Math.max(1, Math.min(99, Number(cfg.qty) || 1));
+    const total = gift.cost * qty;
+    const me = window.getMe();
+    const others = window.state.users.filter(u => u.id !== me.id);
+    const mode = window.getGiftAnimMode();
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🎁 Hediye Gönderim Onayı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="list-card" style="justify-content:center;flex-direction:column;gap:5px;padding:14px;text-align:center;">
+        <div style="font-size:52px;cursor:pointer;" onclick="window.playGiftWorldAnimation(window.LOBI_GIFTS_CATALOG.find(x=>x.id==='${gift.id}'))">${gift.icon}</div>
+        <div style="font-weight:800;font-size:15px;">${window.esc(gift.name)}</div>
+        <span class="badge-pill ${tier.level >= 5 ? 'amber' : 'rose'}">Seviye ${tier.level} • ${tier.label} Animasyon</span>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Alıcı Kullanıcı</label>
+          <select onchange="window.ui.gwConfirm.recipientId=this.value;">
+            ${others.map(u => `<option value="${u.id}" ${cfg.recipientId===u.id?'selected':''}>${window.esc(u.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Miktar</label>
+          <select onchange="window.ui.gwConfirm.qty=Number(this.value);window.renderOverlays();">
+            ${[1, 3, 5, 10, 25, 99].map(n => `<option value="${n}" ${qty===n?'selected':''}>×${n}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="list-card" style="padding:10px 12px;">
+        <span style="font-size:12.5px;color:var(--text-secondary);">Toplam Maliyet</span>
+        <strong style="font-size:15px;color:#fde68a;">${total.toLocaleString('tr-TR')} LOBI Coin</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-secondary);">
+        <span>Bakiye: ${(me.orbs||0).toLocaleString('tr-TR')} Coin</span>
+        <span>Animasyon: <button style="color:#22e6ff;font-weight:700;" onclick="window.setGiftAnimMode('${mode==='full'?'reduced':mode==='reduced'?'off':'full'}')">${mode==='full'?'Tam':mode==='reduced'?'Azaltılmış':'Kapalı'}</button></span>
+      </div>
+      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGiftWorldSend()">${(me.orbs||0) < total ? 'Yetersiz Coin — Mağazaya Git' : `Onayla ve Gönder (${total.toLocaleString('tr-TR')} Coin)`}</button>
+      <p style="font-size:10px;color:var(--text-muted);text-align:center;">Hediyeler eğlence amaçlı sanal içeriktir; gerçek para kazancı veya nakde çevirme vaadi içermez.</p>
+    `;
+  } else if (type === 'couple_hub') {
+    const me = window.getMe();
+    const others = window.state.users.filter(u => u.id !== me.id);
+    const rings = (window.LOBI_GIFTS_CATALOG || []).filter(g => g.isRing);
+    const c = window.state.virtualCouple;
+    body = `
+      <div class="sheet-header"><div class="sheet-title">💍 LOBI Çiftler & Sanal Evlilik</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="exchange-disclaimer" style="font-size:11px;">Bu özellik yalnızca uygulama içi sanal ilişki ve eğlence özelliğidir; gerçek/hukuki evlilik anlamına gelmez. Her aşamada iki tarafın açık rızası gerekir.</div>
+      ${c ? `
+        <div class="list-card" style="flex-direction:column;gap:8px;padding:12px;text-align:center;border-color:rgba(244,114,182,0.5);">
+          <div style="font-size:40px;">${c.ringIcon || '💍'}</div>
+          <div style="font-weight:800;font-size:14.5px;">${window.esc(me.name)} & ${window.esc(c.partnerName)}</div>
+          <span class="badge-pill rose">${c.stage==='married'?'Sanal Evli':c.stage==='engaged'?'Sanal Nişanlı':c.stage==='dating'?'Sanal Çift':'Teklif Bekliyor'} • ${window.esc(c.ringName)}</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+            ${c.stage==='pending' ? `<button class="btn-primary" style="padding:6px 12px;font-size:11.5px;" onclick="window.acceptVirtualCoupleDemo('dating')">Kabul Et (Demo)</button>` : ''}
+            ${c.stage==='dating' ? `<button class="btn-gold" style="padding:6px 12px;font-size:11.5px;" onclick="window.acceptVirtualCoupleDemo('engaged')">Sanal Nişan</button>` : ''}
+            ${c.stage==='engaged' ? `<button class="btn-gold" style="padding:6px 12px;font-size:11.5px;" onclick="window.acceptVirtualCoupleDemo('married')">Sanal Evlilik Töreni</button>` : ''}
+            <button class="btn-secondary" style="padding:6px 12px;font-size:11.5px;" onclick="window.endVirtualCoupleUI()">İlişkiyi Sonlandır</button>
+          </div>
+        </div>
+      ` : `
+        <div class="field"><label>Teklif Gönderilecek Kullanıcı</label>
+          <select id="cpl-target">${others.map(u => `<option value="${u.id}">${window.esc(u.name)}</option>`).join('')}</select>
+        </div>
+        <div class="field"><label>Özel Yüzük Koleksiyonu (10 Yüzük)</label>
+          <select id="cpl-ring">${rings.map(r => `<option value="${r.id}">${r.icon} ${window.esc(r.name)} — ${r.cost.toLocaleString('tr-TR')} Coin</option>`).join('')}</select>
+        </div>
+        <button class="btn-primary" style="width:100%;padding:11px;" onclick="window.sendCoupleProposalUI(document.getElementById('cpl-target').value,document.getElementById('cpl-ring').value)">💍 Romantik Teklif Gönder</button>
+      `}
     `;
   } else if (type === 'edit_profile') {
     const me = window.getMe();

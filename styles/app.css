@@ -2901,3 +2901,60 @@
   text-align: right;
 }
 
+/* LOBI GIFT WORLD — 6-Tier Animations */
+.gw-fav-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(9, 13, 31, 0.72);
+  color: #fde68a;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.gw-anim-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: gwFadeIn 0.25s ease-out;
+}
+.gw-anim-stage.t4,
+.gw-anim-stage.t5,
+.gw-anim-stage.t6 {
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.35), rgba(9, 13, 31, 0.72));
+}
+.gw-anim-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 26px;
+  border-radius: 24px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid rgba(251, 191, 36, 0.55);
+  box-shadow: 0 0 40px rgba(244, 114, 182, 0.45);
+  text-align: center;
+}
+.gw-anim-stage.t1 .gw-anim-card { transform: scale(0.88); border-color: rgba(34, 230, 255, 0.5); }
+.gw-anim-stage.t6 .gw-anim-card {
+  border-color: #fde047;
+  box-shadow: 0 0 70px rgba(253, 224, 71, 0.75), 0 0 110px rgba(244, 114, 182, 0.6);
+  animation: gwPopLegend 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gw-anim-tier { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; color: #fde68a; }
+.gw-anim-icon { font-size: 62px; line-height: 1.05; filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.65)); }
+.gw-anim-title { font-size: 17px; font-weight: 800; color: #fff; }
+.gw-anim-sub { font-size: 12px; color: #e2e8f0; }
+.gw-anim-stage.reduced .gw-anim-card { animation: none; box-shadow: none; }
+@keyframes gwFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gwPopLegend { 0% { transform: scale(0.5); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+
+

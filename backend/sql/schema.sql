@@ -305,8 +305,68 @@ CREATE TABLE IF NOT EXISTS payment_orders (
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 11. LOBI GIFT WORLD (Virtual Gifts, Transactions, Virtual Couples & Proposals)
+CREATE TABLE IF NOT EXISTS gift_categories (
+  id              VARCHAR(32) PRIMARY KEY,
+  name            VARCHAR(64) NOT NULL,
+  icon            VARCHAR(16) NOT NULL,
+  accent_hex      CHAR(7) NOT NULL DEFAULT '#a78bfa'
+);
+
+CREATE TABLE IF NOT EXISTS gifts (
+  id              VARCHAR(48) PRIMARY KEY,
+  category_id     VARCHAR(32) NOT NULL REFERENCES gift_categories(id),
+  name            VARCHAR(64) NOT NULL,
+  icon            VARCHAR(16) NOT NULL,
+  cost_coins      INTEGER NOT NULL CHECK (cost_coins BETWEEN 1 AND 100000),
+  anim_tier       SMALLINT NOT NULL CHECK (anim_tier BETWEEN 1 AND 6),
+  active          BOOLEAN NOT NULL DEFAULT TRUE,
+  is_limited      BOOLEAN NOT NULL DEFAULT FALSE,
+  is_ring         BOOLEAN NOT NULL DEFAULT FALSE,
+  starts_at       TIMESTAMPTZ,
+  ends_at         TIMESTAMPTZ,
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS gift_transactions (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ledger_entry_id UUID NOT NULL REFERENCES ledger_entries(id),
+  sender_id       UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  recipient_id    UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  gift_id         VARCHAR(48) NOT NULL REFERENCES gifts(id),
+  quantity        INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99),
+  unit_cost       INTEGER NOT NULL CHECK (unit_cost BETWEEN 1 AND 100000),
+  total_cost      INTEGER NOT NULL CHECK (total_cost > 0),
+  context         VARCHAR(24) NOT NULL,
+  room_id         VARCHAR(64),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS couple_proposals (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ring_id         VARCHAR(48) REFERENCES gifts(id),
+  stage           VARCHAR(16) NOT NULL CHECK (stage IN ('dating','engaged','married')),
+  message         VARCHAR(160) NOT NULL DEFAULT '',
+  status          VARCHAR(16) NOT NULL CHECK (status IN ('pending','accepted','rejected')),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS couple_relationships (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_a          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_b          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ring_id         VARCHAR(48) REFERENCES gifts(id),
+  stage           VARCHAR(16) NOT NULL CHECK (stage IN ('dating','engaged','married')),
+  status          VARCHAR(16) NOT NULL CHECK (status IN ('active','ended')),
+  started_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at        TIMESTAMPTZ
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions TO vexona_app; -- Append-only (no UPDATE/DELETE)
+
 
