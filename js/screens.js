@@ -573,12 +573,12 @@ window.renderProfileScreen = function() {
             </button>`;
           })()}
           <div style="display:flex;gap:5px;margin-top:4px;flex-wrap:nowrap;">
-            <button class="btn-primary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.setProfileSubTab('avatar')">Avatar</button>
+            <button class="btn-primary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('avatar_studio')">🎭 Stüdyo</button>
             <button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('edit_profile')">✏️ Düzenle</button>
             <button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('security')">Güvenlik</button>
           </div>
         </div>
-        <div class="avatar-showcase" title="Özgün Dijital Karakterin" onclick="window.setProfileSubTab('avatar')" style="cursor:pointer;">
+        <div class="avatar-showcase" title="Avatar & Kıyafet Stüdyosu" onclick="window.openModal('avatar_studio')" style="cursor:pointer;">
           ${window.renderAvatarSVG(me.avatarConfig, 'full')}
         </div>
       </div>
@@ -586,8 +586,13 @@ window.renderProfileScreen = function() {
       <div class="stat-grid">
         <div class="stat-box"><div class="stat-val">${window.formatNum(me.followers)}</div><div class="stat-lbl">Takipçi</div></div>
         <div class="stat-box"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
-        <div class="stat-box"><div class="stat-val">${me.giftsReceived}</div><div class="stat-lbl">Hediye</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#fbbf24;">🪙 ${window.formatNum(typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : (window.state.gold || 0))}</div><div class="stat-lbl">Altın</div></div>
         <div class="stat-box"><div class="stat-val" style="color:#fde68a;">${window.formatNum(me.orbs)}</div><div class="stat-lbl">Orb</div></div>
+      </div>
+
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <input id="uid-search-input" type="text" maxlength="16" placeholder="ID ile kullanıcı ara (örn: VX-100102)" style="flex:1;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.8);border:1px solid var(--border-subtle);color:#fff;font-size:11.5px;text-transform:uppercase;" />
+        <button class="btn-secondary" style="padding:7px 12px;font-size:11px;white-space:nowrap;" onclick="window.searchUserByIdUI()">🔍 Bul</button>
       </div>
 
       <!-- Separate Popularity & Protection Score Meters -->

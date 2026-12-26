@@ -26,6 +26,7 @@ import { SocialLeagueService } from './league/service.js';
 import { RoomService } from './rooms/service.js';
 import { ModerationService } from './moderation/service.js';
 import { getModCatalog } from './moderation/catalog.js';
+import { AvatarProfileService } from './avatar/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -82,6 +83,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     userExists: id => usersById.has(id),
     findUserById: id => usersById.get(id) || null,
   });
+  const avatarSvc = new AvatarProfileService(roomSvc);
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -1963,6 +1965,104 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         });
       }
 
+      /* 16. ADVANCED USER PROFILE, UNIQUE ID, AVATAR STUDIO, INVENTORY & LEVEL REWARDS */
+      if (req.method === 'GET' && p === '/api/v1/profile/search') {
+        const publicId = String(url.searchParams.get('publicId') || '');
+        return sendJson(res, 200, { profile: avatarSvc.searchByPublicId(publicId) });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/avatar/catalog') {
+        const auth = authenticate(req);
+        return sendJson(res, 200, avatarSvc.getCatalog({
+          userId: auth.ok ? auth.user.id : null,
+          category: url.searchParams.get('category') || '',
+          accessType: url.searchParams.get('accessType') || '',
+          rarity: url.searchParams.get('rarity') || '',
+          search: url.searchParams.get('search') || '',
+          ownedOnly: url.searchParams.get('ownedOnly') === 'true',
+        }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/avatar/me') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, avatarSvc.getMyState(auth.user.id));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/avatar/save') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, avatarSvc.saveAvatar({ userId: auth.user.id, config: body.config || {} }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/avatar/buy') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, avatarSvc.purchaseProduct({
+          userId: auth.user.id,
+          productId: body.productId,
+          idempotencyKey: req.headers['idempotency-key'] || body.idempotencyKey || null,
+        }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/avatar/combinations') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, avatarSvc.saveCombination({ userId: auth.user.id, name: body.name, config: body.config || {} }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/avatar/combinations/') && p.endsWith('/apply')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const combinationId = decodeURIComponent(p.slice('/api/v1/avatar/combinations/'.length, -'/apply'.length));
+        return sendJson(res, 200, avatarSvc.applyCombination({ userId: auth.user.id, combinationId }));
+      }
+
+      if (req.method === 'DELETE' && p.startsWith('/api/v1/avatar/combinations/')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const combinationId = decodeURIComponent(p.slice('/api/v1/avatar/combinations/'.length));
+        return sendJson(res, 200, avatarSvc.deleteCombination({ userId: auth.user.id, combinationId }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/profile/photo') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, avatarSvc.setProfilePhoto({ userId: auth.user.id, photoUrl: body.photoUrl }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/profile/mode') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, avatarSvc.setActiveProfileType({ userId: auth.user.id, type: body.type }));
+      }
+
+      if (req.method === 'DELETE' && p === '/api/v1/profile/photo') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, avatarSvc.removeProfilePhoto({ userId: auth.user.id }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/xp/award') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, avatarSvc.awardXp({ userId: body.userId || auth.user.id, amount: body.amount, source: body.source }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/admin/avatar/products') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, avatarSvc.adminUpsertProduct({ actorIsAdmin: assertRole(auth.user, 'admin'), product: body }));
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
@@ -1973,7 +2073,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, avatarSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

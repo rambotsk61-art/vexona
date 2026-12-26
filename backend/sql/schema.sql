@@ -654,10 +654,91 @@ CREATE TABLE IF NOT EXISTS moderation_notifications (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+/* 16. ADVANCED USER PROFILE, UNIQUE ID, AVATAR STUDIO, INVENTORY & LEVEL REWARDS */
+CREATE TABLE IF NOT EXISTS avatar_products (
+  product_id      VARCHAR(48) PRIMARY KEY,
+  product_name    VARCHAR(64) NOT NULL,
+  category_id     VARCHAR(24) NOT NULL,
+  image_url       VARCHAR(240),
+  thumbnail_url   VARCHAR(240),
+  access_type     VARCHAR(12) NOT NULL CHECK (access_type IN ('free','gold','level')),
+  price           INTEGER NOT NULL DEFAULT 0 CHECK (price >= 0),
+  required_level  INTEGER NOT NULL DEFAULT 1 CHECK (required_level >= 1),
+  rarity          VARCHAR(16) NOT NULL DEFAULT 'standard' CHECK (rarity IN ('standard','rare','special','epic','legendary','vip')),
+  is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_avatars (
+  user_id             UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  unique_public_id    VARCHAR(16) NOT NULL UNIQUE,
+  active_profile_type VARCHAR(10) NOT NULL DEFAULT 'avatar' CHECK (active_profile_type IN ('avatar','photo')),
+  profile_photo_url   TEXT,
+  face_id             VARCHAR(48),
+  eyes_id             VARCHAR(48),
+  eyebrows_id         VARCHAR(48),
+  nose_id             VARCHAR(48),
+  mouth_id            VARCHAR(48),
+  hair_id             VARCHAR(48),
+  facial_hair_id      VARCHAR(48),
+  hat_id              VARCHAR(48),
+  top_id              VARCHAR(48),
+  pants_id            VARCHAR(48),
+  shoes_id            VARCHAR(48),
+  accessory_id        VARCHAR(48),
+  frame_id            VARCHAR(48),
+  background_id       VARCHAR(48),
+  level               INTEGER NOT NULL DEFAULT 1 CHECK (level >= 1),
+  xp                  INTEGER NOT NULL DEFAULT 0 CHECK (xp >= 0),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_avatar_inventory (
+  inventory_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id        VARCHAR(48) NOT NULL REFERENCES avatar_products(product_id),
+  acquisition_type  VARCHAR(24) NOT NULL CHECK (acquisition_type IN ('free','gold_purchase','level_reward','admin_grant')),
+  acquired_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, product_id)
+);
+
+CREATE TABLE IF NOT EXISTS avatar_combinations (
+  combination_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id               UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  combination_name      VARCHAR(40) NOT NULL,
+  avatar_configuration  JSONB NOT NULL,
+  preview_image_url     VARCHAR(240),
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_profile_photos (
+  photo_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  image_url   TEXT NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS level_rewards (
+  reward_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id      VARCHAR(48) NOT NULL REFERENCES avatar_products(product_id),
+  required_level  INTEGER NOT NULL CHECK (required_level >= 1),
+  is_active       BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS user_xp_events (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  source      VARCHAR(48) NOT NULL,
+  amount      INTEGER NOT NULL CHECK (amount > 0),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events TO vexona_app; -- Append-only (no UPDATE/DELETE)
 
 
 
