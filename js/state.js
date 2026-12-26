@@ -141,23 +141,32 @@ window.esc = function(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 };
 
-/* Speaking visualizer pulse simulation inside active voice room */
+/* Speaking visualizer pulse simulation inside active voice room (in-place DOM update, no re-render/flicker) */
 setInterval(() => {
   if (!window.ui.activeRoomId) return;
   const room = window.state.rooms.find(r => r.id === window.ui.activeRoomId);
   if (!room) return;
-  let changed = false;
-  room.seats.forEach(seat => {
+  room.seats.forEach((seat, idx) => {
     if (!seat || !seat.micOn || seat.muted) return;
     if (seat.userId === window.state.currentUserId) return;
     const next = Math.random() > 0.45;
-    if (seat.speaking !== next) {
-      seat.speaking = next;
-      changed = true;
+    if (seat.speaking === next) return;
+    seat.speaking = next;
+    const slot = document.querySelector(`.seat-slot[data-seat-idx="${idx}"]`);
+    if (!slot) return;
+    const circle = slot.querySelector('.seat-circle');
+    if (circle) circle.classList.toggle('speaking', next);
+    const label = slot.querySelector('.seat-label');
+    if (label) {
+      const eq = label.querySelector('.voice-eq-bar');
+      if (next && !eq) {
+        const span = document.createElement('span');
+        span.className = 'voice-eq-bar';
+        span.innerHTML = '<span></span><span></span><span></span>';
+        label.appendChild(span);
+      } else if (!next && eq) {
+        eq.remove();
+      }
     }
   });
-  const chatInp = document.getElementById('room-chat-input');
-  if (changed && document.activeElement !== chatInp && !(chatInp && chatInp.value.length > 0)) {
-    window.renderOverlays();
-  }
 }, 2400);

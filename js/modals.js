@@ -3,6 +3,23 @@
 window.renderOverlays = function() {
   const root = document.getElementById('overlay-root');
   if (!root) return;
+
+  const activeEl = document.activeElement;
+  const focusedId = activeEl && root.contains(activeEl) ? activeEl.id : '';
+  const focusedVal = (focusedId && typeof activeEl.value === 'string') ? activeEl.value : null;
+  const selStart = (focusedId && typeof activeEl.selectionStart === 'number') ? activeEl.selectionStart : null;
+  const selEnd = (focusedId && typeof activeEl.selectionEnd === 'number') ? activeEl.selectionEnd : null;
+
+  const nextRoomId = window.ui.activeRoomId || '';
+  const nextModalKey = window.ui.modal
+    ? `${window.ui.modal.type}:${typeof window.ui.modal.payload === 'string' ? window.ui.modal.payload : JSON.stringify(window.ui.modal.payload || '')}`
+    : '';
+  const sameRoom = Boolean(nextRoomId && nextRoomId === window.ui._lastRoomId);
+  const sameModal = Boolean(nextModalKey && nextModalKey === window.ui._lastModalKey);
+
+  window.ui._renderNoAnimRoom = sameRoom;
+  window.ui._renderNoAnimModal = sameModal;
+
   let html = '';
 
   if (window.ui.activeRoomId) {
@@ -29,6 +46,19 @@ window.renderOverlays = function() {
   }
 
   root.innerHTML = html;
+  window.ui._lastRoomId = nextRoomId;
+  window.ui._lastModalKey = nextModalKey;
+
+  if (focusedId) {
+    const restored = document.getElementById(focusedId);
+    if (restored) {
+      if (focusedVal !== null && restored.value !== focusedVal) restored.value = focusedVal;
+      try { restored.focus({ preventScroll: true }); } catch { try { restored.focus(); } catch {} }
+      if (selStart !== null && typeof restored.setSelectionRange === 'function') {
+        try { restored.setSelectionRange(selStart, selEnd ?? selStart); } catch {}
+      }
+    }
+  }
 
   const chatBox = document.getElementById('room-chat-scroll');
   if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
@@ -53,7 +83,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
   const vol = typeof room.musicVolume === 'number' ? room.musicVolume : 60;
 
   return `
-  <div class="voice-room-overlay room-fx-${window.esc(effect)}">
+  <div class="voice-room-overlay room-fx-${window.esc(effect)}${window.ui._renderNoAnimRoom ? ' no-anim' : ''}">
     <div class="voice-room-bg"><img src="${room.cover}" alt="" /></div>
     <div class="room-fx-layer" aria-hidden="true"></div>
     <header class="voice-room-header">
@@ -95,7 +125,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
         const isLockedSeat = lockedSeats.includes(idx);
         if (!seat) {
           return `
-          <div class="seat-slot" onclick="window.clickSeat('${room.id}', ${idx})">
+          <div class="seat-slot" data-seat-idx="${idx}" onclick="window.clickSeat('${room.id}', ${idx})">
             <div class="seat-circle ${isLockedSeat ? 'seat-locked' : ''}"><span class="seat-plus">${isLockedSeat ? '🔒' : '+'}</span></div>
             <div class="seat-label" style="color:${isLockedSeat ? '#fca5a5' : 'var(--text-muted)'};">${isLockedSeat ? 'Kilitli' : 'Koltuk ' + (idx + 1)}</div>
           </div>`;
@@ -105,7 +135,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
         const micClass = seat.muted ? 'locked' : seat.micOn ? 'on' : 'off';
         const micIcon = seat.muted ? '🚫' : seat.micOn ? '🎤' : '🔇';
         return `
-        <div class="seat-slot" onclick="window.clickSeat('${room.id}', ${idx})">
+        <div class="seat-slot" data-seat-idx="${idx}" onclick="window.clickSeat('${room.id}', ${idx})">
           <div class="seat-circle occupied ${seat.speaking && seat.micOn && !seat.muted ? 'speaking' : ''}">
             ${window.renderUserAvatar(u, 54, false)}
             ${ownerTag}
@@ -694,8 +724,9 @@ window.renderActiveModal = function(modal) {
     ? `<button class="modal-back-bar" onclick="window.closeModal()" aria-label="Önceki adıma dön">← Önceki Adım</button>`
     : '';
 
-  return `<div class="modal-backdrop" onclick="if(event.target===this)window.closeModal()">
-    <div class="modal-sheet"><div class="sheet-handle"></div>${nestedBackBar}${body}</div>
+  const mNoAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this)window.closeModal()">
+    <div class="modal-sheet${mNoAnim}"><div class="sheet-handle"></div>${nestedBackBar}${body}</div>
   </div>`;
 };
 

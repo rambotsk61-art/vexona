@@ -1770,6 +1770,14 @@
 .post-card, .room-card, .store-card, .list-card { transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease; }
 .post-card:active, .room-card:active, .store-card:active { transform: scale(0.985); }
 .modal-sheet { animation: vxSheetIn 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.voice-room-overlay.no-anim,
+.modal-backdrop.no-anim,
+.modal-sheet.no-anim,
+.exit-dialog-backdrop.no-anim,
+.exit-dialog-card.no-anim,
+.story-viewer-card.no-anim {
+  animation: none !important;
+}
 @keyframes vxFadeSlide {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
