@@ -1216,37 +1216,97 @@
   to { height: 11px; }
 }
 
-/* Room Mini Chat */
-.room-chat-area {
+/* Unseated Listeners Strip (under seats, above mini chat) */
+.room-audience-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 6px;
+  padding: 5px 9px;
+  border-radius: 12px;
+  background: rgba(12, 17, 38, 0.58);
+  border: 1px solid rgba(148, 163, 255, 0.22);
+}
+
+.audience-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.audience-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: 1;
+  min-width: 0;
+}
+.audience-list::-webkit-scrollbar { display: none; }
+
+.audience-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 2px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+/* Framed Compact Room Mini Chat */
+.room-chat-frame {
   position: relative;
   z-index: 2;
   flex: 1;
-  overflow-y: auto;
-  padding: 8px 12px;
+  min-height: 92px;
+  max-height: 185px;
+  margin: 2px 12px 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(167, 139, 250, 0.36);
+  background: rgba(8, 11, 26, 0.68);
+  box-shadow: inset 0 0 18px rgba(10, 14, 34, 0.55);
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  border-top: 1px solid var(--border-subtle);
-  background: rgba(6, 8, 18, 0.35);
+}
+
+.room-chat-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
 }
 
 .chat-bubble {
   align-self: flex-start;
-  max-width: 90%;
-  background: rgba(24, 31, 61, 0.8);
+  max-width: 92%;
+  background: rgba(24, 31, 61, 0.85);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  padding: 6px 10px;
-  font-size: 12.5px;
-  line-height: 1.38;
+  border-radius: 12px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  line-height: 1.32;
 }
 
 .chat-bubble.system {
   align-self: center;
-  background: rgba(139, 92, 246, 0.14);
-  border-color: rgba(139, 92, 246, 0.32);
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.35);
   color: #ddd6fe;
-  font-size: 11.5px;
+  font-size: 10.5px;
+  padding: 3px 8px;
   text-align: center;
 }
 

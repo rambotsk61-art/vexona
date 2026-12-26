@@ -240,7 +240,7 @@ window.VEXONA_INITIAL_STATE = {
       categoryId: 'battle_royale', cover: 'assets/cat_battle_royale.jpg',
       ownerId: 'u_emir', modIds: ['u_selin'], maxUsers: 12, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: false,
-      lockedSeats: [11], effect: 'neon', musicPlaying: true, musicTrack: 'hype_arena', musicVolume: 65,
+      lockedSeats: [11], effect: 'neon', audienceIds: ['u_zeynep', 'u_mira'],
       rules: 'Saygılı iletişim, spam yasak, mikrofona sıra ile katıl.',
       seats: [
         { userId: 'u_emir', micOn: true, speaking: true, muted: false },

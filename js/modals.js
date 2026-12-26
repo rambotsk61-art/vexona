@@ -108,17 +108,6 @@ window.renderVoiceRoomOverlay = function(roomId) {
       <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📜 ${window.esc(room.rules)}</span>
     </div>
 
-    <!-- Room Music / Sound Bar (Demo simulation) -->
-    <div class="room-music-bar">
-      <button class="room-music-btn" onclick="window.toggleRoomMusic('${room.id}')" title="Oda Müziği Aç/Kapat">${room.musicPlaying ? '⏸' : '▶'}</button>
-      <button class="room-music-meta" onclick="window.cycleRoomTrack('${room.id}')" title="Şarkıyı Değiştir">
-        <span class="room-music-title">${track.icon} ${window.esc(track.name)}</span>
-        ${room.musicPlaying ? `<span class="voice-eq-bar"><span></span><span></span><span></span></span>` : `<span style="font-size:10px;color:var(--text-muted);">Duraklatıldı</span>`}
-      </button>
-      <input class="room-vol-slider" type="range" min="0" max="100" value="${vol}" aria-label="Oda müzik sesi" oninput="window.setRoomVolume('${room.id}', this.value)" />
-      <span class="room-vol-pct">${vol}%</span>
-    </div>
-
     <!-- Circular Seats Stage -->
     <div class="seats-stage">
       ${room.seats.map((seat, idx) => {
@@ -153,13 +142,35 @@ window.renderVoiceRoomOverlay = function(roomId) {
       }).join('')}
     </div>
 
-    <!-- Mini Text Chat -->
-    <div class="room-chat-area" id="room-chat-scroll">
-      ${room.messages.map(m => {
-        if (m.type === 'system') return `<div class="chat-bubble system">${window.esc(m.text)}</div>`;
-        if (m.type === 'gift') return `<div class="chat-bubble gift">🎁 <b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
-        return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author)}</span>${window.esc(m.text)}</div>`;
-      }).join('')}
+    ${(() => {
+      const seatedIds = new Set(room.seats.filter(Boolean).map(s => s.userId));
+      const audience = (room.audienceIds || []).filter(uid => !seatedIds.has(uid));
+      const uniqueAud = [...new Set(audience)];
+      if (!uniqueAud.length) return '';
+      return `
+      <div class="room-audience-bar" aria-label="Dinleyiciler">
+        <span class="audience-count">👀 ${uniqueAud.length}</span>
+        <div class="audience-list">
+          ${uniqueAud.map(uid => {
+            const au = window.getUser(uid);
+            return `<button class="audience-item" onclick="window.openUserProfileModal('${au.id}')" title="${window.esc(au.name)}">
+              ${window.renderUserAvatar(au, 24, false)}
+              <span>${window.esc(au.name)}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>`;
+    })()}
+
+    <!-- Framed Compact Mini Text Chat -->
+    <div class="room-chat-frame">
+      <div class="room-chat-area" id="room-chat-scroll">
+        ${room.messages.map(m => {
+          if (m.type === 'system') return `<div class="chat-bubble system">${window.esc(m.text)}</div>`;
+          if (m.type === 'gift') return `<div class="chat-bubble gift">🎁 <b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
+          return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author)}</span>${window.esc(m.text)}</div>`;
+        }).join('')}
+      </div>
     </div>
 
     ${window.ui.emojiPickerOpen ? `

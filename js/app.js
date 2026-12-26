@@ -352,10 +352,20 @@ window.joinVoiceRoom = function(roomId, bypassed = false) {
     window.openModal('room_password', room.id);
     return;
   }
+  const me = window.getMe();
+  const isAlreadyHere = window.ui.activeRoomId === room.id;
   if (!window.ui.activeRoomId) {
     window.ui.roomOrigin = captureNavSnapshot();
   }
   window.ui.activeRoomId = room.id;
+  room.audienceIds = room.audienceIds || [];
+  const seated = room.seats.some(s => s && s.userId === me.id);
+  if (!seated && !room.audienceIds.includes(me.id)) {
+    room.audienceIds.push(me.id);
+  }
+  if (!isAlreadyHere) {
+    room.messages.push({ id: 'join_' + Date.now(), type: 'system', text: `${me.name} odaya girdi.` });
+  }
   window.progressQuest('q2');
   window.renderOverlays();
   window.saveVexonaState();
@@ -388,7 +398,17 @@ window.verifyRoomPassword = async function(roomId) {
 };
 
 window.leaveVoiceRoom = function() {
+  const leavingId = window.ui.activeRoomId;
+  if (leavingId) {
+    const room = window.state.rooms.find(r => r.id === leavingId);
+    const me = window.getMe();
+    if (room) {
+      room.audienceIds = (room.audienceIds || []).filter(uid => uid !== me.id);
+      room.messages.push({ id: 'lv_' + Date.now(), type: 'system', text: `${me.name} odadan çıktı.` });
+    }
+  }
   window.ui.activeRoomId = null;
+  window.saveVexonaState();
   if (window.ui.roomOrigin) {
     const origin = window.ui.roomOrigin;
     window.ui.roomOrigin = null;
@@ -421,10 +441,9 @@ window.clickSeat = function(roomId, idx) {
     const prev = room.seats.findIndex(s => s && s.userId === me.id);
     if (prev >= 0) room.seats[prev] = null;
     room.seats[idx] = { userId: me.id, micOn: true, speaking: true, muted: false };
-    room.messages.push({ id: 'm_' + Date.now(), type: 'system', text: `${me.name} ${idx + 1}. koltuğa oturdu.` });
+    room.audienceIds = (room.audienceIds || []).filter(uid => uid !== me.id);
     window.renderOverlays();
     window.saveVexonaState();
-    window.showToast(`Koltuk ${idx + 1}'e oturdun`);
   } else if (seat.userId === me.id) {
     window.toggleMyMic(roomId);
   } else if (isModOrOwner) {
@@ -441,7 +460,8 @@ window.standUpSeat = function(roomId) {
   const idx = room.seats.findIndex(s => s && s.userId === me.id);
   if (idx >= 0) {
     room.seats[idx] = null;
-    room.messages.push({ id: 'm_' + Date.now(), type: 'system', text: `${me.name} koltuktan kalktı.` });
+    room.audienceIds = room.audienceIds || [];
+    if (!room.audienceIds.includes(me.id)) room.audienceIds.push(me.id);
     window.renderOverlays();
     window.saveVexonaState();
   }
@@ -534,7 +554,7 @@ window.closeRoomPermanently = id => {
 };
 window.modMuteSeat = (id, idx) => { const r = window.state.rooms.find(x => x.id === id); if (r && r.seats[idx]) { r.seats[idx].muted = !r.seats[idx].muted; r.seats[idx].speaking = false; window.addLog(`Moderatör: Koltuk ${idx + 1} susturma değiştirildi`); window.renderOverlays(); window.saveVexonaState(); } };
 window.modToggleRole = (id, uid) => { const r = window.state.rooms.find(x => x.id === id); if (!r) return; r.modIds = r.modIds || []; const i = r.modIds.indexOf(uid); if (i >= 0) r.modIds.splice(i, 1); else r.modIds.push(uid); window.renderOverlays(); window.saveVexonaState(); };
-window.modKickSeat = (id, idx) => { const r = window.state.rooms.find(x => x.id === id); if (r && r.seats[idx]) { const u = window.getUser(r.seats[idx].userId); r.seats[idx] = null; r.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} koltuktan çıkarıldı.` }); window.renderOverlays(); window.saveVexonaState(); } };
+window.modKickSeat = (id, idx) => { const r = window.state.rooms.find(x => x.id === id); if (r && r.seats[idx]) { const u = window.getUser(r.seats[idx].userId); r.seats[idx] = null; r.audienceIds = (r.audienceIds || []).filter(uid => uid !== u.id); r.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} odadan atıldı.` }); window.renderOverlays(); window.saveVexonaState(); } };
 
 /* Gifts, Store & Economy */
 window.buyOrbPack = function(packId) {
