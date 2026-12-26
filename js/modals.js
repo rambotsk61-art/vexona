@@ -210,7 +210,7 @@ window.renderActiveModal = function(modal) {
       <div style="border-radius:16px;overflow:hidden;height:110px;position:relative;">
         <img src="${cat.img}" style="width:100%;height:100%;object-fit:cover;" alt="" />
         <div class="cat-overlay"></div>
-        <div style="position:absolute;bottom:10px;left:12px;color:#fff;font-size:12px;font-weight:600;">${window.esc(cat.sub)} • ${cat.activeRooms} aktif oda</div>
+        <div style="position:absolute;bottom:10px;left:12px;color:#fff;font-size:12px;font-weight:600;">${window.esc(cat.sub)}</div>
       </div>
       <div class="grid-2">
         <button class="btn-primary" style="padding:12px;" onclick="window.openModal('create_room','${cat.id}')">➕ ODA AÇ</button>
