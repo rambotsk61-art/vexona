@@ -24,6 +24,8 @@ import { GlobalService } from './global/service.js';
 import { GiftWorldService } from './gifts/service.js';
 import { SocialLeagueService } from './league/service.js';
 import { RoomService } from './rooms/service.js';
+import { ModerationService } from './moderation/service.js';
+import { getModCatalog } from './moderation/catalog.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -76,6 +78,10 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const giftWorld = new GiftWorldService(ledger);
   const league = new SocialLeagueService();
   const roomSvc = new RoomService(ledger);
+  const moderation = new ModerationService({
+    userExists: id => usersById.has(id),
+    findUserById: id => usersById.get(id) || null,
+  });
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -323,6 +329,13 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         // Reset failure counters on successful password check
         user.failedLoginCount = 0;
         user.lockedUntil = 0;
+
+        // Enforce active temporary/permanent moderation ban on the backend
+        const banState = moderation.isUserBanned(user.id);
+        if (banState.banned) {
+          audit.log({ eventType: 'LOGIN_BLOCKED_BANNED', severity: 'HIGH', actorId: user.id, ip, meta: { banType: banState.type } });
+          return sendJson(res, 403, { error: 'account_banned', banType: banState.type, reason: banState.reason, expiresAt: banState.expiresAt });
+        }
 
         // Suspicious login heuristic (new IP / UA compared to existing sessions)
         const curIpHash = sha256Hex(ip).slice(0, 16);
@@ -1769,6 +1782,187 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { ok: true, background: roomSvc.adminUpdateBackgroundPrice(body.backgroundId, body.priceGold) });
       }
 
+      /* 15. REPORT, MODERATION, ASSIGNMENT & ADMIN MANAGEMENT SYSTEM */
+      if (req.method === 'GET' && p === '/api/v1/moderation/catalog') {
+        return sendJson(res, 200, getModCatalog());
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/reports') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const ticket = moderation.submitReport({
+          reporterUserId: auth.user.id,
+          reportType: body.reportType,
+          reportedUserId: body.reportedUserId,
+          category: body.category,
+          reasons: body.reasons,
+          title: body.title,
+          description: body.description,
+          evidenceFiles: body.evidenceFiles,
+          appMeta: body.appMeta,
+        });
+        return sendJson(res, 201, { ok: true, ticket });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/reports/mine') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { tickets: moderation.getMyTickets(auth.user.id) });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/moderation/notifications') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, moderation.getNotificationsForUser(auth.user.id));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/moderation/notifications/read') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, moderation.markNotificationsRead(auth.user.id));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/moderation/overview') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        return sendJson(res, 200, moderation.getOverviewStats());
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/moderation/reports') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const section = String(url.searchParams.get('section') || 'all');
+        const actorIsAdmin = assertRole(auth.user, 'admin');
+        return sendJson(res, 200, { reports: moderation.listReportsForActor({ actorUserId: auth.user.id, actorIsAdmin, section }) });
+      }
+
+      if (req.method === 'GET' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/evidence')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/evidence'.length));
+        return sendJson(res, 200, moderation.getEvidence({ actorUserId: auth.user.id, actorIsAdmin: assertRole(auth.user, 'admin'), reportId }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/assign')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/assign'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, moderation.assignReport({
+          actorUserId: auth.user.id,
+          actorIsAdmin: assertRole(auth.user, 'admin'),
+          reportId,
+          moderatorUserId: body.moderatorUserId,
+          reason: body.reason,
+        }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/accept')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/accept'.length));
+        return sendJson(res, 200, moderation.acceptAssignment({ actorUserId: auth.user.id, actorIsAdmin: assertRole(auth.user, 'admin'), reportId }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/start')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/start'.length));
+        return sendJson(res, 200, moderation.startReview({ actorUserId: auth.user.id, actorIsAdmin: assertRole(auth.user, 'admin'), reportId }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/request-reassign')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/request-reassign'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, moderation.requestReassignment({ actorUserId: auth.user.id, reportId, reason: body.reason }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/request-admin')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/request-admin'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, moderation.requestAdminReview({ actorUserId: auth.user.id, reportId, reason: body.reason }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/notes')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/notes'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, moderation.addNote({ actorUserId: auth.user.id, actorIsAdmin: assertRole(auth.user, 'admin'), reportId, noteContent: body.noteContent, visibility: body.visibility }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/priority')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/priority'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, moderation.updatePriority({ actorUserId: auth.user.id, actorIsAdmin: assertRole(auth.user, 'admin'), reportId, priorityLevel: body.priorityLevel }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/moderation/reports/') && p.endsWith('/status')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const reportId = decodeURIComponent(p.slice('/api/v1/moderation/reports/'.length, -'/status'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, moderation.updateReportStatus({ actorUserId: auth.user.id, actorIsAdmin: assertRole(auth.user, 'admin'), reportId, status: body.status }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/moderation/actions') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, moderation.applySanction({
+          actorUserId: auth.user.id,
+          actorIsAdmin: assertRole(auth.user, 'admin'),
+          reportId: body.reportId || null,
+          targetUserId: body.targetUserId,
+          actionType: body.actionType,
+          reason: body.reason,
+          durationKey: body.durationKey || null,
+        }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/admin/moderation/roles') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const rec = moderation.setModeratorRole({
+          actorUserId: auth.user.id,
+          actorIsAdmin: assertRole(auth.user, 'admin'),
+          targetUserId: body.targetUserId,
+          role: body.role,
+          permissions: body.permissions,
+          isActive: body.isActive !== undefined ? body.isActive : true,
+          isOnline: body.isOnline !== undefined ? body.isOnline : true,
+          maxActiveTasks: body.maxActiveTasks,
+        });
+        return sendJson(res, 200, { ok: true, role: rec });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/admin/moderation/auto-assign') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, moderation.setAutoAssign({ actorUserId: auth.user.id, actorIsAdmin: assertRole(auth.user, 'admin'), enabled: body.enabled }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/admin/moderation/history') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        return sendJson(res, 200, {
+          assignments: moderation.assignments.slice(0, 100),
+          actions: moderation.actions.slice(0, 100),
+          auditLogs: moderation.auditLogs.slice(0, 100),
+        });
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
@@ -1779,7 +1973,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

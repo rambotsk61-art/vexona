@@ -68,6 +68,12 @@ window.renderDiscoverScreen = function() {
         <span class="discover-circle-lbl">Sıralama</span>
       </button>
     </section>
+    <div style="display:flex;justify-content:flex-end;margin:-2px 4px 2px;">
+      <button type="button" onclick="window.openModal('report_menu')" aria-label="Sorun Bildir" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 5px;border-radius:99px;background:rgba(244,63,94,0.12);border:1px solid rgba(251,113,133,0.35);color:#fecdd3;font-size:10.5px;font-weight:800;letter-spacing:0.02em;cursor:pointer;">
+        <span style="width:17px;height:17px;border-radius:50%;background:rgba(244,63,94,0.88);color:#fff;font-size:11px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;line-height:1;">!</span>
+        <span>SORUN BİLDİR</span>
+      </button>
+    </div>
 
     <!-- 6 Equal Room Entry Cards (3 rows x 2 columns) — moved up & renamed -->
     <section>

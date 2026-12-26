@@ -808,6 +808,7 @@ window.renderActiveModal = function(modal) {
           ${window.state.users.map(u => `<div class="list-card"><div class="list-card-left">${window.renderUserAvatar(u, 32, false)}<div><div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • ${u.orbs ?? 0} Orb</div></div></div><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.showToast('${window.SENTINEL.escAttr(u.name)} hesabı denetlendi')">İncele</button></div>`).join('')}
         </div>
       ` : at === 'reports' ? `
+        <button class="btn-primary" style="width:100%;padding:10px;margin-bottom:8px;" onclick="window.openModal('moderation_center')">🛡️ Şikâyet ve Moderasyon Merkezi (13 Bölüm)</button>
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${window.state.reports.map(r => `<div class="list-card"><div><div class="list-card-title" style="font-size:12.5px;">${window.esc(r.target)}</div><div class="list-card-sub">${window.esc(r.reason)} • ${r.date}</div></div><button class="btn-primary" style="padding:5px 9px;font-size:11px;" onclick="window.resolveReport('${r.id}')">Çöz</button></div>`).join('') || `<div class="list-card">Açık şikâyet yok!</div>`}
         </div>
@@ -1131,6 +1132,8 @@ window.renderActiveModal = function(modal) {
       <div class="field"><label>Oda Şifresi</label><input id="rp-input" type="password" placeholder="Şifre..." onkeydown="if(event.key==='Enter')window.verifyRoomPassword('${room.id}')" /></div>
       <button class="btn-primary" onclick="window.verifyRoomPassword('${room.id}')">Giriş Yap</button>
     `;
+  } else if (type === 'report_menu' || type === 'report_user' || type === 'report_app' || type === 'report_suggestion' || type === 'my_tickets' || type === 'moderation_center') {
+    body = typeof window.renderReportModalBody === 'function' ? window.renderReportModalBody(type) : '';
   } else if (type === 'exit_confirm') {
     return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
       <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="exit-dialog-title">

@@ -561,10 +561,103 @@ CREATE TABLE IF NOT EXISTS gold_transactions (
 
 CREATE INDEX IF NOT EXISTS idx_gold_tx_user_time ON gold_transactions (user_id, created_at DESC);
 
+/* 15. REPORT, MODERATION, ASSIGNMENT & ADMIN MANAGEMENT SYSTEM */
+CREATE TABLE IF NOT EXISTS reports (
+  report_id             VARCHAR(24) PRIMARY KEY,
+  reporter_user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reported_user_id      UUID REFERENCES users(id) ON DELETE SET NULL,
+  report_type           VARCHAR(24) NOT NULL CHECK (report_type IN ('user_report','app_issue','suggestion')),
+  report_category       VARCHAR(48),
+  report_reasons        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  title                 VARCHAR(120) NOT NULL DEFAULT '',
+  description           TEXT NOT NULL DEFAULT '',
+  evidence_files        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  priority_level        VARCHAR(16) NOT NULL DEFAULT 'normal' CHECK (priority_level IN ('low','normal','high','critical')),
+  status                VARCHAR(24) NOT NULL DEFAULT 'received',
+  assigned_moderator_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  assignment_status     VARCHAR(24) NOT NULL DEFAULT 'unassigned',
+  created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  resolved_at           TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_reports_priority_status ON reports (priority_level, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reports_assigned_mod ON reports (assigned_moderator_id, assignment_status);
+CREATE INDEX IF NOT EXISTS idx_reports_reporter ON reports (reporter_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS report_assignments (
+  assignment_id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  report_id             VARCHAR(24) NOT NULL REFERENCES reports(report_id) ON DELETE CASCADE,
+  previous_moderator_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  moderator_user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assigned_by_user_id   TEXT NOT NULL,
+  assignment_status     VARCHAR(24) NOT NULL DEFAULT 'assigned',
+  assigned_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  accepted_at           TIMESTAMPTZ,
+  started_at            TIMESTAMPTZ,
+  completed_at          TIMESTAMPTZ,
+  reassignment_reason   VARCHAR(240)
+);
+
+CREATE TABLE IF NOT EXISTS moderation_notes (
+  note_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  report_id         VARCHAR(24) NOT NULL REFERENCES reports(report_id) ON DELETE CASCADE,
+  moderator_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  note_content      TEXT NOT NULL,
+  visibility        VARCHAR(16) NOT NULL DEFAULT 'internal' CHECK (visibility IN ('internal','admin_only')),
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS moderation_actions (
+  action_id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  report_id             VARCHAR(24) REFERENCES reports(report_id) ON DELETE SET NULL,
+  target_user_id        UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  performed_by_user_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  action_type           VARCHAR(24) NOT NULL CHECK (action_type IN ('none','warning','temp_text_mute','temp_voice_mute','temp_ban','perm_ban','unban')),
+  reason                TEXT NOT NULL,
+  duration              VARCHAR(16),
+  started_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at            TIMESTAMPTZ,
+  status                VARCHAR(16) NOT NULL DEFAULT 'active'
+);
+
+CREATE TABLE IF NOT EXISTS moderation_roles (
+  user_id           UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  role              VARCHAR(24) NOT NULL CHECK (role IN ('user','support','moderator','admin')),
+  permissions       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+  is_online         BOOLEAN NOT NULL DEFAULT TRUE,
+  max_active_tasks  INTEGER NOT NULL DEFAULT 10,
+  assigned_by       UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS moderation_audit_logs (
+  log_id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_user_id     TEXT NOT NULL,
+  action_type       VARCHAR(48) NOT NULL,
+  target_id         TEXT,
+  related_report_id VARCHAR(24),
+  previous_value    JSONB,
+  new_value         JSONB,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS moderation_notifications (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type        VARCHAR(48) NOT NULL,
+  title       VARCHAR(240) NOT NULL,
+  report_id   VARCHAR(24),
+  is_read     BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs TO vexona_app; -- Append-only (no UPDATE/DELETE)
 
 
 
