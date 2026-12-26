@@ -6,7 +6,7 @@ window.VEXONA_CATEGORIES = [
   { id: 'goose_deduction', name: 'Sosyal Çıkarım', sub: 'Kaz & Ördek Dedektif', emoji: '🦆', img: 'assets/cat_goose_deduction.jpg', activeRooms: 76, layout: '', color: '#f59e0b', empty: false },
   { id: 'chess', name: 'Satranç', sub: 'Zekâ & Hamle Düellosu', emoji: '♟️', img: 'assets/cat_chess.jpg', activeRooms: 64, layout: '', color: '#22d3ee', empty: false },
   { id: 'brawl_5v5', name: '5vs5 Arena', sub: 'Takım Savaşı & Eğlence', emoji: '💥', img: 'assets/cat_brawl_5v5.jpg', activeRooms: 58, layout: '', color: '#3b82f6', empty: false },
-  { id: 'slot_6', name: 'Boş Alan', sub: 'Yakında eklenecek', emoji: '+', img: '', activeRooms: 0, layout: '', color: '#64748b', empty: true }
+  { id: 'okey', name: 'Okey', sub: 'Masa Kur, Çay & Sohbet', emoji: '🀄', img: 'assets/cat_okey.jpg', activeRooms: 84, layout: '', color: '#f59e0b', empty: false }
 ];
 
 window.VEXONA_ORB_PACKS = [
@@ -321,6 +321,21 @@ window.VEXONA_INITIAL_STATE = {
       ],
       messages: [
         { id: 'm8', type: 'system', text: '5vs5 Arena odasına hoş geldiniz! Takım arkadaşı arayanlar katılsın.' }
+      ]
+    },
+    {
+      id: 'rm_6', name: 'Okey Muhabbet Masası', desc: 'Çayını kap gel, keyifli okey sohbetine katıl!',
+      categoryId: 'okey', cover: 'assets/cat_okey.jpg',
+      ownerId: 'u_emir', modIds: [], maxUsers: 12, isPrivate: false,
+      password: '', autoMatch: true, locked: false, isNew: true,
+      rules: 'Saygılı iletişim, keyifli muhabbet.',
+      seats: [
+        { userId: 'u_emir', micOn: true, speaking: true, muted: false },
+        { userId: 'u_selin', micOn: true, speaking: false, muted: false },
+        null, null, null, null, null, null, null, null, null, null
+      ],
+      messages: [
+        { id: 'm9', type: 'system', text: 'Okey Muhabbet Masası odasına hoş geldiniz! Taşlar dizildi, çaylar hazır.' }
       ]
     }
   ],
