@@ -5,7 +5,7 @@ window.VEXONA_CATEGORIES = [
   { id: 'moba_arena', name: 'MOBA Arena', sub: '5v5 Strateji & Takım', emoji: '⚔️', img: 'assets/cat_moba_arena.jpg', activeRooms: 98, layout: '', color: '#a855f7', empty: false },
   { id: 'goose_deduction', name: 'Sosyal Çıkarım', sub: 'Kaz & Ördek Dedektif', emoji: '🦆', img: 'assets/cat_goose_deduction.jpg', activeRooms: 76, layout: '', color: '#f59e0b', empty: false },
   { id: 'chess', name: 'Satranç', sub: 'Zekâ & Hamle Düellosu', emoji: '♟️', img: 'assets/cat_chess.jpg', activeRooms: 64, layout: '', color: '#22d3ee', empty: false },
-  { id: 'slot_5', name: 'Boş Alan', sub: 'Yakında eklenecek', emoji: '+', img: '', activeRooms: 0, layout: '', color: '#64748b', empty: true },
+  { id: 'brawl_5v5', name: '5vs5 Arena', sub: 'Takım Savaşı & Eğlence', emoji: '💥', img: 'assets/cat_brawl_5v5.jpg', activeRooms: 58, layout: '', color: '#3b82f6', empty: false },
   { id: 'slot_6', name: 'Boş Alan', sub: 'Yakında eklenecek', emoji: '+', img: '', activeRooms: 0, layout: '', color: '#64748b', empty: true }
 ];
 
@@ -306,6 +306,21 @@ window.VEXONA_INITIAL_STATE = {
       ],
       messages: [
         { id: 'm7', type: 'system', text: 'Satranç Kulübü odasına hoş geldiniz!' }
+      ]
+    },
+    {
+      id: 'rm_5', name: '5vs5 Arena Kapışma Odası', desc: 'Takımını kur, 5v5 eğlenceli arena maçına katıl!',
+      categoryId: 'brawl_5v5', cover: 'assets/cat_brawl_5v5.jpg',
+      ownerId: 'u_selin', modIds: [], maxUsers: 12, isPrivate: false,
+      password: '', autoMatch: true, locked: false, isNew: true,
+      rules: 'Saygılı iletişim, takım oyununa uy.',
+      seats: [
+        { userId: 'u_selin', micOn: true, speaking: true, muted: false },
+        { userId: 'u_emir', micOn: true, speaking: false, muted: false },
+        null, null, null, null, null, null, null, null, null, null
+      ],
+      messages: [
+        { id: 'm8', type: 'system', text: '5vs5 Arena odasına hoş geldiniz! Takım arkadaşı arayanlar katılsın.' }
       ]
     }
   ],
