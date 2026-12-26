@@ -371,11 +371,20 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title">🛡️ SENTINEL X — Güvenlik Merkezi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.32);border-radius:12px;padding:9px 11px;font-size:11.5px;color:#d1fae5;">
-        ✅ İstemci koruma katmanı aktif (CSP, XSS kaçışı, hız sınırı, oltalama & spam filtresi, bot analizi ve SHA-256 hash-zincirli kayıt). Sunucu tarafı kontroller <code>SECURITY_ARCHITECTURE.md</code> içinde belgelenmiştir.
+        ✅ İstemci koruma katmanı aktif (CSP, XSS kaçışı, CSPRNG, sabit zamanlı doğrulama, hız sınırı, oltalama filtresi, bot analizi ve SHA-256 hash-zincirli kayıt). Kurumsal API katmanı (<code>backend/</code>) <b>OWASP ASVS 5.0.0 / MASVS</b> ile uyumludur.
       </div>
-      <div class="list-card"><div><div class="list-card-title">İki Aşamalı Doğrulama (2FA)</div><div class="list-card-sub">Authenticator / Passkey / SMS (Demo)</div></div><button class="${sec.twoFAEnabled ? 'badge-pill emerald' : 'badge-pill rose'}" onclick="window.toggle2FA()">${sec.twoFAEnabled ? 'Aktif' : 'Kapalı'}</button></div>
+      <div class="list-card"><div><div class="list-card-title">İki Aşamalı Doğrulama (2FA / TOTP)</div><div class="list-card-sub">RFC 6238 TOTP & Passkey (Üretim API hazır)</div></div><button class="${sec.twoFAEnabled ? 'badge-pill emerald' : 'badge-pill rose'}" onclick="window.toggle2FA()">${sec.twoFAEnabled ? 'Aktif' : 'Kapalı'}</button></div>
+      <div class="list-card"><div><div class="list-card-title">E2EE Mesaj & Sesli Oda Güvenliği</div><div class="list-card-sub">Zarf: <code>signal-x3dh-dr-v1</code> • Ses: <code>DTLS-SRTP</code> (Üretim API)</div></div><span class="badge-pill cyan">Hazır</span></div>
       <div class="list-card"><div><div class="list-card-title">Çocuk & Hassas Kullanıcı Koruması</div><div class="list-card-sub">Varsayılan sıkı gizlilik ve mesaj filtresi</div></div><button class="${sec.minorProtection ? 'badge-pill cyan' : 'badge-pill'}" onclick="window.toggleMinorProtection()">${sec.minorProtection ? 'Açık' : 'Kapalı'}</button></div>
       <div class="list-card"><div><div class="list-card-title">Dosya İmza Kontrolü Testi</div><div class="list-card-sub">PNG / JPEG / GIF / WebP magic-byte doğrulama</div></div><label class="btn-secondary" style="padding:5px 9px;font-size:11px;cursor:pointer;">Test Et<input type="file" hidden accept="image/*" onchange="window.testMediaFile(this.files[0])" /></label></div>
+
+      <div class="field">
+        <label>Güvenli Bağlantı Kontrolü (<code>https://</code> / Oltalama Engel)</label>
+        <div style="display:flex;gap:6px;">
+          <input id="sec-url-check" type="url" placeholder="https://ornek.com" style="flex:1;" />
+          <button class="btn-secondary" style="padding:0 11px;font-size:11.5px;white-space:nowrap;" onclick="window.checkExternalUrlSafety()">Kontrol Et</button>
+        </div>
+      </div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Aktif Oturumlar (${sec.sessions.length})</span>
@@ -390,14 +399,17 @@ window.renderActiveModal = function(modal) {
         ${blocked.map(uid => { const bu = window.getUser(uid); return `<div class="list-card"><span style="font-size:12.5px;">${window.esc(bu.name)}</span><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.unblockUser('${uid}')">Engeli Kaldır</button></div>`; }).join('')}
       ` : ''}
 
-      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Hash-Zincirli Güvenlik Günlüğü</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:12px;font-weight:700;color:var(--text-secondary);">Hash-Zincirli Güvenlik Günlüğü</span>
+        <button class="btn-secondary" style="padding:4px 9px;font-size:10.5px;" onclick="window.verifySecurityChain()">🔗 Zinciri Doğrula</button>
+      </div>
       <div style="display:flex;flex-direction:column;gap:6px;max-height:150px;overflow-y:auto;">
         ${sec.events.slice(0, 6).map(ev => `<div class="list-card" style="padding:7px 10px;"><div style="min-width:0;"><div style="font-size:11px;font-weight:700;color:${ev.severity === 'YÜKSEK' ? '#fda4af' : ev.severity === 'ORTA' ? '#fde68a' : '#a5f3fc'};">[${ev.time}] ${window.esc(ev.type)} • ${window.esc(ev.severity)}</div><div class="list-card-sub" style="white-space:normal;">${window.esc(ev.summary)}</div><div style="font-size:9.5px;color:var(--text-muted);font-family:monospace;">sha256:${window.esc(ev.hash)}</div></div></div>`).join('')}
       </div>
 
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.SENTINEL.exportUserDataKVKK()">📥 KVKK Veri İndir</button>
-        <button class="btn-danger" onclick="window.resetVexonaState()">🗑️ Verileri Sil</button>
+        <button class="btn-danger" onclick="window.deleteMyAccount()">🗑️ Hesabı & Verileri Sil</button>
       </div>
     `;
   } else if (type === 'admin') {

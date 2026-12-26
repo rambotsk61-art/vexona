@@ -641,6 +641,31 @@ window.testMediaFile = async function(file) {
   window.renderOverlays();
   window.showToast(res.ok ? `✅ Geçerli ${res.format} dosya imzası` : `⛔ ${res.reason}`);
 };
+window.verifySecurityChain = async function() {
+  const res = await window.SENTINEL.verifyAuditChain();
+  if (res.valid) {
+    window.showToast(`✅ Güvenlik zinciri sağlam (${res.count} kayıt)`);
+  } else {
+    window.showToast(`⚠️ Zincir bozulması tespit edildi: ${res.brokenAt}`);
+  }
+};
+window.checkExternalUrlSafety = function() {
+  const raw = (document.getElementById('sec-url-check')?.value || '').trim();
+  const safe = window.SENTINEL.sanitizeExternalUrl(raw);
+  if (safe) {
+    window.showToast('✅ Güvenli bağlantı (https / mailto)');
+  } else {
+    window.SENTINEL.logSecurityEvent('UNSAFE_URL_CHECK', 'ORTA', 'Güvensiz bağlantı engellendi');
+    window.renderOverlays();
+    window.showToast('⛔ Güvensiz bağlantı reddedildi!');
+  }
+};
+window.deleteMyAccount = function() {
+  if (!window.confirm('Hesabın ve tüm yerel verilerin kalıcı olarak silinecek. Emin misin?')) return;
+  window.closeModal();
+  window.SENTINEL.deleteAccountData();
+  window.showToast('Hesap ve yerel veriler silindi');
+};
 const ADMIN_DEMO_SALT = 'vx_adm_s1';
 const ADMIN_DEMO_HASH = 'ccd6989ffb6af0f569cc03db07238830f3e62a1cbd4d0e3afc7cd9e2035d152e';
 window.unlockAdminPanel = async function() {
