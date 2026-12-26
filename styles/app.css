@@ -1024,23 +1024,28 @@
 .seats-stage {
   position: relative;
   z-index: 2;
-  padding: 14px 10px 8px;
+  padding: 6px 8px 4px;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px 6px;
+  grid-template-rows: repeat(6, auto);
+  grid-template-columns: auto auto;
+  grid-auto-flow: column;
+  justify-content: space-between;
+  align-content: start;
+  gap: 6px 8px;
 }
 
 .seat-slot {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   cursor: pointer;
+  width: 58px;
 }
 
 .seat-circle {
-  width: 56px;
-  height: 56px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.05);
   border: 1.5px dashed rgba(148, 163, 255, 0.32);
@@ -1143,7 +1148,7 @@
 }
 
 .seat-plus {
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 300;
   color: rgba(148, 163, 255, 0.65);
 }
@@ -1152,14 +1157,14 @@
   position: absolute;
   bottom: -2px;
   right: -2px;
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 10px;
-  border: 2px solid var(--bg-void);
+  font-size: 8.5px;
+  border: 1.5px solid var(--bg-void);
 }
 
 .seat-mic-badge.on { background: var(--accent-emerald); color: #fff; }
@@ -1172,9 +1177,9 @@
   left: -3px;
   background: var(--grad-gold);
   color: #111;
-  font-size: 8.5px;
+  font-size: 7.5px;
   font-weight: 800;
-  padding: 1px 5px;
+  padding: 1px 4px;
   border-radius: 99px;
   border: 1.5px solid var(--bg-void);
 }
@@ -1185,10 +1190,10 @@
 }
 
 .seat-label {
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 600;
   color: var(--text-primary);
-  max-width: 72px;
+  max-width: 58px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1279,13 +1284,12 @@
 .room-chat-frame {
   position: relative;
   z-index: 2;
-  flex: 1;
-  min-height: 92px;
-  max-height: 185px;
-  margin: 2px 12px 8px;
-  border-radius: 16px;
+  flex: 0 0 auto;
+  height: 118px;
+  margin: auto 10px 6px;
+  border-radius: 14px;
   border: 1px solid rgba(167, 139, 250, 0.36);
-  background: rgba(8, 11, 26, 0.68);
+  background: rgba(8, 11, 26, 0.72);
   box-shadow: inset 0 0 18px rgba(10, 14, 34, 0.55);
   overflow: hidden;
   display: flex;

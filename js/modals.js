@@ -127,7 +127,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
         <div class="seat-slot" data-seat-idx="${idx}" onclick="window.clickSeat('${room.id}', ${idx})">
           <div class="seat-circle occupied ${isSpeaking ? 'speaking' : ''} ${seat.muted ? 'is-muted' : ''}">
             ${isSpeaking ? '<span class="seat-speaking-waves" aria-hidden="true"><span></span><span></span></span>' : ''}
-            ${window.renderUserAvatar(u, 48, false)}
+            ${window.renderUserAvatar(u, 38, false)}
             ${ownerTag}
             ${isSpeaking ? '<span class="seat-speaking-mic" aria-label="Konuşuyor">🎤</span>' : ''}
             ${seat.muted ? '<span class="seat-muted-pill">Susturuldu</span>' : ''}
