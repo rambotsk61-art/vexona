@@ -50,9 +50,6 @@ window.renderDiscoverScreen = function() {
 
   return `
   <div class="screen-pad">
-    <!-- Stories / Status Rings Strip -->
-    ${window.renderStoriesStrip()}
-
     <!-- 3 Equal Circular Shortcuts: Görevler, Çevrimiçi Arkadaşlar, Sıralama -->
     <section class="discover-circles-row" aria-label="Hızlı erişim">
       <button class="discover-circle-btn" onclick="window.openModal('quests')" aria-label="Görevler">
