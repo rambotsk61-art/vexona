@@ -671,6 +671,16 @@ window.generateRecoveryCodesUI = function() {
   window.renderOverlays();
   window.showToast('🔑 6 tek kullanımlık kurtarma kodu üretildi');
 };
+window.runE2EEDemoTest = async function() {
+  try {
+    const res = await window.VEXONA_E2EE.runSelfTest();
+    window.SENTINEL.logSecurityEvent('E2EE_SELFTEST_PASS', 'DÜŞÜK', 'E2EE şifreleme ve bütünlük testi geçti');
+    window.renderOverlays();
+    window.showToast(`🔐 E2EE test geçti (kurcalama engellendi)`);
+  } catch (e) {
+    window.showToast('⚠️ E2EE test bu ortamda kullanılamadı (HTTPS gerekir)');
+  }
+};
 const ADMIN_DEMO_SALT = 'vx_adm_s1';
 const ADMIN_DEMO_HASH = 'ccd6989ffb6af0f569cc03db07238830f3e62a1cbd4d0e3afc7cd9e2035d152e';
 window.unlockAdminPanel = async function() {

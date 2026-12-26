@@ -384,7 +384,7 @@ window.renderActiveModal = function(modal) {
           <div style="font-size:10px;color:var(--text-secondary);margin-top:4px;">Üretimde sunucuda yalnızca SHA-256 özetleri saklanır.</div>
         </div>
       ` : ''}
-      <div class="list-card"><div><div class="list-card-title">E2EE Mesaj & Sesli Oda Güvenliği</div><div class="list-card-sub">Zarf: <code>signal-x3dh-dr-v1</code> • Ses: <code>DTLS-SRTP</code> (Üretim API)</div></div><span class="badge-pill cyan">Hazır</span></div>
+      <div class="list-card"><div><div class="list-card-title">E2EE Mesaj & Sesli Oda Güvenliği</div><div class="list-card-sub">Zarf: <code>signal-x3dh-dr-v1</code> • Bildirimler içerik gizler • Ses: <code>DTLS-SRTP</code></div></div><button class="btn-secondary" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="window.runE2EEDemoTest()">E2EE Test</button></div>
       <div class="list-card"><div><div class="list-card-title">Çocuk & Hassas Kullanıcı Koruması</div><div class="list-card-sub">Varsayılan sıkı gizlilik ve mesaj filtresi</div></div><button class="${sec.minorProtection ? 'badge-pill cyan' : 'badge-pill'}" onclick="window.toggleMinorProtection()">${sec.minorProtection ? 'Açık' : 'Kapalı'}</button></div>
       <div class="list-card"><div><div class="list-card-title">Dosya İmza Kontrolü Testi</div><div class="list-card-sub">PNG / JPEG / GIF / WebP magic-byte doğrulama</div></div><label class="btn-secondary" style="padding:5px 9px;font-size:11px;cursor:pointer;">Test Et<input type="file" hidden accept="image/*" onchange="window.testMediaFile(this.files[0])" /></label></div>
 

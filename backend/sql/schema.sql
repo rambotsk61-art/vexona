@@ -146,8 +146,40 @@ CREATE TABLE IF NOT EXISTS security_notifications (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 8. E2EE Multi-Device Public Key Server (NEVER store private keys) & Encrypted Attachments
+CREATE TABLE IF NOT EXISTS e2ee_devices (
+  device_id        VARCHAR(64) PRIMARY KEY,
+  user_id          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label            VARCHAR(48) NOT NULL,
+  identity_key_pub TEXT NOT NULL,
+  signed_prekey_id INTEGER NOT NULL,
+  signed_prekey_pub TEXT NOT NULL,
+  signed_prekey_sig TEXT NOT NULL,
+  revoked          BOOLEAN NOT NULL DEFAULT FALSE,
+  registered_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS e2ee_one_time_prekeys (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  device_id        VARCHAR(64) NOT NULL REFERENCES e2ee_devices(device_id) ON DELETE CASCADE,
+  key_id           INTEGER NOT NULL,
+  public_key       TEXT NOT NULL,
+  consumed_at      TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_otpk_avail ON e2ee_one_time_prekeys(device_id) WHERE consumed_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS encrypted_attachments (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  uploader_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  storage_key      TEXT NOT NULL UNIQUE,
+  ciphertext_sha256 CHAR(64) NOT NULL,
+  size_bytes       INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 5242880),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications TO vexona_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages TO vexona_app;
 GRANT SELECT, INSERT ON security_audit_log TO vexona_app; -- Append-only (no UPDATE/DELETE)

@@ -425,3 +425,121 @@ test('account protection: temporary account lockout blocks login even with valid
     await t.close();
   }
 });
+
+test('E2EE: rejects private key upload, consumes one-time pre-keys atomically, multi-device fan-out, encrypted attachments, IDOR & content-free notifications', async () => {
+  const t = await startTestServer();
+  try {
+    const regA = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'e2a@vexona.app', password: 'E2ee!Strong2026A', displayName: 'Alice' } });
+    const regB = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'e2b@vexona.app', password: 'E2ee!Strong2026B', displayName: 'Bob' } });
+    const regC = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'e2c@vexona.app', password: 'E2ee!Strong2026C', displayName: 'Eve' } });
+
+    const tokA = (await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'e2a@vexona.app', password: 'E2ee!Strong2026A' } })).json.accessToken;
+    const tokB = (await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'e2b@vexona.app', password: 'E2ee!Strong2026B' } })).json.accessToken;
+    const tokC = (await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'e2c@vexona.app', password: 'E2ee!Strong2026C' } })).json.accessToken;
+
+    // 1. Reject uploading private keys
+    const privReject = await reqJson(t.base, 'POST', '/api/v1/e2ee/devices/register', {
+      token: tokB,
+      body: {
+        deviceId: 'bob_bad',
+        identityKeyPub: 'pub_ik',
+        privateKey: 'SHOULD_NEVER_BE_UPLOADED',
+        signedPreKey: { keyId: 1, publicKey: 'pub_spk', signature: 'sig' },
+      },
+    });
+    assert.equal(privReject.status, 400);
+    assert.equal(privReject.json.error, 'private_key_rejected');
+
+    // 2. Register 2 devices for Bob with one-time pre-keys
+    const dev1 = await reqJson(t.base, 'POST', '/api/v1/e2ee/devices/register', {
+      token: tokB,
+      body: {
+        deviceId: 'bob_phone',
+        label: 'Bob Phone',
+        identityKeyPub: 'pub_ik_phone',
+        signedPreKey: { keyId: 1, publicKey: 'pub_spk_phone', signature: 'sig1' },
+        oneTimePreKeys: [{ keyId: 10, publicKey: 'otpk_10' }, { keyId: 11, publicKey: 'otpk_11' }],
+      },
+    });
+    assert.equal(dev1.status, 201);
+    const dev2 = await reqJson(t.base, 'POST', '/api/v1/e2ee/devices/register', {
+      token: tokB,
+      body: {
+        deviceId: 'bob_desktop',
+        label: 'Bob Desktop',
+        identityKeyPub: 'pub_ik_desk',
+        signedPreKey: { keyId: 1, publicKey: 'pub_spk_desk', signature: 'sig2' },
+        oneTimePreKeys: [{ keyId: 20, publicKey: 'otpk_20' }],
+      },
+    });
+    assert.equal(dev2.status, 201);
+
+    // 3. Alice fetches Bob's bundles — one-time pre-keys are atomically consumed
+    const fetch1 = await reqJson(t.base, 'GET', `/api/v1/e2ee/devices/${regB.json.userId}`, { token: tokA });
+    assert.equal(fetch1.status, 200);
+    assert.equal(fetch1.json.devices.length, 2);
+    const phone1 = fetch1.json.devices.find(d => d.deviceId === 'bob_phone');
+    assert.equal(phone1.oneTimePreKey.keyId, 10);
+    assert.equal(phone1.remainingOneTimePreKeys, 1);
+
+    const fetch2 = await reqJson(t.base, 'GET', `/api/v1/e2ee/devices/${regB.json.userId}`, { token: tokA });
+    const phone2 = fetch2.json.devices.find(d => d.deviceId === 'bob_phone');
+    assert.equal(phone2.oneTimePreKey.keyId, 11);
+    assert.equal(phone2.remainingOneTimePreKeys, 0);
+
+    // 4. Encrypted attachment upload & participant-only IDOR protection
+    const attCipher = Buffer.from('opaque-aes-gcm-ciphertext-bytes-123456');
+    const attUp = await reqJson(t.base, 'POST', '/api/v1/e2ee/attachments', {
+      token: tokA,
+      body: { ciphertextBase64: attCipher.toString('base64'), recipientIds: [regB.json.userId] },
+    });
+    assert.equal(attUp.status, 201);
+    assert.equal((await fetch(`${t.base}/api/v1/e2ee/attachments/${attUp.json.attachmentId}`, { headers: { Authorization: `Bearer ${tokC}` } })).status, 403);
+    assert.equal((await fetch(`${t.base}/api/v1/e2ee/attachments/${attUp.json.attachmentId}`, { headers: { Authorization: `Bearer ${tokB}` } })).status, 200);
+
+    // 5. Multi-device fan-out message with wrapped attachment key & privacy-preserving notification
+    const fanout = await reqJson(t.base, 'POST', '/api/v1/messages', {
+      token: tokA,
+      body: {
+        recipientId: regB.json.userId,
+        envelopes: [
+          { recipientDeviceId: 'bob_phone', protocol: 'signal-x3dh-dr-v1', senderKeyId: 'a_ik', ciphertext: 'ct_phone_opaque' },
+          { recipientDeviceId: 'bob_desktop', protocol: 'signal-x3dh-dr-v1', senderKeyId: 'a_ik', ciphertext: 'ct_desk_opaque' },
+        ],
+        attachments: [{ attachmentId: attUp.json.attachmentId, ciphertextSha256: attUp.json.ciphertextSha256, wrappedKey: 'wrapped_key_e2ee', nonce: 'nonce_12b' }],
+      },
+    });
+    assert.equal(fanout.status, 201);
+
+    const bNotifs = await reqJson(t.base, 'GET', '/api/v1/auth/notifications', { token: tokB });
+    const msgNotif = bNotifs.json.notifications.find(n => n.type === 'NEW_ENCRYPTED_MESSAGE');
+    assert.ok(msgNotif);
+    assert.equal(msgNotif.summary, 'Yeni şifreli mesaj');
+    assert.equal(JSON.stringify(msgNotif).includes('ct_phone_opaque'), false);
+
+    // 6. IDOR: Eve cannot revoke Bob's device; Bob can
+    assert.equal((await reqJson(t.base, 'DELETE', '/api/v1/e2ee/devices/bob_desktop', { token: tokC })).status, 403);
+    assert.equal((await reqJson(t.base, 'DELETE', '/api/v1/e2ee/devices/bob_desktop', { token: tokB })).status, 200);
+
+    // Verify revoked device no longer returned in pre-key bundles
+    const fetchAfter = await reqJson(t.base, 'GET', `/api/v1/e2ee/devices/${regB.json.userId}`, { token: tokA });
+    assert.equal(fetchAfter.json.devices.length, 1);
+
+    // Verify audit log has zero ciphertext, private keys, or wrapped keys
+    const auditStr = JSON.stringify(t.audit.entries);
+    assert.equal(auditStr.includes('ct_phone_opaque'), false);
+    assert.equal(auditStr.includes('SHOULD_NEVER_BE_UPLOADED'), false);
+    assert.equal(auditStr.includes('wrapped_key_e2ee'), false);
+    assert.equal(t.audit.verifyChain().valid, true);
+  } finally {
+    await t.close();
+  }
+});
+
+test('E2EE client Web Crypto helper: ECDH P-256 + HKDF + AES-256-GCM round-trip & tamper rejection', async () => {
+  globalThis.window = globalThis;
+  await import('../../js/e2ee.js');
+  const res = await globalThis.window.VEXONA_E2EE.runSelfTest();
+  assert.equal(res.ok, true);
+  assert.equal(res.tamperRejected, true);
+});

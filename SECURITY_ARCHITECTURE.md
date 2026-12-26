@@ -35,3 +35,12 @@ The following **cannot** be completed inside a local/offline MVP repository and 
 6. **External WAF / DDoS & SIEM**: Place behind Cloudflare / Cloud Armor / AWS WAF, ship append-only audit logs to WORM/SIEM storage with real-time paging alerts.
 7. **Frontend Migration to Backend API**: The current `index.html` SPA still runs on demo `localStorage` state so existing MVP features continue working offline; migrating auth, Orb ledger transactions, messages, and admin RBAC to call `backend/src/server.js` over HTTPS is required for real enforcement.
 8. **External Penetration Testing & Release Signing**: Commission an authorized third-party pentest (OWASP ASVS/MASVS/API Top 10) and sign production Android builds with a private hardware-backed release keystore (never `debug.keystore`).
+
+---
+
+## 3. E2EE Backups & Multi-Device Synchronization Limitations
+
+- **Backups:** Because private keys never leave authorized user devices and the server only stores ciphertext, **plaintext server-side message recovery is impossible**. Encrypted cloud backups require a user-held high-entropy recovery passphrase or key wrapped locally (Argon2id + AES-256-GCM). Losing both all authorized devices and the recovery key permanently loses access to backed-up message history.
+- **Multi-Device Sync:** The key server (`/api/v1/e2ee/devices/*`) supports per-device **public** key bundles, atomic one-time pre-key consumption, and multi-device message **fan-out** (`envelopes[]`). However, **historical message sync** to a newly linked device is NOT performed by the server; in production it requires direct device-to-device encrypted transfer (after verifying safety numbers / QR code) or restoring an encrypted backup.
+- **Metadata Visibility:** Even under E2EE, the server necessarily observes transport metadata (sender/recipient IDs, conversation ID, timestamps, attachment sizes, and device count). Minimizing metadata retention is mandatory.
+- **Protocol Library:** `js/e2ee.js` demonstrates standard Web Crypto primitives (`ECDH P-256 + HKDF-SHA256 + AES-256-GCM`) with `extractable: false` device keys. Production forward secrecy & post-compromise security (X3DH + Double Ratchet) **must** use **`@signalapp/libsignal-client`** rather than a custom ratchet implementation.

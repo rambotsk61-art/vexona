@@ -63,6 +63,8 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const passkeyChallenges = new Map(); // challenge -> { userId, type, origin, expiresAt, used }
   const passkeys = new Map(); // credId -> { credId, userId, publicKey, createdAt }
   const securityNotifications = new Map(); // userId -> [{ id, ts, type, summary }]
+  const e2eeDevices = new Map(); // deviceId -> { deviceId, userId, label, identityKeyPub, signedPreKey, oneTimePreKeys: [], revoked, registeredAt }
+  const encryptedAttachments = new Map(); // attachmentId -> { id, uploaderId, allowedUserIds: Set, ciphertextBuf, sizeBytes, createdAt }
   const MAX_FAILED_LOGINS = 5;
   const LOCKOUT_MS = 15 * 60 * 1000; // 15 min temporary account lockout
 
@@ -667,7 +669,139 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { deleted: true });
       }
 
-      /* 3. E2EE PRIVATE MESSAGING (ciphertext-only relay; server cannot read plaintext) */
+      /* 3. E2EE PRIVATE MESSAGING (Signal X3DH/DR key server + ciphertext-only relay) */
+      if (req.method === 'POST' && p === '/api/v1/e2ee/devices/register') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        // Never allow private keys to be uploaded to the server
+        if (body.privateKey || body.secretKey || body.identityPrivateKey || body.signedPreKeyPrivate) {
+          audit.log({ eventType: 'E2EE_PRIVATE_KEY_REJECTED', severity: 'HIGH', actorId: auth.user.id, ip });
+          return sendJson(res, 400, { error: 'private_key_rejected' });
+        }
+        const deviceId = String(body.deviceId || '').trim().slice(0, 64);
+        const identityKeyPub = String(body.identityKeyPub || '').trim();
+        const signedPreKey = body.signedPreKey && typeof body.signedPreKey === 'object' ? body.signedPreKey : null;
+        const oneTimePreKeys = Array.isArray(body.oneTimePreKeys) ? body.oneTimePreKeys.slice(0, 100) : [];
+        if (!deviceId || !identityKeyPub || !signedPreKey?.publicKey || !signedPreKey?.signature) {
+          return sendJson(res, 400, { error: 'invalid_key_bundle' });
+        }
+        const existing = e2eeDevices.get(deviceId);
+        if (existing && existing.userId !== auth.user.id) {
+          return sendJson(res, 403, { error: 'forbidden' });
+        }
+        e2eeDevices.set(deviceId, {
+          deviceId,
+          userId: auth.user.id,
+          label: String(body.label || 'Authorized Device').slice(0, 48),
+          identityKeyPub,
+          signedPreKey: {
+            keyId: Number(signedPreKey.keyId || 1),
+            publicKey: String(signedPreKey.publicKey),
+            signature: String(signedPreKey.signature),
+          },
+          oneTimePreKeys: oneTimePreKeys
+            .filter(k => k && k.publicKey)
+            .map(k => ({ keyId: Number(k.keyId || 0), publicKey: String(k.publicKey) })),
+          revoked: false,
+          registeredAt: new Date().toISOString(),
+        });
+        audit.log({ eventType: 'E2EE_DEVICE_REGISTERED', severity: 'INFO', actorId: auth.user.id, targetId: deviceId, ip });
+        return sendJson(res, 201, { ok: true, deviceId, oneTimePreKeyCount: e2eeDevices.get(deviceId).oneTimePreKeys.length });
+      }
+
+      if (req.method === 'GET' && p.startsWith('/api/v1/e2ee/devices/')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const targetUserId = decodeURIComponent(p.slice('/api/v1/e2ee/devices/'.length));
+        if (!usersById.has(targetUserId)) return sendJson(res, 404, { error: 'user_not_found' });
+        const bundles = [];
+        for (const dev of e2eeDevices.values()) {
+          if (dev.userId !== targetUserId || dev.revoked) continue;
+          // Atomically consume ONE one-time pre-key per session initiation (forward secrecy)
+          const otpk = dev.oneTimePreKeys.length ? dev.oneTimePreKeys.shift() : null;
+          bundles.push({
+            deviceId: dev.deviceId,
+            label: dev.label,
+            identityKeyPub: dev.identityKeyPub,
+            signedPreKey: dev.signedPreKey,
+            oneTimePreKey: otpk,
+            remainingOneTimePreKeys: dev.oneTimePreKeys.length,
+          });
+        }
+        return sendJson(res, 200, { userId: targetUserId, devices: bundles });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/e2ee/prekeys/replenish') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const dev = e2eeDevices.get(String(body.deviceId || ''));
+        if (!dev || dev.revoked || dev.userId !== auth.user.id) return sendJson(res, 403, { error: 'forbidden' });
+        const added = (Array.isArray(body.oneTimePreKeys) ? body.oneTimePreKeys : [])
+          .filter(k => k && k.publicKey)
+          .slice(0, 100)
+          .map(k => ({ keyId: Number(k.keyId || 0), publicKey: String(k.publicKey) }));
+        dev.oneTimePreKeys.push(...added);
+        return sendJson(res, 200, { ok: true, count: dev.oneTimePreKeys.length });
+      }
+
+      if (req.method === 'DELETE' && p.startsWith('/api/v1/e2ee/devices/')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const deviceId = decodeURIComponent(p.slice('/api/v1/e2ee/devices/'.length));
+        const dev = e2eeDevices.get(deviceId);
+        if (!dev || dev.userId !== auth.user.id) {
+          audit.log({ eventType: 'IDOR_DEVICE_REVOKE_DENIED', severity: 'HIGH', actorId: auth.user.id, targetId: deviceId, ip });
+          return sendJson(res, 403, { error: 'forbidden' });
+        }
+        dev.revoked = true;
+        dev.oneTimePreKeys = [];
+        pushNotification(auth.user.id, 'E2EE_DEVICE_REVOKED', `Yetkili cihaz kaldırıldı: ${dev.label}`);
+        audit.log({ eventType: 'E2EE_DEVICE_REVOKED', severity: 'WARN', actorId: auth.user.id, targetId: deviceId, ip });
+        return sendJson(res, 200, { ok: true });
+      }
+
+      /* Encrypted E2EE Attachments (opaque ciphertext blob; server cannot decrypt) */
+      if (req.method === 'POST' && p === '/api/v1/e2ee/attachments') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, Math.ceil(config.maxMediaBytes * 1.4) + 4096);
+        if (body.rawKey || body.plaintext) return sendJson(res, 400, { error: 'plaintext_attachment_rejected' });
+        const buf = Buffer.from(String(body.ciphertextBase64 || ''), 'base64');
+        if (!buf.length || buf.length > config.maxMediaBytes) return sendJson(res, 400, { error: 'invalid_attachment_size' });
+        const attachmentId = crypto.randomUUID();
+        const allowed = new Set([auth.user.id, ...(Array.isArray(body.recipientIds) ? body.recipientIds.map(String) : [])]);
+        encryptedAttachments.set(attachmentId, {
+          id: attachmentId,
+          uploaderId: auth.user.id,
+          allowedUserIds: allowed,
+          ciphertextBuf: buf,
+          ciphertextSha256: sha256Hex(buf),
+          sizeBytes: buf.length,
+          createdAt: new Date().toISOString(),
+        });
+        audit.log({ eventType: 'E2EE_ATTACHMENT_STORED', severity: 'INFO', actorId: auth.user.id, targetId: attachmentId, ip, meta: { sizeBytes: buf.length } });
+        return sendJson(res, 201, { attachmentId, ciphertextSha256: sha256Hex(buf), sizeBytes: buf.length });
+      }
+
+      if (req.method === 'GET' && p.startsWith('/api/v1/e2ee/attachments/')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const attId = decodeURIComponent(p.slice('/api/v1/e2ee/attachments/'.length));
+        const att = encryptedAttachments.get(attId);
+        if (!att) return sendJson(res, 404, { error: 'not_found' });
+        if (!att.allowedUserIds.has(auth.user.id)) {
+          audit.log({ eventType: 'IDOR_ATTACHMENT_DENIED', severity: 'HIGH', actorId: auth.user.id, targetId: attId, ip });
+          return sendJson(res, 403, { error: 'forbidden' });
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('X-Ciphertext-SHA256', att.ciphertextSha256);
+        res.end(att.ciphertextBuf);
+        return;
+      }
+
       if (req.method === 'POST' && p === '/api/v1/messages') {
         const auth = authenticate(req);
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
@@ -676,10 +810,14 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         const protocol = String(body.protocol || '');
         const ciphertext = String(body.ciphertext || '');
         const senderKeyId = String(body.senderKeyId || '');
+        const envelopes = Array.isArray(body.envelopes) ? body.envelopes : null;
+        const attachments = Array.isArray(body.attachments) ? body.attachments : [];
 
         if (!usersById.has(recipientId)) return sendJson(res, 404, { error: 'recipient_not_found' });
-        // Reject unencrypted plaintext submissions — require explicit E2EE envelope
-        if (body.plaintext || body.text || !ciphertext || protocol !== 'signal-x3dh-dr-v1' || !senderKeyId) {
+        // Reject unencrypted plaintext submissions or raw keys — require explicit E2EE envelope
+        const hasSingle = ciphertext && protocol === 'signal-x3dh-dr-v1' && senderKeyId;
+        const hasFanout = envelopes && envelopes.length > 0 && envelopes.every(e => e && e.recipientDeviceId && e.ciphertext && e.protocol === 'signal-x3dh-dr-v1' && e.senderKeyId);
+        if (body.plaintext || body.text || body.body || body.attachmentKey || body.privateKey || (!hasSingle && !hasFanout)) {
           return sendJson(res, 400, { error: 'e2ee_envelope_required' });
         }
 
@@ -693,13 +831,28 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           convId,
           senderId: auth.user.id,
           recipientId,
-          protocol,
-          senderKeyId,
-          ciphertext, // Opaque E2EE ciphertext — server never inspects or logs
+          protocol: hasFanout ? 'signal-x3dh-dr-v1' : protocol,
+          senderKeyId: hasFanout ? envelopes[0].senderKeyId : senderKeyId,
+          ciphertext: hasFanout ? null : ciphertext, // Opaque E2EE ciphertext — server never inspects or logs
+          envelopes: hasFanout ? envelopes.map(e => ({
+            recipientDeviceId: String(e.recipientDeviceId),
+            protocol: String(e.protocol),
+            senderKeyId: String(e.senderKeyId),
+            ciphertext: String(e.ciphertext),
+            mac: e.mac ? String(e.mac) : null,
+          })) : null,
+          attachments: attachments.map(a => ({
+            attachmentId: String(a.attachmentId || ''),
+            ciphertextSha256: String(a.ciphertextSha256 || ''),
+            wrappedKey: String(a.wrappedKey || ''),
+            nonce: String(a.nonce || ''),
+          })),
           sentAt: new Date().toISOString(),
         };
         conv.messages.push(msg);
-        audit.log({ eventType: 'E2EE_MESSAGE_RELAYED', severity: 'INFO', actorId: auth.user.id, targetId: recipientId, ip, meta: { convId, protocol } });
+        // Privacy-preserving push notification: NEVER includes message content or sender plaintext preview
+        pushNotification(recipientId, 'NEW_ENCRYPTED_MESSAGE', 'Yeni şifreli mesaj');
+        audit.log({ eventType: 'E2EE_MESSAGE_RELAYED', severity: 'INFO', actorId: auth.user.id, targetId: recipientId, ip, meta: { convId, protocol: msg.protocol, deviceCount: hasFanout ? envelopes.length : 1, attachmentCount: attachments.length } });
         return sendJson(res, 201, { id: msg.id, convId, sentAt: msg.sentAt });
       }
 
