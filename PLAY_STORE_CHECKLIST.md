@@ -8,12 +8,14 @@ Bu kontrol listesi, **VEXONA** uygulamasının Google Play Store incelemesinden 
 - [x] `android:allowBackup="false"` ([AndroidManifest.xml](android/AndroidManifest.xml))
 - [x] `android:usesCleartextTraffic="false"` & `android:networkSecurityConfig="@xml/network_security_config"` ([network_security_config.xml](android/res/xml/network_security_config.xml)) — yalnızca HTTPS + sistem CA güveni
 - [x] `android:debuggable="false"` ve `WebView.setWebContentsDebuggingEnabled(false)`
-- [x] En az yetkili izinler: `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`
-- [x] `targetSdkVersion="35"` (Android 15), `minSdkVersion="24"` (Android 7.0+)
-- [x] Android 15 *edge-to-edge* `WindowInsets` (`systemBars | displayCutout | ime`) ve CSS `env(safe-area-inset-*)`
+- [x] En az yetkili izinler: `INTERNET`, `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` (geniş `READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` istenmez — Fotoğraf & Video İzin Politikası ile uyumlu)
+- [x] **`targetSdkVersion="36"` (Android 16)** — 31 Ağustos 2026 itibarıyla Google Play yeni uygulama ve güncellemeler için zorunlu; `minSdkVersion="24"` (Android 7.0+)
+- [x] Android 15/16 *edge-to-edge* `WindowInsets` (`systemBars | displayCutout | ime`) ve CSS `env(safe-area-inset-*)`
 - [x] WebView dosya/evrensel erişim kapalı (`allowFileAccess=false`, `allowContentAccess=false`, `allowUniversalAccessFromFileURLs=false`, `MIXED_CONTENT_NEVER_ALLOW`)
-- [x] İstemci & backend güvenlik kontrolleri (`backend/`, `js/security.js`, `js/e2ee.js`) + **14/14** otomatik güvenlik testi + SAST taraması ([scripts/security-scan.sh](scripts/security-scan.sh))
-- [x] Ortam değişkeni tabanlı release imzalama şablonu ([android/build-release.sh](android/build-release.sh))
+- [x] Uygulama içi **18+ / Kullanım Koşulları & UGC / Gizlilik / CSAE** onay kutusu ve çevrimdışı gömülü `legal/*.html` bağlantıları
+- [x] Uygulama içi **CSAE / Güvenlik Endişesi Bildirimi** geri bildirim mekanizması (`SENTINEL X → Güvenlik / CSAE Endişesi Bildir`)
+- [x] İstemci & backend güvenlik kontrolleri (`backend/`, `js/security.js`, `js/e2ee.js`, `backend/src/security/ledger.js`, `backend/src/security/play.js`) + **15/15** otomatik güvenlik testi + SAST taraması ([scripts/security-scan.sh](scripts/security-scan.sh))
+- [x] Ortam değişkeni tabanlı release APK ([android/build-release.sh](android/build-release.sh)) ve `.aab` ([android/build-aab.sh](android/build-aab.sh)) imzalama şablonları
 
 ---
 
@@ -26,12 +28,13 @@ Bu kontrol listesi, **VEXONA** uygulamasının Google Play Store incelemesinden 
 3. **Google Play Billing & RTDN:**
    - Dijital Orb paketleri, hediyeler ve VIP aboneliklerini Google Play Billing Library üzerinden geçir; `purchaseToken` doğrulamasını backend'de Google Play Developer API ile yap ve RTDN bildirimlerini `backend/src/security/ledger.js` içine idempotent olarak bağla.
 4. **Gizlilik Politikası URL'si & Veri Güvenliği (Data Safety) Formu:**
-   - HTTPS üzerinde herkese açık KVKK/GDPR uyumlu Gizlilik Politikası URL'si ekle.
+   - `legal/privacy-policy.html` dosyasını HTTPS üzerinde herkese açık bir alan adında yayınlayıp Play Console'a gir (KVKK 6698 + GDPR uyumlu).
    - Toplanan veri türlerini (e-posta, profil, mesaj, ses, fotoğraf/video, işlem geçmişi) birebir uygulama davranışıyla eşleştir.
-5. **Hesap ve Veri Silme Web URL'si (Zorunlu):**
-   - Uygulama içindeki `SENTINEL X → Hesabı & Verileri Sil` akışına ek olarak, kullanıcının uygulamayı açmadan da silme talebi verebileceği harici bir HTTPS web URL'si yayınla.
-6. **UGC Moderasyon & Çocuk Güvenliği Standartları (CSAE):**
-   - Play Console **Child Safety Standards** beyanını doldur; şikâyet/engelleme mekanizmasını, moderasyon yanıt SLA'sını ve yaş doğrulama / iletişim noktasını yayınla.
+5. **Hesap ve Veri Silme Web URL'si & İnceleme Test Hesabı (Zorunlu):**
+   - Uygulama içindeki `SENTINEL X → Hesabı & Verileri Sil` akışına ek olarak `legal/account-deletion.html` sayfasını harici HTTPS URL olarak Play Console Data Safety bölümüne ekle.
+   - *App content → Sign-in details* altında Google inceleme ekibi için kalıcı çalışan bir demo test hesabı tanımla.
+6. **UGC Moderasyon & Çocuk Güvenliği Standartları (CSAE) Beyanı (Sosyal/Sohbet Zorunluluğu):**
+   - Play Console'da **Child Safety Standards** öz-beyanını doldur; `legal/child-safety.html` URL'sini yayınla ve CSAM önleme süreçleri için **isim + iletişim bilgisi (POC)** belirt.
 7. **Dahili Test (Internal Testing) & Penetrasyon Testi:**
    - Gerçek cihazlarda kayıt, giriş, MFA, mikrofon izni, ekran güvenli alanları, hesap silme ve ödeme iade/iptal akışlarını test et; yayın öncesi MobSF/yetkili penetrasyon testi yaptır.
 

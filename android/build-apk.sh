@@ -6,7 +6,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
 BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-PLATFORM_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+PLATFORM_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
 
 BUILD_DIR="$SCRIPT_DIR/build"
 GEN_DIR="$BUILD_DIR/gen"
@@ -18,7 +18,7 @@ KEYSTORE="$SCRIPT_DIR/debug.keystore"
 echo "1) Syncing web assets into android/assets/www..."
 rm -rf "$SCRIPT_DIR/assets/www"
 mkdir -p "$SCRIPT_DIR/assets/www"
-cp -r "$REPO_DIR/index.html" "$REPO_DIR/manifest.json" "$REPO_DIR/styles" "$REPO_DIR/js" "$REPO_DIR/assets" "$SCRIPT_DIR/assets/www/"
+cp -r "$REPO_DIR/index.html" "$REPO_DIR/manifest.json" "$REPO_DIR/styles" "$REPO_DIR/js" "$REPO_DIR/assets" "$REPO_DIR/legal" "$SCRIPT_DIR/assets/www/"
 
 echo "2) Cleaning build directory..."
 rm -rf "$BUILD_DIR"

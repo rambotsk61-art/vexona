@@ -106,6 +106,11 @@ window.openCommentsModal = pid => window.openModal('comments', pid);
 window.openAuthScreen = () => { window.state.authenticated = false; window.renderOverlays(); };
 
 window.completeAuth = function() {
+  const consentEl = document.getElementById('auth-consent');
+  if (consentEl && !consentEl.checked) {
+    window.showToast('Devam etmek için 18+ ve politika koşullarını onayla');
+    return;
+  }
   const name = (document.getElementById('auth-name')?.value || '').trim();
   const me = window.getMe();
   if (name) {
@@ -116,6 +121,25 @@ window.completeAuth = function() {
   window.saveVexonaState();
   window.renderApp();
   window.showToast('Hoş geldin, ' + me.name + '!');
+};
+
+window.openSafetyFeedback = function() {
+  const note = window.prompt('Güvenlik veya CSAE (çocuk güvenliği) bildiriminizi kısaca yazın:');
+  if (!note || !note.trim()) return;
+  const clean = note.trim().slice(0, 240);
+  if (window.state.reports) {
+    window.state.reports.unshift({
+      id: 'rep_csae_' + Date.now(),
+      target: 'Güvenlik / CSAE Bildirimi',
+      reason: clean,
+      status: 'Öncelikli',
+      time: window.nowTime ? window.nowTime() : 'Şimdi',
+    });
+  }
+  window.SENTINEL.logSecurityEvent('SAFETY_CSAE_REPORT', 'YÜKSEK', 'Uygulama içi güvenlik/CSAE bildirimi kaydedildi');
+  window.saveVexonaState();
+  window.renderOverlays();
+  window.showToast('🚨 Bildirimin öncelikli incelemeye alındı');
 };
 
 /* Daily Reward & Quests */

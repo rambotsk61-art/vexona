@@ -386,7 +386,14 @@ window.renderActiveModal = function(modal) {
       ` : ''}
       <div class="list-card"><div><div class="list-card-title">E2EE Mesaj & Sesli Oda Güvenliği</div><div class="list-card-sub">Zarf: <code>signal-x3dh-dr-v1</code> • Bildirimler içerik gizler • Ses: <code>DTLS-SRTP</code></div></div><button class="btn-secondary" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="window.runE2EEDemoTest()">E2EE Test</button></div>
       <div class="list-card"><div><div class="list-card-title">Ödeme & Para Hareketi Güvenliği</div><div class="list-card-sub">Double-Entry Ledger • <code>Idempotency-Key</code> • Webhook HMAC • Çekim limiti & 2. Admin Onayı (Maker-Checker)</div></div><span class="badge-pill emerald">Aktif</span></div>
-      <div class="list-card"><div><div class="list-card-title">Play Store & Gizlilik Uyumu</div><div class="list-card-sub">HTTPS Network Config • <code>debuggable=false</code> • <code>legal/</code> (Gizlilik, Silme, CSAE, Koşullar) • <code>build-aab.sh</code> • Play Integrity / Billing / RTDN API hazır</div></div><span class="badge-pill emerald">Tam</span></div>
+      <div class="list-card"><div><div class="list-card-title">Play Store & Gizlilik Uyumu</div><div class="list-card-sub">API 36 (Android 16) • HTTPS Network Config • <code>debuggable=false</code> • Play Integrity / Billing / RTDN API hazır</div></div><span class="badge-pill emerald">API 36</span></div>
+      <div class="grid-2" style="gap:6px;">
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/privacy-policy.html">📜 Gizlilik Politikası</a>
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/child-safety.html">🛡️ Çocuk Güvenliği (CSAE)</a>
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/terms.html">⚖️ Kullanım & UGC</a>
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/account-deletion.html">🗑️ Hesap Silme Bilgisi</a>
+      </div>
+      <button class="btn-secondary" style="width:100%;font-size:11.5px;border-color:rgba(244,63,94,0.4);color:#fecdd3;" onclick="window.openSafetyFeedback()">🚨 Güvenlik / CSAE Endişesi Bildir</button>
       <div class="list-card"><div><div class="list-card-title">Çocuk & Hassas Kullanıcı Koruması</div><div class="list-card-sub">Varsayılan sıkı gizlilik ve mesaj filtresi</div></div><button class="${sec.minorProtection ? 'badge-pill cyan' : 'badge-pill'}" onclick="window.toggleMinorProtection()">${sec.minorProtection ? 'Açık' : 'Kapalı'}</button></div>
       <div class="list-card"><div><div class="list-card-title">Dosya İmza Kontrolü Testi</div><div class="list-card-sub">PNG / JPEG / GIF / WebP magic-byte doğrulama</div></div><label class="btn-secondary" style="padding:5px 9px;font-size:11px;cursor:pointer;">Test Et<input type="file" hidden accept="image/*" onchange="window.testMediaFile(this.files[0])" /></label></div>
 
@@ -534,6 +541,10 @@ window.renderAuthOverlay = function() {
       <div class="field"><label>E-posta veya Telefon</label><input id="auth-email" type="email" value="kuzey@vexona.app" /></div>
       <div class="field"><label>Şifre</label><input id="auth-pass" type="password" placeholder="En az 10 karakter, büyük/küçük, rakam, sembol" oninput="window.checkAuthPassword(this.value)" /></div>
       <div id="auth-pw-hint" style="font-size:11px;color:var(--text-secondary);">Güçlü parola politikası aktif (Argon2id üretim hedefi).</div>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--text-secondary);line-height:1.4;cursor:pointer;">
+        <input id="auth-consent" type="checkbox" checked style="margin-top:2px;accent-color:var(--accent-cyan);" />
+        <span>18 yaşında veya büyüğüm; <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; UGC</a>, <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">Gizlilik Politikası</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> standartlarını kabul ediyorum.</span>
+      </label>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.completeAuth()">Giriş Yap & Keşfet</button>
     </div>
   </div>`;

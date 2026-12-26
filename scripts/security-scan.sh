@@ -40,6 +40,7 @@ echo "[5/5] Checking Android manifest, network security config & reverse-tabnabb
 grep -qF 'android:allowBackup="false"' android/AndroidManifest.xml || { echo "FAIL: allowBackup not false"; FAIL=1; }
 grep -qF 'android:usesCleartextTraffic="false"' android/AndroidManifest.xml || { echo "FAIL: usesCleartextTraffic not false"; FAIL=1; }
 grep -qF 'android:debuggable="false"' android/AndroidManifest.xml || { echo "FAIL: debuggable not false"; FAIL=1; }
+grep -qF 'android:targetSdkVersion="36"' android/AndroidManifest.xml || { echo "FAIL: targetSdkVersion must be 36 (Android 16) for Google Play"; FAIL=1; }
 grep -qF 'android:networkSecurityConfig="@xml/network_security_config"' android/AndroidManifest.xml || { echo "FAIL: networkSecurityConfig missing"; FAIL=1; }
 grep -qF 'cleartextTrafficPermitted="false"' android/res/xml/network_security_config.xml || { echo "FAIL: network_security_config allows cleartext"; FAIL=1; }
 if rg -n 'target="_blank"' js/ index.html | grep -v 'rel="noopener'; then

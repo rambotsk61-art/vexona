@@ -26,7 +26,7 @@ fi
 
 ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
 BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-PLATFORM_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+PLATFORM_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
 
 BUILD_DIR="$SCRIPT_DIR/build-aab"
 GEN_DIR="$BUILD_DIR/gen"
@@ -37,7 +37,7 @@ OUT_AAB="$REPO_DIR/vexona-release.aab"
 
 rm -rf "$SCRIPT_DIR/assets/www" "$BUILD_DIR"
 mkdir -p "$SCRIPT_DIR/assets/www" "$GEN_DIR" "$OBJ_DIR" "$DEX_DIR" "$BASE_DIR/dex" "$BASE_DIR/manifest"
-cp -r "$REPO_DIR/index.html" "$REPO_DIR/manifest.json" "$REPO_DIR/styles" "$REPO_DIR/js" "$REPO_DIR/assets" "$SCRIPT_DIR/assets/www/"
+cp -r "$REPO_DIR/index.html" "$REPO_DIR/manifest.json" "$REPO_DIR/styles" "$REPO_DIR/js" "$REPO_DIR/assets" "$REPO_DIR/legal" "$SCRIPT_DIR/assets/www/"
 
 "$BUILD_TOOLS/aapt2" compile --dir "$SCRIPT_DIR/res" -o "$BUILD_DIR/res.zip"
 "$BUILD_TOOLS/aapt2" link \
