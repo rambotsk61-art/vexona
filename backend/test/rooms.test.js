@@ -161,6 +161,7 @@ test('14. Concurrent HTTP requests cannot bypass the 4-room-per-user limit', asy
   const t = await startTestServer();
   try {
     const user = await registerAndLogin(t.base, 'race_rooms@example.com');
+    t.roomSvc.creditGold(user.userId, 100, 'test_seed');
     const results = await Promise.all(
       Array.from({ length: 8 }, (_, i) =>
         reqJson(t.base, 'POST', '/api/v1/rooms', {

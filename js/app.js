@@ -333,19 +333,33 @@ window.submitCreateRoom = async function() {
     return;
   }
 
+  const fee = window.ROOM_CREATION_FEE_GOLD || 10;
+  if (typeof window.ensureGoldState === 'function') window.ensureGoldState();
+  const goldBal = typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : 0;
+  if (goldBal < fee) {
+    window.showToast(`⚠️ Oda açmak için ${fee} Altın gerekli. Mevcut bakiyen: ${goldBal} Altın.`);
+    return;
+  }
+
   const roomCode = typeof window.generateUniqueRoomCode === 'function'
     ? window.generateUniqueRoomCode(catId)
     : `${catId.slice(0, 2).toUpperCase()}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
   const nowMs = Date.now();
+  const roomId = 'rm_' + nowMs;
+  if (typeof window.recordGoldTx === 'function' && !window.recordGoldTx('room_creation_fee', -fee, roomId)) {
+    window.showToast(`⚠️ Yeterli Altın bulunamadı.`);
+    return;
+  }
   const seats = Array.from({ length: maxUsers }, (_, i) => i === 0 ? { userId: me.id, micOn: true, speaking: false, muted: false } : null);
   const room = {
-    id: 'rm_' + nowMs, roomCode, name, desc, categoryId: catId, cover: cat.img,
+    id: roomId, roomCode, name, desc, categoryId: catId, cover: cat.img,
     ownerId: me.id, modIds: [], maxUsers, isPrivate,
     passwordHash: pwObj?.hash || '', passwordSalt: pwObj?.salt || '',
     autoMatch, locked: false, isNew: true, roomStatus: 'active',
+    textMutedUsers: [], miniChatBlockedUsers: [], lockedSeats: [],
     createdAt: nowMs, lastActivityAt: nowMs, emptySince: null, everUsed: false,
     rules, seats,
-    messages: [{ id: 'ms_' + nowMs, type: 'system', text: `Oda kuruldu! Oda ID: ${roomCode}` }]
+    messages: [{ id: 'ms_' + nowMs, type: 'system', text: `Oda kuruldu! Oda ID: ${roomCode} (-${fee} Altın)` }]
   };
   window.state.rooms.unshift(room);
   window.addLog(`Yeni oda açıldı: ${name}`);
@@ -571,7 +585,16 @@ window.sendRoomMessage = function(roomId) {
   if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
   const room = window.state.rooms.find(r => r.id === roomId);
   if (!room) return;
-  room.messages.push({ id: 'rm_' + Date.now(), author: window.getMe().name, text });
+  const me = window.getMe();
+  if ((room.miniChatBlockedUsers || []).includes(me.id)) {
+    window.showToast('🚫 Bu odada mini chat mesajı göndermen oda sahibi tarafından engellendi.');
+    return;
+  }
+  if ((room.textMutedUsers || []).includes(me.id)) {
+    window.showToast('🔇 Bu odada yazılı mesajların oda sahibi tarafından susturuldu.');
+    return;
+  }
+  room.messages.push({ id: 'rm_' + Date.now(), author: me.name, text });
   if (input) input.value = '';
   window.renderOverlays();
   window.saveVexonaState();

@@ -75,7 +75,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const globalSvc = new GlobalService(process.env);
   const giftWorld = new GiftWorldService(ledger);
   const league = new SocialLeagueService();
-  const roomSvc = new RoomService();
+  const roomSvc = new RoomService(ledger);
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -1011,13 +1011,14 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           audit.log({ eventType: 'VOICE_ACCESS_DENIED', severity: 'HIGH', actorId: auth.user.id, targetId: roomId, ip });
           return sendJson(res, 403, { error: 'forbidden' });
         }
+        const voiceMuted = roomSvc.isVoiceMuted(roomId, auth.user.id);
         const signalingToken = signAccessToken(
-          { sub: auth.user.id, roomId, transport: 'DTLS-SRTP', scope: 'voice_join' },
+          { sub: auth.user.id, roomId, transport: 'DTLS-SRTP', scope: voiceMuted ? 'voice_listen' : 'voice_join', voiceMuted },
           config.voiceSignSecret,
           { issuer: config.jwtIssuer, audience: 'vexona-rtc', ttlSec: config.voiceTokenTtlSec }
         );
-        audit.log({ eventType: 'VOICE_TOKEN_ISSUED', severity: 'INFO', actorId: auth.user.id, targetId: roomId, ip });
-        return sendJson(res, 200, { signalingToken, mediaEncryption: 'DTLS-SRTP', expiresIn: config.voiceTokenTtlSec });
+        audit.log({ eventType: 'VOICE_TOKEN_ISSUED', severity: 'INFO', actorId: auth.user.id, targetId: roomId, ip, meta: { voiceMuted } });
+        return sendJson(res, 200, { signalingToken, mediaEncryption: 'DTLS-SRTP', voiceMuted, expiresIn: config.voiceTokenTtlSec });
       }
 
       /* 6. ADMIN AUDIT LOG (RBAC + MFA required) */
@@ -1572,9 +1573,44 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { ok: true, weights });
       }
 
-      /* 13. CATEGORY-ISOLATED CHAT ROOMS & MATCHMAKING SYSTEM */
+      /* 13. CATEGORY-ISOLATED CHAT ROOMS, OWNER AUTHORITY, DESIGN STORE & GOLD ECONOMY */
       if (req.method === 'GET' && p === '/api/v1/rooms/categories') {
         return sendJson(res, 200, { categories: roomSvc.getCategories() });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/rooms/backgrounds') {
+        const auth = authenticate(req);
+        const userId = auth.ok ? auth.user.id : null;
+        return sendJson(res, 200, { backgrounds: roomSvc.listBackgrounds(userId) });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/rooms/backgrounds/mine') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { backgrounds: roomSvc.getUserBackgrounds(auth.user.id) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/rooms/backgrounds/buy') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const out = roomSvc.buyBackground({
+          userId: auth.user.id,
+          backgroundId: String(body.backgroundId || ''),
+          idempotencyKey: req.headers['idempotency-key'] || body.idempotencyKey || null,
+        });
+        audit.log({ eventType: 'ROOM_BG_PURCHASED', severity: 'INFO', actorId: auth.user.id, targetId: out.background.id, ip, meta: { priceGold: out.background.priceGold } });
+        return sendJson(res, 201, out);
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/wallet/gold') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, {
+          goldBalance: roomSvc.getGoldBalance(auth.user.id),
+          roomCreationFeeGold: 10,
+          transactions: roomSvc.listGoldTransactions(auth.user.id, 50),
+        });
       }
 
       if (req.method === 'GET' && p === '/api/v1/rooms/mine') {
@@ -1607,9 +1643,11 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           autoMatch: body.autoMatch !== undefined ? Boolean(body.autoMatch) : true,
           rules: body.rules,
           startEmpty: Boolean(body.startEmpty),
+          chargeFee: true,
+          idempotencyKey: req.headers['idempotency-key'] || body.idempotencyKey || null,
         });
-        audit.log({ eventType: 'ROOM_CREATED', severity: 'INFO', actorId: auth.user.id, targetId: room.room_id, ip, meta: { categoryId: room.category_id, code: room.public_room_code } });
-        return sendJson(res, 201, { ok: true, room });
+        audit.log({ eventType: 'ROOM_CREATED', severity: 'INFO', actorId: auth.user.id, targetId: room.room_id, ip, meta: { categoryId: room.category_id, code: room.public_room_code, feeGold: 10 } });
+        return sendJson(res, 201, { ok: true, room, goldBalance: roomSvc.getGoldBalance(auth.user.id) });
       }
 
       if (req.method === 'POST' && p === '/api/v1/rooms/match') {
@@ -1630,6 +1668,59 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           publicRoomCode: String(body.publicRoomCode || body.roomCode || body.code || ''),
         });
         return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/moderate')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length, -'/moderate'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const out = roomSvc.moderateUser({
+          ownerUserId: auth.user.id,
+          roomId,
+          targetUserId: body.targetUserId,
+          action: body.action,
+        });
+        audit.log({ eventType: 'ROOM_MODERATION', severity: 'INFO', actorId: auth.user.id, targetId: roomId, ip, meta: { action: body.action, targetUserId: body.targetUserId } });
+        return sendJson(res, 200, out);
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/messages')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length, -'/messages'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const out = roomSvc.postRoomMessage({
+          userId: auth.user.id,
+          roomId,
+          channel: body.channel || 'chat',
+          text: body.text,
+        });
+        return sendJson(res, 201, out);
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/seats/toggle-lock')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length, -'/seats/toggle-lock'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, roomSvc.toggleSeatLock({ ownerUserId: auth.user.id, roomId, seatIndex: body.seatIndex }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/seats/resize')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length, -'/seats/resize'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, roomSvc.resizeSeats({ ownerUserId: auth.user.id, roomId, newMaxUsers: body.newMaxUsers ?? body.maxUsers }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/background')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const roomId = decodeURIComponent(p.slice('/api/v1/rooms/'.length, -'/background'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, roomSvc.setRoomBackground({ ownerUserId: auth.user.id, roomId, backgroundId: body.backgroundId }));
       }
 
       if (req.method === 'POST' && p.startsWith('/api/v1/rooms/') && p.endsWith('/join')) {
@@ -1668,6 +1759,14 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
         if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
         return sendJson(res, 200, roomSvc.runCleanup());
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/admin/rooms/backgrounds/price') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, { ok: true, background: roomSvc.adminUpdateBackgroundPrice(body.backgroundId, body.priceGold) });
       }
 
       return sendJson(res, 404, { error: 'not_found' });

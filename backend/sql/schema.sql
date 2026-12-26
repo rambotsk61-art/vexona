@@ -504,10 +504,67 @@ CREATE TABLE IF NOT EXISTS room_events (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+/* 14. ROOM OWNER MODERATION, DESIGN STORE & GOLD ECONOMY */
+CREATE TABLE IF NOT EXISTS room_backgrounds (
+  background_id   VARCHAR(48) PRIMARY KEY,
+  display_name    VARCHAR(64) NOT NULL,
+  collection_key  VARCHAR(24) NOT NULL CHECK (collection_key IN ('nature','luxury','fantasy','romantic')),
+  tier            VARCHAR(24) NOT NULL CHECK (tier IN ('standard','special','premium','vip','collection')),
+  price_gold      INTEGER NOT NULL CHECK (price_gold >= 0),
+  description     VARCHAR(240) NOT NULL DEFAULT '',
+  image_path      VARCHAR(180) NOT NULL,
+  is_active       BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS user_background_inventory (
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  background_id   VARCHAR(48) NOT NULL REFERENCES room_backgrounds(background_id),
+  purchased_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, background_id)
+);
+
+CREATE TABLE IF NOT EXISTS room_moderation_states (
+  room_id           UUID NOT NULL REFERENCES chat_rooms(room_id) ON DELETE CASCADE,
+  target_user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  voice_muted       BOOLEAN NOT NULL DEFAULT FALSE,
+  text_muted        BOOLEAN NOT NULL DEFAULT FALSE,
+  mini_chat_blocked BOOLEAN NOT NULL DEFAULT FALSE,
+  updated_by        UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (room_id, target_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS room_locked_seats (
+  room_id     UUID NOT NULL REFERENCES chat_rooms(room_id) ON DELETE CASCADE,
+  seat_index  INTEGER NOT NULL CHECK (seat_index >= 0 AND seat_index < 12),
+  locked_by   UUID REFERENCES users(id) ON DELETE SET NULL,
+  locked_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (room_id, seat_index)
+);
+
+CREATE TABLE IF NOT EXISTS gold_accounts (
+  user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  balance     INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS gold_transactions (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tx_type       VARCHAR(48) NOT NULL,
+  amount        INTEGER NOT NULL,
+  prev_balance  INTEGER NOT NULL CHECK (prev_balance >= 0),
+  new_balance   INTEGER NOT NULL CHECK (new_balance >= 0),
+  ref_id        VARCHAR(128),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_gold_tx_user_time ON gold_transactions (user_id, created_at DESC);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions TO vexona_app; -- Append-only (no UPDATE/DELETE)
 
 
 

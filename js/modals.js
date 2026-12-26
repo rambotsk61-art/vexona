@@ -99,7 +99,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
-        ${(isOwner || isMod) ? `<button class="icon-btn" onclick="window.openModal('room_admin','${room.id}')" title="Oda Yönetimi">⚙️</button>` : ''}
+        ${isOwner ? `<button class="icon-btn" onclick="window.openModal('room_admin','${room.id}')" title="Oda Sahibi Paneli">⚙️</button>` : ''}
       </div>
     </header>
 
@@ -109,7 +109,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
     </div>
 
     <!-- Circular Seats Stage -->
-    <div class="seats-stage">
+    <div class="seats-stage" style="--seat-rows:${Math.max(2, Math.ceil((room.maxUsers || room.seats.length) / 2))};">
       ${room.seats.map((seat, idx) => {
         const isLockedSeat = lockedSeats.includes(idx);
         if (!seat) {
@@ -312,13 +312,30 @@ window.renderActiveModal = function(modal) {
         <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-match" type="checkbox" checked style="width:auto;" /> ⚡ Otomatik Eşleşme</label>
       </div>
       <div class="field" id="cr-pass-wrap" style="display:none;"><label>Oda Şifresi</label><input id="cr-password" type="text" placeholder="Örn: 1234" /></div>
-      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitCreateRoom()">Odayı Oluştur ve Katıl</button>
+      <div class="list-card" style="justify-content:space-between;padding:8px 11px;border-color:rgba(251,191,36,0.4);background:rgba(251,191,36,0.08);">
+        <span style="font-size:12px;color:#fde68a;font-weight:700;">🪙 Oda Açma Ücreti: ${window.ROOM_CREATION_FEE_GOLD || 10} Altın</span>
+        <span class="badge-pill amber">Bakiye: ${typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : 0}</span>
+      </div>
+      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitCreateRoom()">Odayı Oluştur (-${window.ROOM_CREATION_FEE_GOLD || 10} Altın)</button>
     `;
   } else if (type === 'room_admin') {
     const room = window.state.rooms.find(r => r.id === payload);
     if (!room) return '';
+    if (room.ownerId !== window.state.currentUserId) {
+      return `<div class="sheet-header"><div class="sheet-title">⛔ Yetkisiz Erişim</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div><div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Yalnızca oda sahibi bu yönetim panelini kullanabilir.</span></div>`;
+    }
+    const textMuted = room.textMutedUsers || [];
+    const miniBlocked = room.miniChatBlockedUsers || [];
+    const goldBal = typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : 0;
     body = `
-      <div class="sheet-header"><div class="sheet-title">⚙️ Oda Yönetimi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header">
+        <div class="sheet-title">👑 Oda Sahibi Paneli</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span class="badge-pill amber">🪙 ${goldBal}</span>
+          <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+        </div>
+      </div>
+      <button class="btn-gold" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Oda Tasarım Mağazası & Arka Planlarım (${(window.state.ownedRoomBgs || []).length})</button>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${room.locked ? '🔓 Kilidi Aç' : '🔒 Odayı Kilitle'}</button>
         <button class="btn-secondary" onclick="window.toggleRoomMatch('${room.id}')">${room.autoMatch ? '⏸ Eşleşmeyi Durdur' : '⚡ Eşleşmeyi Başlat'}</button>
@@ -333,9 +350,9 @@ window.renderActiveModal = function(modal) {
         </div>
       </div>
       <div class="field">
-        <label>Oda Görsel Efekti</label>
-        <div class="fx-pill-row">
-          ${(window.VEXONA_ROOM_EFFECTS || []).map(fx => `<button class="pill-tab ${(room.effect || 'none') === fx.id ? 'active' : ''}" onclick="window.setRoomEffect('${room.id}','${fx.id}')">${fx.icon} ${window.esc(fx.name)}</button>`).join('')}
+        <label>Koltuk Sayısını Değiştir (Dolu koltuklar korunur)</label>
+        <div style="display:flex;gap:6px;">
+          ${(window.ROOM_SEAT_OPTIONS || [4, 6, 8, 10, 12]).map(n => `<button class="pill-tab ${room.maxUsers === n ? 'active' : ''}" style="flex:1;padding:6px 0;" onclick="window.resizeRoomSeats('${room.id}', ${n})">${n}</button>`).join('')}
         </div>
       </div>
       <div class="field">
@@ -347,27 +364,35 @@ window.renderActiveModal = function(modal) {
           }).join('')}
         </div>
       </div>
-      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Koltuktaki Kullanıcılar</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Oyuncu Yönetimi (Bağımsız Susturma & Atma)</div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${room.seats.map((s, idx) => {
           if (!s) return '';
           const u = window.getUser(s.userId);
-          return `<div class="list-card">
-            <div class="list-card-left">${window.renderUserAvatar(u, 32, false)}<div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div></div>
+          const isTM = textMuted.includes(u.id);
+          const isMB = miniBlocked.includes(u.id);
+          return `<div class="list-card" style="flex-direction:column;align-items:stretch;gap:7px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <div class="list-card-left">${window.renderUserAvatar(u, 30, false)}<div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div></div>
+              ${u.id === room.ownerId ? `<span class="badge-pill amber">SAHİP</span>` : `<span style="font-size:10.5px;color:var(--text-muted);">Koltuk ${idx + 1}</span>`}
+            </div>
             ${u.id !== window.state.currentUserId ? `
-              <div style="display:flex;gap:5px;">
-                <button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="window.modMuteSeat('${room.id}',${idx})">${s.muted ? 'Sesi Aç' : 'Sustur'}</button>
-                <button class="btn-secondary" style="padding:4px 8px;font-size:11px;" onclick="window.modToggleRole('${room.id}','${u.id}')">${(room.modIds||[]).includes(u.id) ? 'Mod Al' : 'Mod Yap'}</button>
-                <button class="btn-danger" style="padding:4px 8px;font-size:11px;" onclick="window.modKickSeat('${room.id}',${idx})">Çıkar</button>
-              </div>` : `<span class="badge-pill amber">Sen</span>`}
+              <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${s.muted ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','voice_toggle')">${s.muted ? '🎤 Sesi Aç' : '🔇 Sesli Sustur'}</button>
+                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isTM ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','text_toggle')">${isTM ? '💬 Yazı Aç' : '🚫 Yazılı Sustur'}</button>
+                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isMB ? 'border-color:#fbbf24;color:#fde68a;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','mini_chat_toggle')">${isMB ? '✅ Mini Aç' : '⛔ Mini Engelle'}</button>
+                <button class="btn-danger" style="padding:4px 7px;font-size:10.5px;" onclick="window.ownerModAction('${room.id}','${u.id}','kick')">🚪 Çıkar</button>
+              </div>` : ''}
           </div>`;
         }).join('')}
       </div>
-      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Son Yönetim Kayıtları</div>
-      <div style="display:flex;flex-direction:column;gap:6px;">
-        ${window.state.auditLogs.slice(0, 3).map(l => `<div class="list-card" style="padding:7px 10px;"><span style="font-size:11px;color:var(--text-secondary);">[${l.time}] ${window.esc(l.text)}</span></div>`).join('')}
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Oda Görsel Efekti</div>
+      <div class="fx-pill-row">
+        ${(window.VEXONA_ROOM_EFFECTS || []).map(fx => `<button class="pill-tab ${(room.effect || 'none') === fx.id ? 'active' : ''}" onclick="window.setRoomEffect('${room.id}','${fx.id}')">${fx.icon} ${window.esc(fx.name)}</button>`).join('')}
       </div>
     `;
+  } else if (type === 'room_bg_store') {
+    body = typeof window.renderRoomBgStoreBody === 'function' ? window.renderRoomBgStoreBody(payload) : '';
   } else if (type === 'send_gift') {
     const { giftId, roomId, targetUserId } = payload || {};
     const me = window.getMe();

@@ -1,0 +1,261 @@
+/* LOBIYOGO — Room Owner Authority, Moderation, 30-Background Design Store & Gold Economy */
+
+window.ROOM_CREATION_FEE_GOLD = 10;
+window.ROOM_SEAT_OPTIONS = [4, 6, 8, 10, 12];
+
+window.ROOM_BG_COLLECTIONS = [
+  { id: 'all', label: 'Tümü' },
+  { id: 'nature', label: 'Doğa' },
+  { id: 'luxury', label: 'Lüks' },
+  { id: 'fantasy', label: 'Fantastik' },
+  { id: 'romantic', label: 'Romantik' },
+  { id: 'owned', label: 'Satın Aldıklarım' },
+];
+
+window.ROOM_BACKGROUNDS = [
+  // A. Doğa ve manzara (1-8)
+  { id: 'bg_sunset', name: 'Gün Batımı', collection: 'nature', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_sunset.jpg' },
+  { id: 'bg_starry_night', name: 'Yıldızlı Gece', collection: 'nature', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_starry_night.jpg' },
+  { id: 'bg_tropical', name: 'Tropikal Cennet', collection: 'nature', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_tropical.jpg' },
+  { id: 'bg_sakura', name: 'Sakura Bahçesi', collection: 'nature', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_sakura.jpg' },
+  { id: 'bg_waterfall', name: 'Şelale', collection: 'nature', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_waterfall.jpg' },
+  { id: 'bg_aurora', name: 'Kuzey Işıkları', collection: 'nature', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_aurora.jpg' },
+  { id: 'bg_seascape', name: 'Deniz Manzarası', collection: 'nature', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_seascape.jpg' },
+  { id: 'bg_autumn', name: 'Sonbahar', collection: 'nature', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_autumn.jpg' },
+
+  // B. Lüks ve modern (9-15)
+  { id: 'bg_vip_gold', name: 'VIP Altın', collection: 'luxury', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_vip_gold.jpg' },
+  { id: 'bg_diamond', name: 'Elmas', collection: 'luxury', tier: 'Koleksiyon', priceGold: 500, img: 'assets/room_bgs/bg_diamond.jpg' },
+  { id: 'bg_neon_city', name: 'Neon Şehir', collection: 'luxury', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_neon_city.jpg' },
+  { id: 'bg_luxury_hotel', name: 'Lüks Otel', collection: 'luxury', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_luxury_hotel.jpg' },
+  { id: 'bg_black_marble', name: 'Siyah Mermer', collection: 'luxury', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_black_marble.jpg' },
+  { id: 'bg_purple_galaxy', name: 'Mor Galaksi', collection: 'luxury', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_purple_galaxy.jpg' },
+  { id: 'bg_modern_lounge', name: 'Modern Lounge', collection: 'luxury', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_modern_lounge.jpg' },
+
+  // C. Fantastik ve oyun (16-23)
+  { id: 'bg_dragon_kingdom', name: 'Ejderha Krallığı', collection: 'fantasy', tier: 'Koleksiyon', priceGold: 500, img: 'assets/room_bgs/bg_dragon_kingdom.jpg' },
+  { id: 'bg_space_station', name: 'Uzay İstasyonu', collection: 'fantasy', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_space_station.jpg' },
+  { id: 'bg_cyberpunk', name: 'Siberpunk', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_cyberpunk.jpg' },
+  { id: 'bg_ice_kingdom', name: 'Buz Krallığı', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_ice_kingdom.jpg' },
+  { id: 'bg_fire_kingdom', name: 'Ateş Krallığı', collection: 'fantasy', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_fire_kingdom.jpg' },
+  { id: 'bg_magic_forest', name: 'Büyülü Orman', collection: 'fantasy', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_magic_forest.jpg' },
+  { id: 'bg_dark_castle', name: 'Karanlık Kale', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_dark_castle.jpg' },
+  { id: 'bg_cyber_arena', name: 'Cyber Arena', collection: 'fantasy', tier: 'Koleksiyon', priceGold: 500, img: 'assets/room_bgs/bg_cyber_arena.jpg' },
+
+  // D. Romantik ve sosyal (24-30)
+  { id: 'bg_romantic_evening', name: 'Romantik Akşam', collection: 'romantic', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_romantic_evening.jpg' },
+  { id: 'bg_heart_garden', name: 'Kalp Bahçesi', collection: 'romantic', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_heart_garden.jpg' },
+  { id: 'bg_paris_night', name: 'Paris Gecesi', collection: 'romantic', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_paris_night.jpg' },
+  { id: 'bg_moonlight', name: 'Ay Işığı', collection: 'romantic', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_moonlight.jpg' },
+  { id: 'bg_coffee_lounge', name: 'Kahve Salonu', collection: 'romantic', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_coffee_lounge.jpg' },
+  { id: 'bg_modern_party', name: 'Modern Parti', collection: 'romantic', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_modern_party.jpg' },
+  { id: 'bg_sunrise', name: 'Gün Doğumu', collection: 'romantic', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_sunrise.jpg' },
+];
+
+window.ensureGoldState = function() {
+  if (!window.state) return;
+  if (typeof window.state.gold !== 'number') window.state.gold = 500;
+  if (!Array.isArray(window.state.ownedRoomBgs)) window.state.ownedRoomBgs = [];
+  if (!Array.isArray(window.state.goldLedger)) window.state.goldLedger = [];
+};
+
+window.getGoldBalance = function() {
+  window.ensureGoldState();
+  return window.state.gold;
+};
+
+window.recordGoldTx = function(type, amount, refId) {
+  window.ensureGoldState();
+  const prev = window.state.gold;
+  const next = prev + amount;
+  if (next < 0) return false;
+  window.state.gold = next;
+  window.state.goldLedger.unshift({
+    id: 'gtx_' + Date.now(),
+    userId: window.getMe()?.id || '',
+    type,
+    amount,
+    prevBalance: prev,
+    newBalance: next,
+    refId: String(refId || ''),
+    createdAt: new Date().toISOString(),
+  });
+  if (window.state.goldLedger.length > 100) window.state.goldLedger.pop();
+  return true;
+};
+
+window.buyRoomBackground = function(bgId, roomId = '') {
+  window.ensureGoldState();
+  const bg = window.ROOM_BACKGROUNDS.find(b => b.id === bgId);
+  if (!bg) return;
+  if (window.state.ownedRoomBgs.includes(bg.id)) {
+    window.showToast('Bu arka plana zaten sahipsin.');
+    return;
+  }
+  if (window.state.gold < bg.priceGold) {
+    window.showToast(`⚠️ Yeterli Altın yok! Gerekli: ${bg.priceGold} Altın (Mevcut: ${window.state.gold})`);
+    return;
+  }
+  if (!window.recordGoldTx('background_purchase', -bg.priceGold, bg.id)) return;
+  window.state.ownedRoomBgs.push(bg.id);
+  window.addLog(`Arka plan satın alındı: ${bg.name} (-${bg.priceGold} Altın)`);
+  window.saveVexonaState();
+  window.renderOverlays();
+  window.showToast(`✅ ${bg.name} envanterine eklendi! (-${bg.priceGold} Altın)`);
+};
+
+window.applyRoomBackground = function(roomId, bgId) {
+  window.ensureGoldState();
+  const room = (window.state.rooms || []).find(r => r.id === roomId);
+  const me = window.getMe();
+  if (!room || room.ownerId !== me.id) {
+    window.showToast('⛔ Bu işlem için oda sahibi yetkisi gerekiyor.');
+    return;
+  }
+  const bg = window.ROOM_BACKGROUNDS.find(b => b.id === bgId);
+  if (!bg) return;
+  if (!window.state.ownedRoomBgs.includes(bg.id)) {
+    window.showToast('⚠️ Önce bu arka planı satın almalısın.');
+    return;
+  }
+  room.backgroundId = bg.id;
+  room.cover = bg.img;
+  window.addLog(`${room.name}: arka plan "${bg.name}" olarak değiştirildi`);
+  window.saveVexonaState();
+  window.renderOverlays();
+  window.showToast(`🎨 Arka plan uygulandı: ${bg.name}`);
+};
+
+window.ownerModAction = function(roomId, targetUserId, action) {
+  const room = (window.state.rooms || []).find(r => r.id === roomId);
+  const me = window.getMe();
+  if (!room || room.ownerId !== me.id) {
+    window.showToast('⛔ Bu işlem için oda sahibi yetkisi gerekiyor.');
+    return;
+  }
+  const u = window.getUser(targetUserId);
+  room.textMutedUsers = Array.isArray(room.textMutedUsers) ? room.textMutedUsers : [];
+  room.miniChatBlockedUsers = Array.isArray(room.miniChatBlockedUsers) ? room.miniChatBlockedUsers : [];
+  const seatIdx = (room.seats || []).findIndex(s => s && s.userId === targetUserId);
+
+  if (action === 'kick') {
+    if (targetUserId === me.id) {
+      window.showToast('⚠️ Oda sahibi kendi hesabını odadan çıkaramaz.');
+      return;
+    }
+    if (seatIdx >= 0) room.seats[seatIdx] = null;
+    room.audienceIds = (room.audienceIds || []).filter(uid => uid !== targetUserId);
+    room.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} oda sahibi tarafından odadan çıkarıldı.` });
+    window.showToast(`🚪 ${u.name} odadan çıkarıldı.`);
+  } else if (action === 'voice_toggle') {
+    if (seatIdx >= 0 && room.seats[seatIdx]) {
+      room.seats[seatIdx].muted = !room.seats[seatIdx].muted;
+      room.seats[seatIdx].speaking = false;
+      window.showToast(room.seats[seatIdx].muted ? `🔇 ${u.name} sesli susturuldu.` : `🎤 ${u.name} sesi açıldı.`);
+    }
+  } else if (action === 'text_toggle') {
+    const i = room.textMutedUsers.indexOf(targetUserId);
+    if (i >= 0) {
+      room.textMutedUsers.splice(i, 1);
+      window.showToast(`💬 ${u.name} yazılı sohbeti açıldı.`);
+    } else {
+      room.textMutedUsers.push(targetUserId);
+      window.showToast(`🔇 ${u.name} yazılı olarak susturuldu.`);
+    }
+  } else if (action === 'mini_chat_toggle') {
+    const i = room.miniChatBlockedUsers.indexOf(targetUserId);
+    if (i >= 0) {
+      room.miniChatBlockedUsers.splice(i, 1);
+      window.showToast(`✅ ${u.name} mini chat engeli kaldırıldı.`);
+    } else {
+      room.miniChatBlockedUsers.push(targetUserId);
+      window.showToast(`🚫 ${u.name} mini chat mesajları engellendi.`);
+    }
+  }
+
+  window.addLog(`Oda sahibi (${room.name}): ${action} → ${u.name}`);
+  window.saveVexonaState();
+  window.renderOverlays();
+};
+
+window.resizeRoomSeats = function(roomId, newCount) {
+  const room = (window.state.rooms || []).find(r => r.id === roomId);
+  const me = window.getMe();
+  if (!room || room.ownerId !== me.id) {
+    window.showToast('⛔ Bu işlem için oda sahibi yetkisi gerekiyor.');
+    return;
+  }
+  const target = parseInt(newCount, 10);
+  if (!Number.isInteger(target) || target < 2 || target > 12) return;
+  const occupiedSeats = (room.seats || []).filter(Boolean);
+  if (target < occupiedSeats.length) {
+    window.showToast(`⚠️ Dolu koltuk sayısı (${occupiedSeats.length}) hedef sayıdan (${target}) fazla. Önce oyuncular ayrılmalı.`);
+    return;
+  }
+  // Preserve every occupied seat without kicking anyone
+  const nextSeats = (room.seats || []).slice(0, target);
+  for (let i = target; i < (room.seats || []).length; i++) {
+    if (room.seats[i]) {
+      const emptyIdx = nextSeats.findIndex(s => !s);
+      if (emptyIdx >= 0) nextSeats[emptyIdx] = room.seats[i];
+    }
+  }
+  while (nextSeats.length < target) nextSeats.push(null);
+  room.seats = nextSeats;
+  room.maxUsers = target;
+  room.lockedSeats = (room.lockedSeats || []).filter(idx => idx >= 0 && idx < target);
+  window.addLog(`${room.name}: koltuk sayısı ${target} olarak güncellendi`);
+  window.saveVexonaState();
+  window.renderOverlays();
+  window.showToast(`💺 Koltuk sayısı ${target} olarak güncellendi.`);
+};
+
+window.setRoomBgFilter = function(col) {
+  window.ui.roomBgFilter = col;
+  window.renderOverlays();
+};
+
+window.renderRoomBgStoreBody = function(roomId) {
+  window.ensureGoldState();
+  const room = (window.state.rooms || []).find(r => r.id === roomId);
+  const filter = window.ui.roomBgFilter || 'all';
+  const owned = window.state.ownedRoomBgs || [];
+  const items = window.ROOM_BACKGROUNDS.filter(bg => {
+    if (filter === 'all') return true;
+    if (filter === 'owned') return owned.includes(bg.id);
+    return bg.collection === filter;
+  });
+  return `
+    <div class="sheet-header">
+      <div class="sheet-title">🎨 Oda Tasarım Mağazası</div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="badge-pill amber">🪙 ${window.state.gold} Altın</span>
+        <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;">
+      ${window.ROOM_BG_COLLECTIONS.map(c => `<button class="pill-tab ${filter === c.id ? 'active' : ''}" style="white-space:nowrap;" onclick="window.setRoomBgFilter('${c.id}')">${c.label}${c.id === 'owned' ? ` (${owned.length})` : ''}</button>`).join('')}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:58vh;overflow-y:auto;padding-right:2px;">
+      ${items.length ? items.map(bg => {
+        const isOwned = owned.includes(bg.id);
+        const isActive = room && room.backgroundId === bg.id;
+        return `
+        <div style="border-radius:14px;overflow:hidden;border:1px solid ${isActive ? 'var(--accent-cyan)' : 'var(--border-subtle)'};background:rgba(15,23,42,0.85);display:flex;flex-direction:column;">
+          <div style="height:104px;position:relative;overflow:hidden;">
+            <img src="${bg.img}" alt="${window.esc(bg.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" />
+            <span style="position:absolute;top:6px;left:6px;background:rgba(6,10,24,0.78);color:#fde68a;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:99px;">${bg.tier}</span>
+          </div>
+          <div style="padding:8px;display:flex;flex-direction:column;gap:5px;">
+            <div style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(bg.name)}</div>
+            <div style="font-size:11px;color:#fbbf24;font-weight:700;">${isOwned ? '✅ Envanterinde' : `🪙 ${bg.priceGold} Altın`}</div>
+            ${isOwned
+              ? `<button class="${isActive ? 'btn-secondary' : 'btn-primary'}" style="padding:6px;font-size:11px;" onclick="window.applyRoomBackground('${roomId}','${bg.id}')">${isActive ? 'Kullanılıyor' : 'Kullan'}</button>`
+              : `<button class="btn-gold" style="padding:6px;font-size:11px;" onclick="window.buyRoomBackground('${bg.id}','${roomId}')">Satın Al</button>`
+            }
+          </div>
+        </div>`;
+      }).join('') : `<div style="grid-column:1/-1;text-align:center;color:var(--text-secondary);font-size:12px;padding:18px 0;">Henüz satın aldığın bir arka plan yok.</div>`}
+    </div>
+  `;
+};

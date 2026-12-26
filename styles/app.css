@@ -1026,7 +1026,7 @@
   z-index: 2;
   padding: 6px 26px 4px 8px;
   display: grid;
-  grid-template-rows: repeat(5, auto);
+  grid-template-rows: repeat(var(--seat-rows, 5), auto);
   grid-template-columns: auto auto;
   grid-auto-flow: column;
   justify-content: space-between;
