@@ -2,7 +2,11 @@
 
 window.renderStoriesStrip = function() {
   const me = window.getMe();
-  const stories = (window.state.stories || []).filter(s => !(window.state.blockedUsers || []).includes(s.userId));
+  const stories = (window.state.stories || []).filter(s =>
+    typeof window.canViewerSeeLocalItem === 'function'
+      ? window.canViewerSeeLocalItem(s.userId, s.visibility || 'followers', 'story')
+      : !(window.state.blockedUsers || []).includes(s.userId)
+  );
   return `
   <section class="stories-strip" aria-label="Hikâyeler ve durum halkaları">
     <button class="story-item" onclick="window.openModal('new_story')">
@@ -299,7 +303,11 @@ window.renderFeedScreen = function() {
   const me = window.getMe();
   const ftab = window.ui.feedFilter || 'all';
   const blocked = window.state.blockedUsers || [];
-  let posts = window.state.posts.filter(p => !blocked.includes(p.userId));
+  let posts = window.state.posts.filter(p =>
+    typeof window.canViewerSeeLocalItem === 'function'
+      ? window.canViewerSeeLocalItem(p.userId, p.visibility || 'followers', 'post')
+      : !blocked.includes(p.userId)
+  );
   if (ftab === 'popular') {
     posts = [...posts].sort((a, b) => b.likes - a.likes);
   } else if (ftab === 'saved') {
@@ -308,17 +316,20 @@ window.renderFeedScreen = function() {
 
   return `
   <div class="screen-pad">
-    <div class="section-header" style="margin-bottom:0;">
+    <div class="section-header" style="margin-bottom:0;gap:6px;">
       <h1 class="section-title" style="font-size:18px;">📰 Sosyal Akış</h1>
-      <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openModal('new_post')">+ Paylaş</button>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-secondary" style="padding:6px 10px;font-size:11.5px;" onclick="window.openModal('privacy_settings')">🔒 Gizlilik</button>
+        <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openModal('new_post')">+ Paylaş</button>
+      </div>
     </div>
 
     <!-- Stories / Status Rings -->
     ${window.renderStoriesStrip()}
 
     <div class="pill-tabs" style="margin-bottom:2px;">
-      <button class="pill-tab ${ftab === 'all' ? 'active' : ''}" onclick="window.setFeedFilter('all')">Keşfet</button>
-      <button class="pill-tab ${ftab === 'popular' ? 'active' : ''}" onclick="window.setFeedFilter('popular')">Popüler</button>
+      <button class="pill-tab ${ftab === 'all' ? 'active' : ''}" onclick="window.setFeedFilter('all')">Takip Ettiklerim</button>
+      <button class="pill-tab ${ftab === 'popular' ? 'active' : ''}" onclick="window.setFeedFilter('popular')">En Beğenilen</button>
       <button class="pill-tab ${ftab === 'saved' ? 'active' : ''}" onclick="window.setFeedFilter('saved')">Kayıtlılar</button>
     </div>
 

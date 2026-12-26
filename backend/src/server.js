@@ -27,6 +27,7 @@ import { RoomService } from './rooms/service.js';
 import { ModerationService } from './moderation/service.js';
 import { getModCatalog } from './moderation/catalog.js';
 import { AvatarProfileService } from './avatar/service.js';
+import { SocialFeedService } from './social/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -84,6 +85,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     findUserById: id => usersById.get(id) || null,
   });
   const avatarSvc = new AvatarProfileService(roomSvc);
+  const socialSvc = new SocialFeedService();
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -2063,6 +2065,151 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 201, avatarSvc.adminUpsertProduct({ actorIsAdmin: assertRole(auth.user, 'admin'), product: body }));
       }
 
+      /* 17. FOLLOWER-ONLY SOCIAL FEED, STORIES, STATUSES & ADVANCED PRIVACY */
+      if (req.method === 'POST' && p === '/api/v1/social/follow') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, socialSvc.follow({ followerId: auth.user.id, targetId: String(body.targetId || '') }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/unfollow') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, socialSvc.unfollow({ followerId: auth.user.id, targetId: String(body.targetId || '') }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/follow-request/respond') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, socialSvc.respondFollowRequest({ targetId: auth.user.id, requesterId: String(body.requesterId || ''), accept: Boolean(body.accept) }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/social/privacy') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { privacy: socialSvc.getPrivacy(auth.user.id) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/privacy') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, socialSvc.updatePrivacy({ userId: auth.user.id, settings: body }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/block') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, body.unblock ? socialSvc.unblockUser({ userId: auth.user.id, targetId: body.targetId }) : socialSvc.blockUser({ userId: auth.user.id, targetId: body.targetId }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/mute') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, socialSvc.muteUser({ userId: auth.user.id, targetId: body.targetId, mutePosts: body.mutePosts, muteStories: body.muteStories, muteStatuses: body.muteStatuses }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/close-friends') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, socialSvc.setCloseFriends({ userId: auth.user.id, friendIds: body.friendIds }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/social/feed') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { posts: socialSvc.getFeed({ viewerId: auth.user.id }) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/posts') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, { ok: true, post: socialSvc.createPost({ userId: auth.user.id, content: body.content, mediaFiles: body.mediaFiles, postType: body.postType, visibility: body.visibility || 'followers', allowedUserIds: body.allowedUserIds }) });
+      }
+
+      if (req.method === 'GET' && p.startsWith('/api/v1/social/posts/') && !p.endsWith('/interact')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const postId = decodeURIComponent(p.slice('/api/v1/social/posts/'.length));
+        return sendJson(res, 200, { post: socialSvc.getPostById({ viewerId: auth.user.id, postId }) });
+      }
+
+      if (req.method === 'PATCH' && p.startsWith('/api/v1/social/posts/')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const postId = decodeURIComponent(p.slice('/api/v1/social/posts/'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 200, { ok: true, post: socialSvc.editPost({ userId: auth.user.id, postId, content: body.content, visibility: body.visibility }) });
+      }
+
+      if (req.method === 'DELETE' && p.startsWith('/api/v1/social/posts/')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const postId = decodeURIComponent(p.slice('/api/v1/social/posts/'.length));
+        return sendJson(res, 200, socialSvc.deletePost({ userId: auth.user.id, postId }));
+      }
+
+      if (req.method === 'POST' && p.startsWith('/api/v1/social/posts/') && p.endsWith('/interact')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const postId = decodeURIComponent(p.slice('/api/v1/social/posts/'.length, -'/interact'.length));
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, socialSvc.interactPost({ viewerId: auth.user.id, postId, type: body.type, text: body.text }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/social/stories') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { stories: socialSvc.getStoriesFeed({ viewerId: auth.user.id }) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/stories') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, { ok: true, story: socialSvc.createStory({ userId: auth.user.id, mediaUrl: body.mediaUrl, content: body.content, visibility: body.visibility || 'followers', allowedUserIds: body.allowedUserIds }) });
+      }
+
+      if (req.method === 'GET' && p.startsWith('/api/v1/social/stories/') && p.endsWith('/view')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const storyId = decodeURIComponent(p.slice('/api/v1/social/stories/'.length, -'/view'.length));
+        return sendJson(res, 200, socialSvc.viewStory({ viewerId: auth.user.id, storyId }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/social/statuses') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { statuses: socialSvc.getVisibleStatuses({ viewerId: auth.user.id }) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/statuses') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        return sendJson(res, 201, { ok: true, status: socialSvc.setStatus({ userId: auth.user.id, text: body.text, emoji: body.emoji, mediaUrl: body.mediaUrl, visibility: body.visibility || 'followers', allowedUserIds: body.allowedUserIds }) });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/social/notifications') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { notifications: socialSvc.getNotifications(auth.user.id) });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/admin/social/stats') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
+        return sendJson(res, 200, socialSvc.getAdminStats());
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
@@ -2073,7 +2220,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, avatarSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, avatarSvc, socialSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

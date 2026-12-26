@@ -735,9 +735,105 @@ CREATE TABLE IF NOT EXISTS user_xp_events (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+/* 17. FOLLOWER-ONLY SOCIAL FEED, STORIES, STATUSES & ADVANCED PRIVACY */
+CREATE TABLE IF NOT EXISTS follows (
+  follower_user_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  following_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status            VARCHAR(16) NOT NULL DEFAULT 'active',
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (follower_user_id, following_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS follow_requests (
+  request_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  requester_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status            VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','rejected')),
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (requester_user_id, target_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS social_posts (
+  post_id       UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content       TEXT NOT NULL DEFAULT '',
+  media_files   JSONB NOT NULL DEFAULT '[]'::jsonb,
+  post_type     VARCHAR(16) NOT NULL DEFAULT 'text',
+  visibility    VARCHAR(20) NOT NULL DEFAULT 'followers' CHECK (visibility IN ('public','followers','mutual','close_friends','custom','only_me')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  deleted_at    TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_social_posts_user_time ON social_posts (user_id, created_at DESC) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS social_stories (
+  story_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  media_url   TEXT,
+  content     VARCHAR(500) NOT NULL DEFAULT '',
+  visibility  VARCHAR(20) NOT NULL DEFAULT 'followers' CHECK (visibility IN ('public','followers','mutual','close_friends','custom','only_me')),
+  highlighted BOOLEAN NOT NULL DEFAULT FALSE,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_statuses (
+  status_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status_text VARCHAR(180) NOT NULL DEFAULT '',
+  media_url   TEXT,
+  visibility  VARCHAR(20) NOT NULL DEFAULT 'followers' CHECK (visibility IN ('public','followers','mutual','close_friends','custom','only_me')),
+  expires_at  TIMESTAMPTZ NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS close_friends (
+  user_id              UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  close_friend_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, close_friend_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS custom_visibility_lists (
+  content_id       UUID NOT NULL,
+  user_id          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  allowed_user_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (content_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS muted_users (
+  user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  muted_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  mute_posts    BOOLEAN NOT NULL DEFAULT FALSE,
+  mute_stories  BOOLEAN NOT NULL DEFAULT FALSE,
+  mute_statuses BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, muted_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS blocked_users (
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, blocked_user_id)
+);
+
+CREATE TABLE IF NOT EXISTS post_interactions (
+  interaction_id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id          UUID NOT NULL REFERENCES social_posts(post_id) ON DELETE CASCADE,
+  user_id          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  interaction_type VARCHAR(16) NOT NULL CHECK (interaction_type IN ('like','comment')),
+  text             TEXT,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards TO vexona_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events TO vexona_app; -- Append-only (no UPDATE/DELETE)
 
 
