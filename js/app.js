@@ -11,7 +11,7 @@ window.renderTopbar = function() {
       <button class="brand-mark" onclick="window.setTab('discover')" aria-label="LOBIYO Ana Sayfa">
         ${window.VEXONA_ICONS.logo(canGoBack ? 26 : 29)}
         <span class="brand-text-stack">
-          <span class="welcome-kicker">Hoş geldiniz</span>
+          <span class="welcome-kicker">${window.t ? window.t('welcome') : 'Hoş geldiniz'}</span>
           <span class="brand-title">LOBIYO</span>
         </span>
       </button>
@@ -37,12 +37,13 @@ window.renderBottomNav = function() {
   const nav = document.getElementById('bottom-nav');
   if (!nav) return;
   const unread = window.state.conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+  const tr = window.t || (k => k);
   const items = [
-    { id: 'discover', label: 'Keşfet', icon: window.VEXONA_ICONS.discover },
-    { id: 'messages', label: 'Mesajlar', icon: window.VEXONA_ICONS.messages, badge: unread },
-    { id: 'feed', label: 'Akış', icon: window.VEXONA_ICONS.feed },
-    { id: 'store', label: 'Mağaza', icon: window.VEXONA_ICONS.store },
-    { id: 'profile', label: 'Profilim', icon: window.VEXONA_ICONS.profile }
+    { id: 'discover', label: tr('nav_discover'), icon: window.VEXONA_ICONS.discover },
+    { id: 'messages', label: tr('nav_messages'), icon: window.VEXONA_ICONS.messages, badge: unread },
+    { id: 'feed', label: tr('nav_feed'), icon: window.VEXONA_ICONS.feed },
+    { id: 'store', label: tr('nav_store'), icon: window.VEXONA_ICONS.store },
+    { id: 'profile', label: tr('nav_profile'), icon: window.VEXONA_ICONS.profile }
   ];
   nav.innerHTML = items.map(it => `
     <button class="nav-item ${window.state.activeTab === it.id ? 'active' : ''}" onclick="window.setTab('${it.id}')" id="nav-${it.id}">
@@ -54,6 +55,7 @@ window.renderBottomNav = function() {
 };
 
 window.renderApp = function() {
+  if (window.applyGlobalDirAndLang) window.applyGlobalDirAndLang();
   const sideLogo = document.getElementById('side-logo-mount');
   if (sideLogo) sideLogo.innerHTML = window.VEXONA_ICONS.logo(36);
   window.renderTopbar();

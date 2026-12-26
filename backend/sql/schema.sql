@@ -233,7 +233,80 @@ CREATE TABLE IF NOT EXISTS play_purchases (
   created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 10. Global Language, ISO 4217 Currency, FX Rates, Regional Pricing & International Payments
+CREATE TABLE IF NOT EXISTS global_languages (
+  code            VARCHAR(16) PRIMARY KEY,
+  bcp47           VARCHAR(20) NOT NULL,
+  name            VARCHAR(64) NOT NULL,
+  native_name     VARCHAR(64) NOT NULL,
+  dir             VARCHAR(3) NOT NULL DEFAULT 'ltr' CHECK (dir IN ('ltr','rtl')),
+  plural_rule     VARCHAR(16) NOT NULL DEFAULT 'one_other',
+  enabled         BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS global_currencies (
+  code            CHAR(3) PRIMARY KEY,
+  name            VARCHAR(64) NOT NULL,
+  symbol          VARCHAR(12) NOT NULL,
+  minor_units     SMALLINT NOT NULL DEFAULT 2 CHECK (minor_units BETWEEN 0 AND 4),
+  active          BOOLEAN NOT NULL DEFAULT TRUE,
+  deprecated      BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS fx_rates (
+  currency_code   CHAR(3) PRIMARY KEY REFERENCES global_currencies(code),
+  rate_per_usd    NUMERIC(18, 6) NOT NULL CHECK (rate_per_usd > 0),
+  provider        VARCHAR(48) NOT NULL,
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS regional_coin_prices (
+  package_id      VARCHAR(32) NOT NULL,
+  country_code    CHAR(2) NOT NULL,
+  currency_code   CHAR(3) NOT NULL REFERENCES global_currencies(code),
+  price_minor     BIGINT NOT NULL CHECK (price_minor > 0),
+  coins           INTEGER NOT NULL CHECK (coins > 0),
+  bonus_coins     INTEGER NOT NULL DEFAULT 0,
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (package_id, country_code)
+);
+
+CREATE TABLE IF NOT EXISTS user_global_preferences (
+  user_id         UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  lang_code       VARCHAR(16) NOT NULL DEFAULT 'tr',
+  currency_code   CHAR(3) NOT NULL DEFAULT 'TRY',
+  country_code    CHAR(2) NOT NULL DEFAULT 'TR',
+  timezone        VARCHAR(64) NOT NULL DEFAULT 'Europe/Istanbul',
+  clock_24h       BOOLEAN NOT NULL DEFAULT TRUE,
+  native_lang     VARCHAR(16) NOT NULL DEFAULT 'tr',
+  spoken_langs    JSONB NOT NULL DEFAULT '["tr"]'::jsonb,
+  learning_langs  JSONB NOT NULL DEFAULT '[]'::jsonb,
+  auto_translate  BOOLEAN NOT NULL DEFAULT FALSE,
+  public_region   BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+  order_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  quote_id        VARCHAR(64) NOT NULL UNIQUE,
+  package_id      VARCHAR(32) NOT NULL,
+  provider        VARCHAR(32) NOT NULL,
+  country_code    CHAR(2) NOT NULL,
+  currency_code   CHAR(3) NOT NULL REFERENCES global_currencies(code),
+  subtotal_minor  BIGINT NOT NULL CHECK (subtotal_minor > 0),
+  tax_minor       BIGINT NOT NULL DEFAULT 0,
+  total_minor     BIGINT NOT NULL CHECK (total_minor > 0),
+  coins_credited  INTEGER NOT NULL CHECK (coins_credited > 0),
+  status          VARCHAR(16) NOT NULL CHECK (status IN ('pending','paid','failed','refunded')),
+  ledger_entry_id UUID REFERENCES ledger_entries(id),
+  idempotency_key VARCHAR(128) NOT NULL UNIQUE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases TO vexona_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log TO vexona_app; -- Append-only (no UPDATE/DELETE)
+

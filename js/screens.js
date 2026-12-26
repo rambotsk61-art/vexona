@@ -460,23 +460,32 @@ window.renderStoreScreen = function() {
       <button class="pill-tab ${tab === 'vip' ? 'active' : ''}" onclick="window.setStoreTab('vip')">VIP Üyelik</button>
     </div>
 
-    ${tab === 'exchange' ? window.renderExchangeBoard() : tab === 'orbs' ? `
+    ${tab === 'exchange' ? window.renderExchangeBoard() : tab === 'orbs' ? (() => {
+      const gp = window.getGlobalPrefs ? window.getGlobalPrefs() : { country: 'TR', currency: 'TRY' };
+      const cObj = (window.LOBI_COUNTRIES || []).find(c => c.code === gp.country) || { flag: '🌍', name: gp.country };
+      return `
       <div style="display:flex;flex-direction:column;gap:9px;">
-        ${window.VEXONA_ORB_PACKS.map(pk => `
-          <div class="list-card" style="padding:13px;">
+        <div class="list-card" style="padding:9px 12px;background:rgba(34,230,255,0.08);border-color:rgba(34,230,255,0.28);">
+          <div style="font-size:12px;font-weight:700;color:#cffafe;">${cObj.flag} ${window.esc(cObj.name)} • <span>${window.esc(gp.currency)}</span></div>
+          <button class="btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="window.openModal('global_settings')">🌐 Para Birimi / Ülke</button>
+        </div>
+        ${(window.LOBI_GLOBAL_PACKS || []).map(pk => {
+          const q = window.quoteGlobalPack(pk.id);
+          return `
+          <div class="list-card" style="padding:12px;">
             <div class="list-card-left">
               <div style="width:42px;height:42px;border-radius:14px;background:rgba(245,158,11,0.16);display:flex;align-items:center;justify-content:center;">${window.VEXONA_ICONS.orb(24)}</div>
               <div>
-                <div class="list-card-title">${window.esc(pk.name)} ${pk.tag ? `<span class="badge-pill amber">${pk.tag}</span>` : ''}</div>
-                <div class="list-card-sub" style="color:#fde68a;font-weight:700;">${pk.orbs.toLocaleString('tr-TR')} Orb <span style="color:#6ee7b7;">${pk.bonus}</span></div>
+                <div class="list-card-title">${pk.coins.toLocaleString('tr-TR')} LOBI Coin ${pk.tag ? `<span class="badge-pill amber">${window.esc(pk.tag)}</span>` : ''}</div>
+                <div class="list-card-sub" style="color:#fde68a;font-weight:700;">${pk.bonus ? `+${pk.bonus.toLocaleString('tr-TR')} Bonus • ` : ''}${q.source === 'regional' ? 'Yerel Fiyat' : 'Kur Dönüşümü'}</div>
               </div>
             </div>
-            <button class="btn-gold" style="padding:7px 13px;font-size:12px;" onclick="window.buyOrbPack('${pk.id}')">${pk.price}</button>
-          </div>
-        `).join('')}
-        <p style="font-size:11px;color:var(--text-muted);text-align:center;">Demo ortamı: Satın alma işlemleri sunucu doğrulama akışını simüle ederek bakiyeye anında eklenir.</p>
-      </div>
-    ` : tab === 'gifts' ? (() => {
+            <button class="btn-gold" style="padding:7px 12px;font-size:12px;white-space:nowrap;" onclick="window.openGlobalCheckout('${pk.id}')">${window.esc(q.displaySubtotal)}</button>
+          </div>`;
+        }).join('')}
+        <p style="font-size:11px;color:var(--text-muted);text-align:center;">Fiyatlar ISO 4217 & bölgesel vergi kurallarına göre hesaplanır; ödeme ekranında toplam tutar ve geçerli yöntemler gösterilir.</p>
+      </div>`;
+    })() : tab === 'gifts' ? (() => {
       const gf = window.ui.giftCatFilter || 'all';
       const filteredGifts = gf === 'all' ? window.VEXONA_GIFTS : window.VEXONA_GIFTS.filter(g => g.cat === gf);
       return `

@@ -20,6 +20,7 @@ import { AuditLogger } from './security/audit.js';
 import { validateMediaUpload, createSignedMediaUrl, verifySignedMediaUrl } from './security/media.js';
 import { DoubleEntryLedger, ORB_CATALOG, verifyWebhookSignature } from './security/ledger.js';
 import { verifyPlayIntegrityToken, verifyPlayBillingPurchase, verifyRtdnSignature } from './security/play.js';
+import { GlobalService } from './global/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -68,6 +69,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const audit = new AuditLogger();
   const limiter = new SlidingWindowRateLimiter();
   const ledger = new DoubleEntryLedger();
+  const globalSvc = new GlobalService(process.env);
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -1301,6 +1303,140 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { ok: true, status: rec.status });
       }
 
+      /* 10. GLOBAL LANGUAGE, CURRENCY, FX, PRICING, TRANSLATION & INTERNATIONAL PAYMENTS */
+      if (req.method === 'GET' && p === '/api/v1/global/bootstrap') {
+        const auth = authenticate(req);
+        const ipCountry = String(req.headers['x-country-code'] || '').toUpperCase();
+        const deviceLocale = String(url.searchParams.get('locale') || req.headers['accept-language'] || '').split(',')[0].trim();
+        const platform = String(url.searchParams.get('platform') || 'web');
+        const detected = globalSvc.detectLocale({
+          userId: auth.ok ? auth.user.id : null,
+          selectedLang: url.searchParams.get('lang') || null,
+          selectedCurrency: url.searchParams.get('currency') || null,
+          selectedCountry: url.searchParams.get('country') || null,
+          deviceLocale,
+          ipCountry,
+        });
+        const packages = globalSvc.listPackagesForLocale({ country: detected.country, currency: detected.currency, bcp47: detected.bcp47 });
+        const paymentMethods = globalSvc.getSupportedPaymentMethods(detected.country, detected.currency, platform);
+        return sendJson(res, 200, {
+          detected,
+          languagesCount: globalSvc.listLanguages().length,
+          currenciesCount: globalSvc.listCurrencies().length,
+          fx: globalSvc.getFxStatus(),
+          packages,
+          paymentMethods,
+        });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/global/languages') {
+        return sendJson(res, 200, { languages: globalSvc.listLanguages({ includeDisabled: false }) });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/global/currencies') {
+        return sendJson(res, 200, { currencies: globalSvc.listCurrencies({ includeDeprecated: false }), fx: globalSvc.getFxStatus() });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/global/packages') {
+        const country = String(url.searchParams.get('country') || req.headers['x-country-code'] || 'TR').toUpperCase();
+        const currency = url.searchParams.get('currency') || null;
+        const bcp47 = String(url.searchParams.get('bcp47') || 'tr-TR');
+        try {
+          const packages = globalSvc.listPackagesForLocale({ country, currency, bcp47 });
+          return sendJson(res, 200, { packages, fx: globalSvc.getFxStatus() });
+        } catch (err) {
+          return sendJson(res, err.status || 400, { error: err.message });
+        }
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/global/preferences') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { preferences: globalSvc.getUserPrefs(auth.user.id) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/global/preferences') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const preferences = globalSvc.setUserPrefs(auth.user.id, body);
+        audit.log({ eventType: 'GLOBAL_PREFS_UPDATED', severity: 'INFO', actorId: auth.user.id, ip, meta: { lang: preferences.lang, currency: preferences.currency, country: preferences.country } });
+        return sendJson(res, 200, { ok: true, preferences });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/i18n/translate') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const rl = limiter.check(`tr:${auth.user.id}`, { max: 40, windowMs: 60_000 });
+        if (!rl.allowed) return sendJson(res, 429, { error: 'too_many_requests' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const result = globalSvc.translateText({ text: body.text, sourceLang: body.sourceLang || 'auto', targetLang: body.targetLang || 'en' });
+        return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/payments/quote') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const quote = globalSvc.quotePackage(String(body.packageId || ''), {
+          country: body.country || 'TR',
+          currency: body.currency || null,
+          bcp47: body.bcp47 || 'tr-TR',
+        });
+        const methods = globalSvc.getSupportedPaymentMethods(quote.country, quote.currency, body.platform || 'web');
+        return sendJson(res, 200, { quote, paymentMethods: methods });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/payments/webhook/global') {
+        const rawBody = await readRawBody(req, config.maxJsonBytes);
+        const sigCheck = verifyWebhookSignature({
+          rawBody,
+          signatureHeader: req.headers['x-webhook-signature'],
+          timestampHeader: req.headers['x-webhook-timestamp'],
+          secret: config.webhookSecret,
+        });
+        if (!sigCheck.ok) {
+          audit.log({ eventType: 'GLOBAL_WEBHOOK_REJECTED', severity: 'HIGH', ip, meta: { reason: sigCheck.reason } });
+          return sendJson(res, 401, { error: sigCheck.reason });
+        }
+        let body;
+        try { body = JSON.parse(rawBody); } catch { return sendJson(res, 400, { error: 'invalid_json' }); }
+        const eventId = String(body.eventId || '');
+        if (!eventId) return sendJson(res, 400, { error: 'event_id_required' });
+        if (ledger.processedWebhookEvents.has(eventId)) {
+          return sendJson(res, 200, { ok: true, duplicate: true });
+        }
+        const quote = globalSvc.quotes.get(String(body.quoteId || ''));
+        if (!quote) return sendJson(res, 404, { error: 'quote_not_found' });
+        const userId = String(body.userId || '');
+        if (!usersById.has(userId)) return sendJson(res, 404, { error: 'user_not_found' });
+        ledger.processedWebhookEvents.add(eventId);
+        if (body.status !== 'succeeded') {
+          globalSvc.orders.set(eventId, { orderId: eventId, userId, quoteId: quote.quoteId, currency: quote.currency, totalMinor: quote.totalMinor, coins: 0, status: 'failed', ts: new Date().toISOString() });
+          audit.log({ eventType: 'GLOBAL_PAYMENT_FAILED', severity: 'WARN', actorId: userId, targetId: eventId, ip, meta: { currency: quote.currency } });
+          return sendJson(res, 200, { ok: true, status: 'failed', creditedCoins: 0 });
+        }
+        const entry = ledger.postEntry({
+          debitAccount: 'platform:revenue',
+          creditAccount: `user:${userId}`,
+          amount: quote.totalCoins,
+          kind: 'global_coin_purchase',
+          refId: eventId,
+          meta: { quoteId: quote.quoteId, currency: quote.currency, totalMinor: quote.totalMinor, country: quote.country },
+        });
+        globalSvc.orders.set(eventId, { orderId: eventId, userId, quoteId: quote.quoteId, currency: quote.currency, totalMinor: quote.totalMinor, coins: quote.totalCoins, status: 'paid', ledgerEntryId: entry.id, ts: new Date().toISOString() });
+        pushNotification(userId, 'WALLET_DEPOSIT', `${quote.totalCoins} LOBI Coin hesabına eklendi (${quote.displayTotal}).`);
+        audit.log({ eventType: 'GLOBAL_PAYMENT_CREDITED', severity: 'INFO', actorId: userId, targetId: entry.id, ip, meta: { currency: quote.currency, coins: quote.totalCoins } });
+        return sendJson(res, 201, { ok: true, status: 'paid', entryId: entry.id, creditedCoins: quote.totalCoins, balanceOrbs: ledger.getBalance(`user:${userId}`) });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/admin/global/overview') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        assertRole(auth.user, ['admin']);
+        return sendJson(res, 200, globalSvc.getAdminOverview());
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
@@ -1311,7 +1447,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

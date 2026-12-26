@@ -331,6 +331,7 @@ window.renderActiveModal = function(modal) {
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="icon-btn ${window.getGlobalPrefs?.().autoTranslate ? 'active' : ''}" onclick="window.toggleDmAutoTranslate()" title="Otomatik Çeviri">🌐</button>
           <button class="icon-btn" onclick="window.openUserProfileModal('${u.id}')" title="Profili Gör">👤</button>
           <button class="icon-btn" onclick="window.blockUser('${u.id}')" title="Engelle">🚫</button>
         </div>
@@ -736,6 +737,7 @@ window.renderActiveModal = function(modal) {
         <button class="pill-tab ${at === 'exchange' ? 'active' : ''}" onclick="window.setAdminTab('exchange')">İlan Onay</button>
         <button class="pill-tab ${at === 'store' ? 'active' : ''}" onclick="window.setAdminTab('store')">Mağaza</button>
         <button class="pill-tab ${at === 'events' ? 'active' : ''}" onclick="window.setAdminTab('events')">Etkinlik</button>
+        <button class="pill-tab ${at === 'global' ? 'active' : ''}" onclick="window.setAdminTab('global')">🌐 Global</button>
       </div>
       ${at === 'overview' ? `
         <div class="kpi-grid">
@@ -765,13 +767,91 @@ window.renderActiveModal = function(modal) {
         <div class="field"><label>Yeni Görev / Etkinlik Başlığı</label><input id="adm-q-title" type="text" placeholder="Örn: Hafta Sonu Turnuvasına Katıl" /></div>
         <div class="field"><label>Ödül (Orb)</label><input id="adm-q-reward" type="number" value="400" /></div>
         <button class="btn-gold" onclick="window.adminAddQuest()">Etkinlik / Görev Yayınla</button>
-      ` : `
+      ` : at === 'global' ? (() => {
+        const langs = window.LOBI_LANGUAGES || [];
+        const curs = window.LOBI_CURRENCIES || [];
+        const hist = window.state.paymentHistory || [];
+        return `
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-num">${langs.filter(l => l.enabled).length}/${langs.length}</div><div class="kpi-lbl">Aktif Dil</div></div>
+          <div class="kpi-card"><div class="kpi-num">${curs.filter(c => c.active).length}</div><div class="kpi-lbl">ISO 4217 Kur</div></div>
+          <div class="kpi-card"><div class="kpi-num">${hist.filter(h => h.status === 'paid').length}</div><div class="kpi-lbl">Başarılı Ödeme</div></div>
+          <div class="kpi-card"><div class="kpi-num">${hist.filter(h => h.status === 'refunded').length}</div><div class="kpi-lbl">İade</div></div>
+        </div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">Ödeme Sağlayıcı Bağlantı Durumu</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div class="list-card" style="padding:7px 10px;"><span style="font-size:12px;">iyzico (TR)</span><span class="badge-pill amber">API Anahtarı Bekliyor</span></div>
+          <div class="list-card" style="padding:7px 10px;"><span style="font-size:12px;">Stripe (Global)</span><span class="badge-pill amber">API Anahtarı Bekliyor</span></div>
+          <div class="list-card" style="padding:7px 10px;"><span style="font-size:12px;">Google Play Billing</span><span class="badge-pill amber">Hizmet Hesabı Bekliyor</span></div>
+          <div class="list-card" style="padding:7px 10px;"><span style="font-size:12px;">Apple IAP</span><span class="badge-pill amber">Shared Secret Bekliyor</span></div>
+        </div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">Diller (Aç / Kapat)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;max-height:140px;overflow-y:auto;">
+          ${langs.map(l => `<button class="pill-tab ${l.enabled ? 'active' : ''}" style="font-size:10.5px;padding:4px 8px;" onclick="window.adminToggleGlobalLang('${l.code}')">${window.esc(l.code.toUpperCase())} ${l.dir === 'rtl' ? '⇄' : ''}</button>`).join('')}
+        </div>`;
+      })() : `
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${window.state.exchangeListings.map(ex => `<div class="list-card"><div><div class="list-card-title" style="font-size:12px;">${window.esc(ex.title)}</div><div class="list-card-sub">${ex.status} • ${ex.price}</div></div>${ex.status !== 'Onaylı' ? `<button class="btn-primary" style="padding:5px 10px;font-size:11px;" onclick="window.approveListing('${ex.id}')">Onayla</button>` : `<span class="badge-pill emerald">Onaylı</span>`}</div>`).join('')}
         </div>
       `}
     `;
     }
+  } else if (type === 'global_settings') {
+    const prefs = window.getGlobalPrefs();
+    const langs = (window.LOBI_LANGUAGES || []).filter(l => l.enabled);
+    const curs = (window.LOBI_CURRENCIES || []).filter(c => c.active);
+    const countries = window.LOBI_COUNTRIES || [];
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🌐 ${window.esc(window.t('global_title'))}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="field"><label>Uygulama Dili (${langs.length} dil — RTL dahil)</label>
+        <select onchange="window.updateGlobalPref({ lang: this.value })">
+          ${langs.map(l => `<option value="${l.code}" ${prefs.lang === l.code ? 'selected' : ''}>${window.esc(l.nativeName)} (${l.code})${l.dir === 'rtl' ? ' — RTL' : ''}</option>`).join('')}
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Ülke</label>
+          <select onchange="const c=(window.LOBI_COUNTRIES||[]).find(x=>x.code===this.value);window.updateGlobalPref({country:this.value,currency:c?c.currency:undefined})">
+            ${countries.map(c => `<option value="${c.code}" ${prefs.country === c.code ? 'selected' : ''}>${c.flag} ${window.esc(c.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field"><label>Para Birimi (ISO 4217)</label>
+          <select onchange="window.updateGlobalPref({ currency: this.value })">
+            ${curs.map(c => `<option value="${c.code}" ${prefs.currency === c.code ? 'selected' : ''}>${c.code} — ${window.esc(c.symbol)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div class="list-card" style="padding:9px 11px;">
+        <div><div class="list-card-title" style="font-size:12.5px;">Otomatik Mesaj Çevirisi</div><div class="list-card-sub">Farklı dillerdeki sohbet mesajlarını çevir</div></div>
+        <button class="${prefs.autoTranslate ? 'btn-primary' : 'btn-secondary'}" style="padding:5px 10px;font-size:11px;" onclick="window.updateGlobalPref({ autoTranslate: ${!prefs.autoTranslate} })">${prefs.autoTranslate ? 'Açık' : 'Kapalı'}</button>
+      </div>
+      <div class="list-card" style="padding:9px 11px;">
+        <div><div class="list-card-title" style="font-size:12.5px;">Saat Formatı & Bölge</div><div class="list-card-sub">${window.esc(prefs.timezone || 'UTC')} • ${prefs.clock24h ? '24 saat' : '12 saat'}</div></div>
+        <button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.updateGlobalPref({ clock24h: ${!prefs.clock24h} })">${prefs.clock24h ? '24s' : '12s'}</button>
+      </div>
+      <div class="list-card" style="padding:9px 11px;">
+        <div><div class="list-card-title" style="font-size:12.5px;">Ülke & Dil Görünürlüğü</div><div class="list-card-sub">${prefs.publicRegion !== false ? 'Profilde herkese açık' : 'Gizli (yalnızca sen)'}</div></div>
+        <button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.updateGlobalPref({ publicRegion: ${prefs.publicRegion === false} })">${prefs.publicRegion !== false ? 'Açık' : 'Gizli'}</button>
+      </div>
+    `;
+  } else if (type === 'global_checkout') {
+    const q = window.quoteGlobalPack(window.ui.checkoutPackId || 'lobi_500');
+    const selectedMethod = window.ui.checkoutMethod || q.methods[0];
+    const hist = (window.state.paymentHistory || []).slice(0, 4);
+    body = `
+      <div class="sheet-header"><div class="sheet-title">💳 ${window.esc(window.t('checkout'))}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="list-card" style="flex-direction:column;align-items:stretch;gap:6px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>${q.pack.coins.toLocaleString('tr-TR')} LOBI Coin ${q.pack.bonus ? `(+${q.pack.bonus} Bonus)` : ''}</strong><span>${window.esc(q.displaySubtotal)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);"><span>Vergi (%${Math.round(q.taxRate * 100)})</span><span>${window.esc(q.displayTax)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;color:#fde68a;border-top:1px solid var(--border-subtle);padding-top:6px;"><span>Toplam (${window.esc(q.currency)})</span><span>${window.esc(q.displayTotal)}</span></div>
+      </div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--text-secondary);">Ülkenizde Desteklenen Ödeme Yöntemleri (${window.esc(q.country)})</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${q.methods.map(m => `<button class="${selectedMethod === m ? 'btn-primary' : 'btn-secondary'}" style="justify-content:space-between;padding:9px 12px;font-size:12px;" onclick="window.ui.checkoutMethod='${window.SENTINEL.escAttr(m)}';window.renderOverlays();"><span>${window.esc(m)}</span><span>${selectedMethod === m ? '✓' : ''}</span></button>`).join('')}
+      </div>
+      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Güvenli Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
+      <p style="font-size:10.5px;color:var(--text-muted);text-align:center;">Kart bilgisi saklanmaz. Üretimde imzalı webhook + idempotency + çift taraflı ledger doğrulaması zorunludur.</p>
+      ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Coin</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
+    `;
   } else if (type === 'edit_profile') {
     const me = window.getMe();
     body = `

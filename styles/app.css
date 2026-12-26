@@ -2866,3 +2866,38 @@
   color: #fde68a;
   white-space: nowrap;
 }
+
+/* True RTL Support (Arabic, Persian, Hebrew, Urdu) */
+[dir="rtl"] .app-shell,
+[dir="rtl"] .dm-fullscreen,
+[dir="rtl"] .sheet-card {
+  direction: rtl;
+  text-align: right;
+}
+[dir="rtl"] .topbar-left,
+[dir="rtl"] .topbar-right,
+[dir="rtl"] .list-card-left,
+[dir="rtl"] .sheet-header,
+[dir="rtl"] .dm-fs-header {
+  flex-direction: row-reverse;
+}
+[dir="rtl"] .topbar-back-btn,
+[dir="rtl"] .dm-fs-header .icon-btn[aria-label="Geri dön"] {
+  transform: scaleX(-1);
+}
+[dir="rtl"] .dm-msg-wrap.me {
+  align-items: flex-start;
+}
+[dir="rtl"] .dm-msg-wrap.them {
+  align-items: flex-end;
+}
+[dir="rtl"] .brand-text-stack {
+  align-items: flex-end;
+}
+[dir="rtl"] .pill-tabs {
+  direction: rtl;
+}
+[dir="rtl"] .field label {
+  text-align: right;
+}
+
