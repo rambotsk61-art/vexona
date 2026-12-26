@@ -57,6 +57,25 @@ window.ensureGoldState = function() {
   if (typeof window.state.gold !== 'number') window.state.gold = 500;
   if (!Array.isArray(window.state.ownedRoomBgs)) window.state.ownedRoomBgs = [];
   if (!Array.isArray(window.state.goldLedger)) window.state.goldLedger = [];
+  if (!Array.isArray(window.state.appliedGoldGrants)) window.state.appliedGoldGrants = [];
+  const me = (typeof window.getMe === 'function') ? window.getMe() : null;
+  const grantId = 'grant_vx100101_100k_gold_v1';
+  if (me && me.profileId === 'VX-100101' && !window.state.appliedGoldGrants.includes(grantId)) {
+    const prev = window.state.gold;
+    const next = prev + 100000;
+    window.state.gold = next;
+    window.state.appliedGoldGrants.push(grantId);
+    window.state.goldLedger.unshift({
+      id: 'gtx_' + Date.now(),
+      userId: me.id,
+      type: 'admin_grant',
+      amount: 100000,
+      prevBalance: prev,
+      newBalance: next,
+      refId: 'VX-100101:' + grantId,
+      createdAt: new Date().toISOString(),
+    });
+  }
 };
 
 window.getGoldBalance = function() {

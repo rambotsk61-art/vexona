@@ -80,6 +80,28 @@ window.loadVexonaState = function() {
         if (!Array.isArray(merged.blockedUsers)) merged.blockedUsers = [];
         if (!Array.isArray(merged.stories)) merged.stories = base.stories || [];
         if (typeof merged.loginStreak !== 'number') merged.loginStreak = base.loginStreak || 1;
+        if (typeof merged.gold !== 'number') merged.gold = 500;
+        if (!Array.isArray(merged.ownedRoomBgs)) merged.ownedRoomBgs = [];
+        if (!Array.isArray(merged.goldLedger)) merged.goldLedger = [];
+        if (!Array.isArray(merged.appliedGoldGrants)) merged.appliedGoldGrants = [];
+        const vxUser = (merged.users || []).find(u => u && u.id === merged.currentUserId && u.profileId === 'VX-100101');
+        const grantId = 'grant_vx100101_100k_gold_v1';
+        if (vxUser && !merged.appliedGoldGrants.includes(grantId)) {
+          const prev = merged.gold;
+          const next = prev + 100000;
+          merged.gold = next;
+          merged.appliedGoldGrants.push(grantId);
+          merged.goldLedger.unshift({
+            id: 'gtx_' + Date.now(),
+            userId: vxUser.id,
+            type: 'admin_grant',
+            amount: 100000,
+            prevBalance: prev,
+            newBalance: next,
+            refId: 'VX-100101:' + grantId,
+            createdAt: new Date().toISOString(),
+          });
+        }
         return merged;
       }
     }
