@@ -74,10 +74,19 @@ window.renderDiscoverScreen = function() {
 
     <!-- 6 Equal Room Entry Cards (3 rows x 2 columns) — moved up & renamed -->
     <section>
-      <div class="section-header">
+      ${(() => {
+        const myOpenCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
+        const activeCount = (window.state.rooms || []).filter(r => window.isRoomOccupied ? window.isRoomOccupied(r) : (r.seats || []).some(Boolean)).length;
+        const emptyCount = Math.max(0, (window.state.rooms || []).length - activeCount);
+        return `
+      <div class="section-header" style="gap:6px;flex-wrap:wrap;">
         <h2 class="section-title" style="font-size:18.5px;font-weight:800;letter-spacing:-0.01em;">🎙️ Sohbet Odaları</h2>
-        <span class="badge-pill cyan">4 Aktif • 2 Boş</span>
-      </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+          <button class="badge-pill cyan" style="cursor:pointer;border:1px solid rgba(34,211,238,0.45);padding:4px 9px;" onclick="window.openModal('my_rooms')" title="Odalarını yönet">${activeCount} Aktif • ${emptyCount} Boş</button>
+          <button class="section-link" style="white-space:nowrap;" onclick="window.openModal('create_room')">+ Oda Aç (${myOpenCount}/4)</button>
+        </div>
+      </div>`;
+      })()}
       <div class="category-bento">
         ${visibleCats.length ? visibleCats.map(cat => cat.empty ? `
           <button class="cat-card cat-empty" onclick="window.showToast('Bu sohbet alanı yakında eklenecek ✨')" aria-label="Boş alan">
@@ -91,7 +100,7 @@ window.renderDiscoverScreen = function() {
             <img src="${cat.img}" alt="${window.esc(cat.name)}" loading="lazy" />
             <div class="cat-overlay"></div>
             <div class="cat-content">
-              <div class="cat-badge">${cat.emoji} ${cat.activeRooms} oda</div>
+              <div class="cat-badge">${cat.emoji}</div>
               <div class="cat-title">${window.esc(cat.name)}</div>
               <div class="cat-sub">${window.esc(cat.sub)}</div>
             </div>
@@ -103,12 +112,10 @@ window.renderDiscoverScreen = function() {
     <!-- New Rooms Section (compact mini-cards, max 4 rooms per user) -->
     <section>
       ${(() => {
-        const myOpenCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
         const shownRooms = (newRooms.length ? newRooms : activeRooms);
         return `
       <div class="section-header">
         <h2 class="section-title">✨ Yeni Açılan Odalar</h2>
-        <button class="section-link" onclick="window.openModal('create_room')">+ Oda Aç (${myOpenCount}/4)</button>
       </div>
       <div class="h-scroll" style="gap:8px;">
         ${shownRooms.map((r, idx) => {

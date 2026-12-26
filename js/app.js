@@ -366,6 +366,7 @@ window.joinVoiceRoom = function(roomId, bypassed = false) {
     window.ui.roomOrigin = captureNavSnapshot();
   }
   window.ui.activeRoomId = room.id;
+  room.emptySince = null;
   room.audienceIds = room.audienceIds || [];
   const seated = room.seats.some(s => s && s.userId === me.id);
   if (!seated && !room.audienceIds.includes(me.id)) {
@@ -405,18 +406,50 @@ window.verifyRoomPassword = async function(roomId) {
   }
 };
 
+window.ROOM_EMPTY_TTL_MS = 24 * 60 * 60 * 1000;
+
+window.isRoomOccupied = function(r) {
+  if (!r || typeof r !== 'object') return false;
+  const seated = Array.isArray(r.seats) && r.seats.some(Boolean);
+  const audience = Array.isArray(r.audienceIds) && r.audienceIds.length > 0;
+  return seated || audience;
+};
+
 window.pruneEmptyRooms = function() {
   if (!Array.isArray(window.state.rooms)) return;
+  const now = Date.now();
   const before = window.state.rooms.length;
   window.state.rooms = window.state.rooms.filter(r => {
     if (!r || typeof r !== 'object') return false;
-    const seated = Array.isArray(r.seats) && r.seats.some(Boolean);
-    const audience = Array.isArray(r.audienceIds) && r.audienceIds.length > 0;
-    return seated || audience;
+    if (window.isRoomOccupied(r)) {
+      r.emptySince = null;
+      return true;
+    }
+    if (typeof r.emptySince !== 'number') {
+      r.emptySince = now;
+      return true;
+    }
+    return (now - r.emptySince) < window.ROOM_EMPTY_TTL_MS;
   });
   if (window.state.rooms.length < before && window.ui.activeRoomId && !window.state.rooms.some(r => r.id === window.ui.activeRoomId)) {
     window.ui.activeRoomId = null;
   }
+};
+
+window.deleteOwnRoom = function(roomId) {
+  const me = window.getMe();
+  const target = (window.state.rooms || []).find(r => r.id === roomId);
+  if (!target) return;
+  if (target.ownerId !== me.id && me.role !== 'admin') {
+    window.showToast('Bu odayı yalnızca oda sahibi silebilir.');
+    return;
+  }
+  window.state.rooms = window.state.rooms.filter(r => r.id !== roomId);
+  if (window.ui.activeRoomId === roomId) window.ui.activeRoomId = null;
+  window.saveVexonaState();
+  window.vibrateTap?.(12);
+  window.renderApp();
+  window.showToast('🗑️ Oda kapatıldı ve silindi. Yeni oda açabilirsin.');
 };
 
 window.leaveVoiceRoom = function() {

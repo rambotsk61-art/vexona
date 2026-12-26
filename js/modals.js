@@ -216,6 +216,68 @@ window.renderActiveModal = function(modal) {
           ${matchingRooms.map(r => `<div class="list-card" style="cursor:pointer;" onclick="window.closeModal();window.joinVoiceRoom('${r.id}')"><div><div class="list-card-title">${window.esc(r.name)}</div><div class="list-card-sub">${r.seats.filter(Boolean).length}/${r.maxUsers} kişi</div></div><span style="color:var(--accent-cyan);font-weight:700;">Katıl →</span></div>`).join('')}
         </div>` : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">İlk odayı sen kurabilir veya genel eşleşmeyi başlatabilirsin!</span></div>`}
     `;
+  } else if (type === 'my_rooms') {
+    const me = window.getMe();
+    const filter = window.ui.myRoomsFilter || 'all';
+    const allRooms = window.state.rooms || [];
+    const myRooms = allRooms.filter(r => r && r.ownerId === me.id);
+    const otherRooms = allRooms.filter(r => r && r.ownerId !== me.id);
+    const isOcc = r => window.isRoomOccupied ? window.isRoomOccupied(r) : ((r.seats || []).some(Boolean) || (r.audienceIds || []).length > 0);
+    const filterFn = r => filter === 'active' ? isOcc(r) : filter === 'empty' ? !isOcc(r) : true;
+    const renderRoomItem = (r, canDelete) => {
+      const occ = isOcc(r);
+      const count = ((r.seats || []).filter(Boolean).length) + ((r.audienceIds || []).length);
+      let statusTxt = occ ? `🟢 Aktif (${count} kişi)` : '⚪ Boş';
+      if (!occ && typeof r.emptySince === 'number') {
+        const hrsLeft = Math.max(0, Math.ceil(((24 * 60 * 60 * 1000) - (Date.now() - r.emptySince)) / (60 * 60 * 1000)));
+        statusTxt = `⚪ Boş • ${hrsLeft}s içinde silinir`;
+      }
+      return `
+      <div class="list-card" style="gap:8px;align-items:center;">
+        <div class="list-card-left" style="min-width:0;cursor:pointer;" onclick="window.closeModal();window.joinVoiceRoom('${r.id}')">
+          <img src="${r.cover}" alt="" style="width:42px;height:42px;border-radius:10px;object-fit:cover;flex-shrink:0;" />
+          <div style="min-width:0;">
+            <div class="list-card-title" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(r.name)}</div>
+            <div class="list-card-sub" style="font-size:10.5px;">${statusTxt}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button class="btn-primary" style="padding:5px 9px;font-size:10.5px;" onclick="window.closeModal();window.joinVoiceRoom('${r.id}')">Git</button>
+          ${canDelete ? `<button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;color:#fda4af;border-color:rgba(244,63,94,0.45);" onclick="window.deleteOwnRoom('${r.id}')">Sil</button>` : ''}
+        </div>
+      </div>`;
+    };
+    const shownMine = myRooms.filter(filterFn);
+    const shownOthers = otherRooms.filter(filterFn);
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    return `
+    <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Odalarımı Yönet">
+      <div class="lb-fs-body">
+        <div class="sheet-header">
+          <div class="sheet-title">🎙️ Oda Yönetimi (${myRooms.length}/4)</div>
+          <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+        </div>
+        <div class="exchange-disclaimer" style="font-size:11px;">
+          Her kullanıcı en fazla 4 oda açabilir (toplam oda sayısında sınır yoktur). Odanı kapattığında yeni oda açabilirsin. Boş kalan odalar 24 saat sonra otomatik kapanıp silinir.
+        </div>
+        <div class="pill-tabs" style="margin-bottom:4px;">
+          <button class="pill-tab ${filter==='all'?'active':''}" onclick="window.ui.myRoomsFilter='all';window.renderOverlays();">Tümü (${allRooms.length})</button>
+          <button class="pill-tab ${filter==='active'?'active':''}" onclick="window.ui.myRoomsFilter='active';window.renderOverlays();">Aktif (${allRooms.filter(isOcc).length})</button>
+          <button class="pill-tab ${filter==='empty'?'active':''}" onclick="window.ui.myRoomsFilter='empty';window.renderOverlays();">Boş (${allRooms.filter(r=>!isOcc(r)).length})</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="lb-section-lbl">Açtığım Odalar (${myRooms.length}/4)</span>
+          <button class="btn-primary" style="padding:5px 10px;font-size:11px;" onclick="window.openModal('create_room')">+ Oda Aç</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${shownMine.length ? shownMine.map(r => renderRoomItem(r, true)).join('') : `<div class="list-card" style="font-size:12px;color:var(--text-secondary);">Bu filtrede açtığın oda yok.</div>`}
+        </div>
+        <div class="lb-section-lbl" style="margin-top:6px;">Diğer Odalar (${shownOthers.length})</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${shownOthers.length ? shownOthers.map(r => renderRoomItem(r, me.role === 'admin')).join('') : `<div class="list-card" style="font-size:12px;color:var(--text-secondary);">Bu filtrede başka oda yok.</div>`}
+        </div>
+      </div>
+    </div>`;
   } else if (type === 'create_room') {
     const defCat = payload || 'battle_arena';
     const me = window.getMe();

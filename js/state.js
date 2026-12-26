@@ -44,16 +44,19 @@ window.loadVexonaState = function() {
         }
         if (!Array.isArray(merged.rooms)) merged.rooms = base.rooms;
         else {
+          const EMPTY_TTL_MS = 24 * 60 * 60 * 1000;
+          const now = Date.now();
           merged.rooms = merged.rooms.map(r => {
             if (!r || typeof r !== 'object') return r;
             const seats = Array.isArray(r.seats) ? r.seats.slice() : [];
             while (seats.length < 12) seats.push(null);
-            return { ...r, maxUsers: Math.max(12, r.maxUsers || 12), seats };
+            const occupied = seats.some(Boolean) || (Array.isArray(r.audienceIds) && r.audienceIds.length > 0);
+            const emptySince = occupied ? null : (typeof r.emptySince === 'number' ? r.emptySince : now);
+            return { ...r, maxUsers: Math.max(12, r.maxUsers || 12), seats, emptySince };
           }).filter(r => {
             if (!r || typeof r !== 'object') return false;
-            const seated = Array.isArray(r.seats) && r.seats.some(Boolean);
-            const audience = Array.isArray(r.audienceIds) && r.audienceIds.length > 0;
-            return seated || audience;
+            if (!r.emptySince) return true;
+            return (now - r.emptySince) < EMPTY_TTL_MS;
           });
         }
         if (!Array.isArray(merged.posts)) merged.posts = base.posts;
