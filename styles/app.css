@@ -2277,10 +2277,14 @@
 }
 .gift-hero-icon { font-size: 68px; line-height: 1; animation: vxGiftPop 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
 .gift-particles { position: absolute; inset: -16px; display: flex; justify-content: space-between; font-size: 20px; pointer-events: none; animation: vxFloat 1.1s ease-in-out infinite; }
-.fx-phoenix .gift-ring { border-color: #fb7185; box-shadow: 0 0 36px rgba(251, 113, 133, 0.7); }
-.fx-crown .gift-ring { border-color: #fbbf24; box-shadow: 0 0 42px rgba(251, 191, 36, 0.8); }
-.fx-galaxy .gift-ring { border-color: #22e6ff; box-shadow: 0 0 48px rgba(167, 139, 250, 0.9); }
-.fx-aurora .gift-ring { border-color: #10f0a4; box-shadow: 0 0 42px rgba(16, 240, 164, 0.8); }
+.fx-phoenix .gift-ring, .fx-fireworks .gift-ring, .fx-rocket .gift-ring { border-color: #fb7185; box-shadow: 0 0 38px rgba(251, 113, 133, 0.78); }
+.fx-crown .gift-ring, .fx-trophy .gift-ring, .fx-castle .gift-ring { border-color: #fbbf24; box-shadow: 0 0 46px rgba(251, 191, 36, 0.88); }
+.fx-galaxy .gift-ring, .fx-yacht .gift-ring, .fx-sportscar .gift-ring { border-color: #22e6ff; box-shadow: 0 0 50px rgba(167, 139, 250, 0.92); }
+.fx-aurora .gift-ring, .fx-shield .gift-ring, .fx-sword .gift-ring { border-color: #10f0a4; box-shadow: 0 0 42px rgba(16, 240, 164, 0.82); }
+.fx-heart .gift-ring, .fx-rose .gift-ring, .fx-ring .gift-ring { border-color: #f472b6; box-shadow: 0 0 36px rgba(244, 114, 182, 0.78); }
+.store-card.gift-card-tier-efsanevi { border-color: rgba(251, 191, 36, 0.55); background: linear-gradient(155deg, rgba(245, 158, 11, 0.14), rgba(167, 139, 250, 0.16)); }
+.store-card.gift-card-tier-luks { border-color: rgba(244, 114, 182, 0.45); }
+.store-card.gift-card-tier-oyun { border-color: rgba(34, 230, 255, 0.35); }
 @keyframes vxGiftRing { 0% { transform: scale(0.7); opacity: 0.95; } 100% { transform: scale(2.4); opacity: 0; } }
 @keyframes vxGiftPop { 0% { transform: scale(0.2) rotate(-18deg); } 65% { transform: scale(1.18) rotate(6deg); } 100% { transform: scale(1) rotate(0); } }
 

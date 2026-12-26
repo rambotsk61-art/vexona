@@ -291,12 +291,12 @@ window.renderActiveModal = function(modal) {
       <div class="field"><label>Alıcı</label>
         <select id="gift-target">${targets.map(u => `<option value="${u.id}">${window.esc(u.name)} (${window.esc(u.username)})</option>`).join('')}</select>
       </div>
-      <div class="grid-3">
+      <div class="grid-3" style="max-height:280px;overflow-y:auto;padding-right:2px;">
         ${window.VEXONA_GIFTS.map(g => `
-          <button class="store-card" style="cursor:pointer;${g.id === giftId ? 'border-color:var(--accent-amber);' : ''}" onclick="window.sendGift('${g.id}', document.getElementById('gift-target').value, '${roomId || ''}')">
+          <button class="store-card gift-card-tier-${window.esc(g.cat || 'klasik')}" style="cursor:pointer;${g.id === giftId ? 'border-color:var(--accent-amber);' : ''}" onclick="window.sendGift('${g.id}', document.getElementById('gift-target').value, '${roomId || ''}')">
             <div style="font-size:28px;">${g.icon}</div>
-            <div style="font-size:10.5px;font-weight:700;">${window.esc(g.name)}</div>
-            <div class="store-price-tag">${window.VEXONA_ICONS.orb(11)} ${g.cost}</div>
+            <div style="font-size:10px;font-weight:700;">${window.esc(g.name)}</div>
+            <div class="store-price-tag">${window.VEXONA_ICONS.orb(11)} ${g.cost.toLocaleString('tr-TR')}</div>
           </button>
         `).join('')}
       </div>

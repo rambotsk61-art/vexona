@@ -17,13 +17,49 @@ window.VEXONA_ORB_PACKS = [
   { id: 'pack_event', name: 'Özel Etkinlik', orbs: 15000, bonus: '+5000 Bonus', price: '₺899,99', tag: 'Sınırlı' }
 ];
 
+window.VEXONA_GIFT_CATS = [
+  { id: 'all', name: 'Tümü', icon: '🎁' },
+  { id: 'klasik', name: 'Klasik', icon: '💖' },
+  { id: 'eglence', name: 'Eğlence', icon: '🎉' },
+  { id: 'oyun', name: 'Oyun', icon: '🎮' },
+  { id: 'luks', name: 'Lüks', icon: '👑' },
+  { id: 'efsanevi', name: 'Efsanevi', icon: '🪐' }
+];
+
 window.VEXONA_GIFTS = [
-  { id: 'g_spark', name: 'Neon Kıvılcım', icon: '✨', cost: 50, popularity: 120, protection: 30, desc: 'Odaya mavi-mor ışık saçar' },
-  { id: 'g_comet', name: 'Yıldız Kuyruğu', icon: '☄️', cost: 150, popularity: 380, protection: 90, desc: 'Kayan yıldız efekti başlatır' },
-  { id: 'g_phoenix', name: 'Aether Anka', icon: '🔥', cost: 400, popularity: 1100, protection: 300, desc: 'Altın alev patlaması' },
-  { id: 'g_crown', name: 'Kristal Taç', icon: '👑', cost: 800, popularity: 2400, protection: 650, desc: 'Kraliyet kutlama animasyonu' },
-  { id: 'g_galaxy', name: 'Vexona Galaksisi', icon: '🪐', cost: 1500, popularity: 5000, protection: 1500, desc: 'Efsanevi galaksi geçişi' },
-  { id: 'g_aurora', name: 'Kutup Işıkları', icon: '🌌', cost: 250, popularity: 620, protection: 180, desc: 'Sezonluk aurora dalgası' }
+  /* Klasik & Hızlı (10 - 120 Orb) */
+  { id: 'g_rose', cat: 'klasik', tier: 'Klasik', name: 'Neon Gül', icon: '🌹', cost: 10, popularity: 25, protection: 6, desc: 'Zarif neon gül gönderir' },
+  { id: 'g_coffee', cat: 'klasik', tier: 'Klasik', name: 'Gece Kahvesi', icon: '☕', cost: 20, popularity: 50, protection: 12, desc: 'Sohbete sıcak bir mola' },
+  { id: 'g_heart', cat: 'klasik', tier: 'Klasik', name: 'Kalp Yağmuru', icon: '💖', cost: 35, popularity: 85, protection: 20, desc: 'Ekrana pembe kalpler yayar' },
+  { id: 'g_spark', cat: 'klasik', tier: 'Klasik', name: 'Neon Kıvılcım', icon: '✨', cost: 50, popularity: 120, protection: 30, desc: 'Odaya mavi-mor ışık saçar' },
+  { id: 'g_star', cat: 'klasik', tier: 'Klasik', name: 'Parlak Yıldız', icon: '⭐', cost: 80, popularity: 200, protection: 50, desc: 'Altın yıldız parıltısı' },
+  { id: 'g_applause', cat: 'klasik', tier: 'Klasik', name: 'Altın Alkış', icon: '👏', cost: 120, popularity: 300, protection: 75, desc: 'Güçlü destek alkışı' },
+
+  /* Eğlence & Parti (150 - 350 Orb) */
+  { id: 'g_comet', cat: 'eglence', tier: 'Eğlence', name: 'Yıldız Kuyruğu', icon: '☄️', cost: 150, popularity: 380, protection: 90, desc: 'Kayan yıldız efekti başlatır' },
+  { id: 'g_balloon', cat: 'eglence', tier: 'Eğlence', name: 'Parti Balonu', icon: '🎈', cost: 180, popularity: 450, protection: 110, desc: 'Renkli balon kutlaması' },
+  { id: 'g_headphones', cat: 'eglence', tier: 'Eğlence', name: 'Lo-Fi Kulaklık', icon: '🎧', cost: 220, popularity: 560, protection: 140, desc: 'Ritim & müzik enerjisi' },
+  { id: 'g_aurora', cat: 'eglence', tier: 'Eğlence', name: 'Kutup Işıkları', icon: '🌌', cost: 250, popularity: 620, protection: 180, desc: 'Sezonluk aurora dalgası' },
+  { id: 'g_cake', cat: 'eglence', tier: 'Eğlence', name: 'Kutlama Pastası', icon: '🎂', cost: 300, popularity: 780, protection: 210, desc: 'Özel gün kutlama pastası' },
+  { id: 'g_fireworks', cat: 'eglence', tier: 'Eğlence', name: 'Havai Fişek', icon: '🎆', cost: 350, popularity: 920, protection: 250, desc: 'Geceyi aydınlatan patlama' },
+
+  /* Oyun & Rekabet (200 - 700 Orb) */
+  { id: 'g_gamepad', cat: 'oyun', tier: 'Oyun', name: 'Pro Kontrolcü', icon: '🎮', cost: 200, popularity: 520, protection: 130, desc: 'Oyuncu ruhuna selam' },
+  { id: 'g_shield', cat: 'oyun', tier: 'Oyun', name: 'Aether Kalkanı', icon: '🛡️', cost: 280, popularity: 640, protection: 420, desc: 'Ekstra koruma puanı bonusu' },
+  { id: 'g_sword', cat: 'oyun', tier: 'Oyun', name: 'Kristal Kılıç', icon: '⚔️', cost: 450, popularity: 1200, protection: 320, desc: 'Turnuva savaşçı hediyesi' },
+  { id: 'g_trophy', cat: 'oyun', tier: 'Oyun', name: 'Şampiyon Kupası', icon: '🏆', cost: 700, popularity: 2050, protection: 540, desc: 'Birincilik zafer kupası' },
+
+  /* Lüks & VIP (400 - 1200 Orb) */
+  { id: 'g_phoenix', cat: 'luks', tier: 'Lüks', name: 'Aether Anka', icon: '🔥', cost: 400, popularity: 1100, protection: 300, desc: 'Altın alev patlaması' },
+  { id: 'g_ring', cat: 'luks', tier: 'Lüks', name: 'Elmas Yüzük', icon: '💍', cost: 550, popularity: 1580, protection: 410, desc: 'Özel kristal parıltısı' },
+  { id: 'g_crown', cat: 'luks', tier: 'Lüks', name: 'Kristal Taç', icon: '👑', cost: 800, popularity: 2400, protection: 650, desc: 'Kraliyet kutlama animasyonu' },
+  { id: 'g_sportscar', cat: 'luks', tier: 'Lüks', name: 'Neon Süper Araba', icon: '🏎️', cost: 1200, popularity: 3800, protection: 1050, desc: 'Turbo hız şovu efekti' },
+
+  /* Efsanevi (1500 - 5000 Orb) */
+  { id: 'g_galaxy', cat: 'efsanevi', tier: 'Efsanevi', name: 'Vexona Galaksisi', icon: '🪐', cost: 1500, popularity: 5000, protection: 1500, desc: 'Efsanevi galaksi geçişi' },
+  { id: 'g_yacht', cat: 'efsanevi', tier: 'Efsanevi', name: 'Yıldız Yatı', icon: '🛥️', cost: 2200, popularity: 7400, protection: 2200, desc: 'VIP okyanus kutlaması' },
+  { id: 'g_rocket', cat: 'efsanevi', tier: 'Efsanevi', name: 'Kuantum Roket', icon: '🚀', cost: 3500, popularity: 12000, protection: 3600, desc: 'Uzaya fırlatma efekti' },
+  { id: 'g_castle', cat: 'efsanevi', tier: 'Efsanevi', name: 'Astral Şato', icon: '🏰', cost: 5000, popularity: 18000, protection: 5500, desc: 'En nadir kraliyet şatosu' }
 ];
 
 window.VEXONA_STORE_ITEMS = [

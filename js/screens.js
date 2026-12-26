@@ -446,19 +446,28 @@ window.renderStoreScreen = function() {
         `).join('')}
         <p style="font-size:11px;color:var(--text-muted);text-align:center;">Demo ortamı: Satın alma işlemleri sunucu doğrulama akışını simüle ederek bakiyeye anında eklenir.</p>
       </div>
-    ` : tab === 'gifts' ? `
-      <div class="grid-2">
-        ${window.VEXONA_GIFTS.map(g => `
-          <div class="store-card">
-            <div style="font-size:36px;line-height:1.1;filter:drop-shadow(0 0 12px rgba(251,191,36,0.45));">${g.icon}</div>
-            <div style="font-weight:700;font-size:13px;">${window.esc(g.name)}</div>
-            <div style="font-size:11px;color:var(--text-secondary);">${window.esc(g.desc)}</div>
-            <div class="store-price-tag">${window.VEXONA_ICONS.orb(13)} ${g.cost}</div>
-            <button class="btn-primary" style="width:100%;padding:6px 10px;font-size:11.5px;margin-top:4px;" onclick="window.openSendGiftModal('${g.id}')">Hediye Gönder</button>
-          </div>
-        `).join('')}
+    ` : tab === 'gifts' ? (() => {
+      const gf = window.ui.giftCatFilter || 'all';
+      const filteredGifts = gf === 'all' ? window.VEXONA_GIFTS : window.VEXONA_GIFTS.filter(g => g.cat === gf);
+      return `
+      <div class="pill-tabs" style="margin-bottom:2px;">
+        ${(window.VEXONA_GIFT_CATS || []).map(c => `<button class="pill-tab ${gf === c.id ? 'active' : ''}" onclick="window.setGiftCatFilter('${c.id}')">${c.icon} ${window.esc(c.name)}</button>`).join('')}
       </div>
-    ` : tab === 'avatar' ? `
+      <div class="grid-2">
+        ${filteredGifts.map(g => {
+          const tierCls = g.cat === 'efsanevi' ? 'amber' : g.cat === 'luks' ? 'rose' : g.cat === 'oyun' ? 'cyan' : g.cat === 'eglence' ? 'emerald' : '';
+          return `
+          <div class="store-card gift-card-tier-${window.esc(g.cat || 'klasik')}">
+            ${g.tier ? `<span class="badge-pill ${tierCls}" style="position:absolute;top:7px;right:7px;font-size:9px;">${window.esc(g.tier)}</span>` : ''}
+            <div style="font-size:36px;line-height:1.1;margin-top:4px;filter:drop-shadow(0 0 12px rgba(251,191,36,0.45));">${g.icon}</div>
+            <div style="font-weight:700;font-size:13px;">${window.esc(g.name)}</div>
+            <div style="font-size:10.5px;color:var(--text-secondary);">${window.esc(g.desc)}</div>
+            <div class="store-price-tag">${window.VEXONA_ICONS.orb(13)} ${g.cost.toLocaleString('tr-TR')}</div>
+            <button class="btn-primary" style="width:100%;padding:6px 10px;font-size:11.5px;margin-top:4px;" onclick="window.openSendGiftModal('${g.id}')">Hediye Gönder</button>
+          </div>`;
+        }).join('')}
+      </div>`;
+    })() : tab === 'avatar' ? `
       <div class="grid-2">
         ${window.VEXONA_STORE_ITEMS.map(it => {
           const owned = (me.inventory || []).includes(it.id);
