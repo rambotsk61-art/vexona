@@ -180,10 +180,7 @@ window.renderDiscoverScreen = function() {
     </section>
 
     <!-- Footer shortcuts -->
-    <section style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      <button class="list-card" style="justify-content:center;gap:8px;cursor:pointer;" onclick="window.openModal('quests')">
-        <span>🎯</span><span style="font-weight:700;font-size:12.5px;">Günlük Görevler</span>
-      </button>
+    <section style="display:grid;grid-template-columns:1fr;gap:10px;">
       <button class="list-card" style="justify-content:center;gap:8px;cursor:pointer;" onclick="window.openModal('admin')">
         <span>🛡️</span><span style="font-weight:700;font-size:12.5px;">Yönetici Paneli</span>
       </button>
