@@ -126,38 +126,32 @@ window.renderDiscoverScreen = function() {
       </div>
     </section>
 
-    <!-- Active Voice Chat Rooms -->
-    <section>
-      <div class="section-header">
-        <h2 class="section-title">🎙️ En Aktif Sesli Odalar</h2>
-        <button class="section-link" onclick="window.openModal('create_room')">+ Oda Aç</button>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        ${activeRooms.map(room => window.renderRoomCard(room)).join('')}
-      </div>
-    </section>
-
-    <!-- New Rooms Strip -->
-    ${newRooms.length ? `
+    <!-- New Rooms Section (only room list on Discover) -->
     <section>
       <div class="section-header">
         <h2 class="section-title">✨ Yeni Açılan Odalar</h2>
+        <button class="section-link" onclick="window.openModal('create_room')">+ Oda Aç</button>
       </div>
       <div class="h-scroll">
-        ${newRooms.map(r => `
-          <div class="room-card" style="min-width:228px;scroll-snap-align:start;" onclick="window.joinVoiceRoom('${r.id}')">
-            <div class="room-card-cover" style="height:74px;">
+        ${(newRooms.length ? newRooms : activeRooms).map(r => {
+          const owner = window.getUser(r.ownerId);
+          return `
+          <div class="room-card" style="min-width:236px;scroll-snap-align:start;" onclick="window.joinVoiceRoom('${r.id}')">
+            <div class="room-card-cover" style="height:78px;">
               <img src="${r.cover}" alt="${window.esc(r.name)}" />
-              <span class="room-live-tag" style="background:rgba(16,185,129,0.9);">YENİ</span>
+              <span class="room-live-tag" style="background:rgba(16,185,129,0.92);">YENİ</span>
             </div>
-            <div class="room-card-body">
-              <div class="room-title" style="font-size:13px;">${window.esc(r.name)}</div>
-              <div class="room-desc">${window.esc(r.desc)}</div>
+            <div class="room-card-body" style="gap:6px;">
+              <div class="room-title" style="font-size:13.5px;">${window.esc(r.name)}</div>
+              <div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-secondary);">
+                ${window.renderUserAvatar(owner, 20, false)}
+                <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Açan: <strong style="color:#fff;">${window.esc(owner?.name || 'Kullanıcı')}</strong></span>
+              </div>
             </div>
-          </div>
-        `).join('')}
+          </div>`;
+        }).join('') || `<div class="list-card" style="min-width:100%;font-size:12px;color:var(--text-secondary);">Henüz yeni açılan oda yok. İlk odayı sen aç!</div>`}
       </div>
-    </section>` : ''}
+    </section>
 
     <!-- Recommended Friends -->
     <section>
