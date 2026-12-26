@@ -683,6 +683,79 @@ window.toggleRoomSpeaker = function() {
   window.showToast(window.ui.roomSpeakerMuted ? '🎧 Oda sesleri kapatıldı (duymuyorsun)' : '🎧 Oda sesleri açıldı');
 };
 
+window.rollRoomDice = function(roomId) {
+  const room = (window.state.rooms || []).find(r => r.id === roomId);
+  if (!room) return;
+  const me = window.getMe();
+  const diceFaces = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  const secureRand = () => {
+    const buf = new Uint32Array(1);
+    (window.crypto || globalThis.crypto).getRandomValues(buf);
+    return (buf[0] % 6) + 1;
+  };
+  const finalVal = secureRand();
+  const finalFace = diceFaces[finalVal - 1];
+  const mySeatIdx = (room.seats || []).findIndex(s => s && s.userId === me.id);
+  window.ui.emojiPickerOpen = false;
+  window.vibrateTap?.(16);
+
+  // Add result to room mini chat
+  room.messages.push({ id: 'dice_' + Date.now(), type: 'system', text: `🎲 ${me.name} zar attı: ${finalFace} ${finalVal}` });
+  window.saveVexonaState();
+  window.renderOverlays();
+
+  const animateBadge = (badgeEl, onDone) => {
+    let ticks = 0;
+    const iv = setInterval(() => {
+      ticks++;
+      if (ticks < 10) {
+        const tmp = secureRand();
+        badgeEl.textContent = diceFaces[tmp - 1];
+      } else {
+        clearInterval(iv);
+        badgeEl.classList.remove('spinning');
+        badgeEl.classList.add('landed');
+        badgeEl.textContent = `${finalFace} ${finalVal}`;
+        setTimeout(() => {
+          badgeEl.remove();
+          if (onDone) onDone();
+        }, 2400);
+      }
+    }, 85);
+  };
+
+  if (mySeatIdx >= 0) {
+    const slot = document.querySelector(`.seat-slot[data-seat-idx="${mySeatIdx}"] .seat-circle`);
+    if (slot) {
+      const old = slot.querySelector('.seat-dice-badge');
+      if (old) old.remove();
+      const badge = document.createElement('span');
+      badge.className = 'seat-dice-badge spinning';
+      badge.textContent = '🎲';
+      slot.appendChild(badge);
+      animateBadge(badge);
+      return;
+    }
+  }
+
+  // Fallback floating dice card over center stage if user is not seated
+  const oldStage = document.getElementById('dice-float-stage');
+  if (oldStage) oldStage.remove();
+  const stage = document.createElement('div');
+  stage.id = 'dice-float-stage';
+  stage.className = 'dice-float-stage';
+  const badge = document.createElement('div');
+  badge.className = 'dice-float-badge spinning';
+  badge.textContent = '🎲';
+  const lbl = document.createElement('div');
+  lbl.className = 'dice-float-lbl';
+  lbl.textContent = me.name;
+  stage.appendChild(badge);
+  stage.appendChild(lbl);
+  document.body.appendChild(stage);
+  animateBadge(badge, () => stage.remove());
+};
+
 window.toggleDmEmoji = function() {
   window.ui.dmEmojiOpen = !window.ui.dmEmojiOpen;
   if (window.ui.dmEmojiOpen) window.ui.dmGiftOpen = false;
