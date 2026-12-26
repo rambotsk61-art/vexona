@@ -150,6 +150,12 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     return { ok: true, user, session, claims: verified.payload };
   }
 
+  let dummyPasswordHashPromise = null;
+  const getDummyPasswordHash = () => {
+    if (!dummyPasswordHashPromise) dummyPasswordHashPromise = hashPassword('vexona-dummy-timing-guard');
+    return dummyPasswordHashPromise;
+  };
+
   const server = http.createServer(async (req, res) => {
     const origin = req.headers.origin;
     applySecurityHeaders(res, origin, config.allowedOrigins);
@@ -163,6 +169,15 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const p = url.pathname;
     const ip = getClientIp(req);
+
+    // CSRF defense-in-depth: reject non-JSON POST bodies (blocks simple HTML form CSRF)
+    if (req.method === 'POST') {
+      const len = Number(req.headers['content-length'] || 0);
+      const ct = String(req.headers['content-type'] || '').toLowerCase();
+      if (len > 0 && !ct.includes('application/json')) {
+        return sendJson(res, 415, { error: 'unsupported_media_type' });
+      }
+    }
 
     // Global per-IP API rate limit
     const globalRl = limiter.check(`api:${ip}`, { max: 120, windowMs: 60_000 });
@@ -256,7 +271,9 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           return sendJson(res, 401, { error: 'invalid_credentials' });
         }
 
-        const ok = user ? await verifyPassword(password, user.passwordHash) : false;
+        const ok = user
+          ? await verifyPassword(password, user.passwordHash)
+          : (await verifyPassword(password, await getDummyPasswordHash()), false);
 
         if (!ok || !user) {
           if (user) {
@@ -655,14 +672,22 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { challenge, rpId: 'vexona.app', timeout: 120000 });
       }
 
-      /* 2. PRIVACY / ACCOUNT DELETION */
+      /* 2. PRIVACY / ACCOUNT DELETION (requires re-auth; purges all keys, devices, media & tokens) */
       if (req.method === 'DELETE' && p === '/api/v1/account') {
         const auth = authenticate(req);
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!verifyReauth(req, auth)) return sendJson(res, 403, { error: 'reauth_required' });
         const uid = auth.user.id;
         for (const s of sessions.values()) if (s.userId === uid) s.revoked = true;
         for (const [email, id] of usersByEmail.entries()) if (id === uid) usersByEmail.delete(email);
         for (const [mid, m] of mediaStore.entries()) if (m.ownerId === uid) mediaStore.delete(mid);
+        for (const [did, d] of e2eeDevices.entries()) if (d.userId === uid) e2eeDevices.delete(did);
+        for (const [aid, a] of encryptedAttachments.entries()) if (a.uploaderId === uid) encryptedAttachments.delete(aid);
+        for (const [cid, c] of passkeys.entries()) if (c.userId === uid) passkeys.delete(cid);
+        for (const [th, rec] of verificationTokens.entries()) if (rec.userId === uid) verificationTokens.delete(th);
+        for (const [th, rec] of resetTokens.entries()) if (rec.userId === uid) resetTokens.delete(th);
+        recoveryCodes.delete(uid);
+        securityNotifications.delete(uid);
         totpUsedSteps.delete(uid);
         usersById.delete(uid);
         audit.log({ eventType: 'ACCOUNT_DELETED', severity: 'INFO', actorId: uid, ip });
@@ -797,6 +822,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         }
         res.statusCode = 200;
         res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('Content-Disposition', 'attachment; filename="encrypted.bin"');
         res.setHeader('X-Ciphertext-SHA256', att.ciphertextSha256);
         res.end(att.ciphertextBuf);
         return;

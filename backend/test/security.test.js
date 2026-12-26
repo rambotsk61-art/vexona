@@ -262,8 +262,16 @@ test('API end-to-end: auth, MFA, refresh rotation & reuse detection, IDOR, E2EE,
     const admDenied = await reqJson(t.base, 'GET', '/api/v1/admin/audit', { token: bobToken });
     assert.equal(admDenied.status, 403);
 
-    // Account deletion (right to erasure)
-    const del = await reqJson(t.base, 'DELETE', '/api/v1/account', { token: eveToken });
+    // Account deletion requires re-authentication (right to erasure)
+    const delNoReauth = await reqJson(t.base, 'DELETE', '/api/v1/account', { token: eveToken });
+    assert.equal(delNoReauth.status, 403);
+    assert.equal(delNoReauth.json.error, 'reauth_required');
+    const eveReauth = await reqJson(t.base, 'POST', '/api/v1/auth/reauth', { token: eveToken, body: { password: 'Eve!Strong2026' } });
+    assert.equal(eveReauth.status, 200);
+    const del = await reqJson(t.base, 'DELETE', '/api/v1/account', {
+      token: eveToken,
+      headers: { 'X-Reauth-Token': eveReauth.json.reauthToken },
+    });
     assert.equal(del.status, 200);
     const afterDel = await reqJson(t.base, 'GET', '/api/v1/auth/sessions', { token: eveToken });
     assert.equal(afterDel.status, 401);
@@ -542,4 +550,27 @@ test('E2EE client Web Crypto helper: ECDH P-256 + HKDF + AES-256-GCM round-trip 
   const res = await globalThis.window.VEXONA_E2EE.runSelfTest();
   assert.equal(res.ok, true);
   assert.equal(res.tamperRejected, true);
+});
+
+test('hardening: CSRF Content-Type guard rejects non-JSON POST and E2EE attachments force download disposition', async () => {
+  const t = await startTestServer();
+  try {
+    const csrfRes = await fetch(`${t.base}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ email: 'a@b.com', password: 'x' }),
+    });
+    assert.equal(csrfRes.status, 415);
+
+    const reg = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'disp@vexona.app', password: 'Disp!Strong2026', displayName: 'Disp' } });
+    assert.equal(reg.status, 201);
+    const tok = (await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'disp@vexona.app', password: 'Disp!Strong2026' } })).json.accessToken;
+    const up = await reqJson(t.base, 'POST', '/api/v1/e2ee/attachments', { token: tok, body: { ciphertextBase64: Buffer.from('cipher1234').toString('base64') } });
+    const dl = await fetch(`${t.base}/api/v1/e2ee/attachments/${up.json.attachmentId}`, { headers: { Authorization: `Bearer ${tok}` } });
+    assert.equal(dl.status, 200);
+    assert.equal(dl.headers.get('content-disposition'), 'attachment; filename="encrypted.bin"');
+    assert.equal(dl.headers.get('x-content-type-options'), 'nosniff');
+  } finally {
+    await t.close();
+  }
 });

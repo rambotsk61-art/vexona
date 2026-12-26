@@ -30,10 +30,19 @@ else
   echo "  OK (no hardcoded secrets found)"
 fi
 
-echo "[4/4] Checking .gitignore protections..."
+echo "[4/5] Checking .gitignore protections..."
 for pat in "android/debug.keystore" "*.apk" "*.idsig"; do
   grep -qF "$pat" .gitignore || { echo "FAIL: .gitignore missing $pat"; FAIL=1; }
 done
+echo "  OK"
+
+echo "[5/5] Checking Android manifest hardening & reverse-tabnabbing..."
+grep -qF 'android:allowBackup="false"' android/AndroidManifest.xml || { echo "FAIL: allowBackup not false"; FAIL=1; }
+grep -qF 'android:usesCleartextTraffic="false"' android/AndroidManifest.xml || { echo "FAIL: usesCleartextTraffic not false"; FAIL=1; }
+if rg -n 'target="_blank"' js/ index.html | grep -v 'rel="noopener'; then
+  echo "FAIL: target=_blank without rel=noopener found"
+  FAIL=1
+fi
 echo "  OK"
 
 if [ "$FAIL" -ne 0 ]; then
