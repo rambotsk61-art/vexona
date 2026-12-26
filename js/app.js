@@ -147,6 +147,8 @@ window.openModal = (type, payload = null) => {
   window.renderOverlays();
 };
 window.closeModal = () => {
+  window.ui.dmEmojiOpen = false;
+  window.ui.dmGiftOpen = false;
   if (window.ui.modal?.type === 'exit_confirm') {
     window.ui.modal = null;
     window.renderOverlays();
@@ -543,7 +545,7 @@ window.buyOrbPack = function(packId) {
   window.showToast(`+${pk.orbs.toLocaleString('tr-TR')} Orb yüklendi!`);
 };
 
-window.sendGift = function(giftId, targetId, roomId = '') {
+window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   const gift = window.VEXONA_GIFTS.find(g => g.id === giftId);
   const me = window.getMe();
   const target = window.getUser(targetId);
@@ -562,14 +564,55 @@ window.sendGift = function(giftId, targetId, roomId = '') {
   window.state.giftHistory.unshift({ id: 'gh_' + Date.now(), from: me.name, to: target.name, name: gift.name, icon: gift.icon, cost: gift.cost, time: 'Şimdi ' + window.nowTime() });
   window.addTx(`${target.name} ← ${gift.name}`, -gift.cost, 'spend');
   window.progressQuest('q3');
+  window.vibrateTap(22);
 
   if (roomId) {
     const r = window.state.rooms.find(x => x.id === roomId);
     if (r) r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: me.name, text: `${target.name} kişisine ${gift.icon} ${gift.name} gönderdi!` });
   }
-  window.closeModal();
+  if (fromDm) {
+    let conv = window.state.conversations.find(c => c.userId === targetId);
+    if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
+    conv.request = false;
+    conv.messages.push({
+      id: 'dmg_' + Date.now(),
+      from: 'me',
+      type: 'gift',
+      giftIcon: gift.icon,
+      giftName: gift.name,
+      cost: gift.cost,
+      text: `${gift.cost} Orb • ${target.name} kişisine gönderildi`,
+      time: window.nowTime()
+    });
+    window.ui.dmGiftOpen = false;
+  } else {
+    window.closeModal();
+  }
   window.renderApp();
   window.triggerGiftAnim(gift, me.name, target.name);
+};
+
+window.toggleDmEmoji = function() {
+  window.ui.dmEmojiOpen = !window.ui.dmEmojiOpen;
+  if (window.ui.dmEmojiOpen) window.ui.dmGiftOpen = false;
+  window.vibrateTap(8);
+  window.renderOverlays();
+};
+window.toggleDmGift = function() {
+  window.ui.dmGiftOpen = !window.ui.dmGiftOpen;
+  if (window.ui.dmGiftOpen) window.ui.dmEmojiOpen = false;
+  window.vibrateTap(8);
+  window.renderOverlays();
+};
+window.sendDirectEmoji = function(targetId, emoji) {
+  let conv = window.state.conversations.find(c => c.userId === targetId);
+  if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
+  conv.request = false;
+  conv.messages.push({ id: 'dme_' + Date.now(), from: 'me', text: emoji, time: window.nowTime() });
+  window.ui.dmEmojiOpen = false;
+  window.vibrateTap(10);
+  window.renderOverlays();
+  window.saveVexonaState();
 };
 
 window.supportUserProtection = function(targetId) {

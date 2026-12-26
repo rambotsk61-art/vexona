@@ -305,46 +305,103 @@ window.renderActiveModal = function(modal) {
   } else if (type === 'direct_chat') {
     const conv = window.state.conversations.find(c => c.userId === payload);
     const u = window.getUser(payload);
+    const me = window.getMe();
     if (conv) conv.unread = 0;
-    body = `
-      <div class="sheet-header">
-        <div class="list-card-left">${window.renderUserAvatar(u, 36, true)}<div><div class="sheet-title" style="font-size:15px;">${window.esc(u.name)}</div><div style="font-size:11px;color:#6ee7b7;">${u.online ? 'Çevrimiçi' : 'Çevrimdışı'}</div></div></div>
-        <div style="display:flex;gap:6px;">
-          <button class="icon-btn" onclick="window.blockUser('${u.id}')" title="Engelle">🚫</button>
-          <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+    const dmEmojis = ['🔥','😂','❤️','💜','👏','😍','🎉','⚡','🎧','👑','🚀','💎','😎','🥳','🤝','✨','😢','😮'];
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    return `
+    <div class="dm-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="${window.esc(u.name)} ile mesajlaşma">
+      <header class="dm-fs-header">
+        <div class="list-card-left" style="min-width:0;gap:10px;">
+          <button class="icon-btn" onclick="window.closeModal()" aria-label="Geri dön" title="Geri">←</button>
+          ${window.renderUserAvatar(u, 40, true)}
+          <div style="min-width:0;">
+            <div style="font-family:var(--font-display);font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(u.name)}</div>
+            <div style="font-size:11px;color:${u.online ? '#6ee7b7' : 'var(--text-muted)'};">${u.online ? '● Çevrimiçi' : '○ Çevrimdışı'}</div>
+          </div>
         </div>
-      </div>
-      <div class="dm-thread" id="dm-scroll">
-        ${(conv?.messages || []).map((m, idx) => {
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="icon-btn" onclick="window.openUserProfileModal('${u.id}')" title="Profili Gör">👤</button>
+          <button class="icon-btn" onclick="window.blockUser('${u.id}')" title="Engelle">🚫</button>
+        </div>
+      </header>
+
+      <div class="dm-fs-thread" id="dm-scroll">
+        ${(conv?.messages || []).length ? (conv.messages).map((m, idx) => {
           const mid = m.id || ('dm_' + idx);
           const isPlaying = window.ui.playingVoiceId === mid;
-          const content = m.type === 'voice'
-            ? `<button class="voice-note-btn ${isPlaying ? 'playing' : ''}" onclick="window.toggleVoiceNote('${window.SENTINEL.escAttr(mid)}')">
+          let content = '';
+          let extraCls = '';
+          if (m.type === 'voice') {
+            content = `<button class="voice-note-btn ${isPlaying ? 'playing' : ''}" onclick="window.toggleVoiceNote('${window.SENTINEL.escAttr(mid)}')">
                 <span class="vn-play">${isPlaying ? '⏸' : '▶'}</span>
                 <span class="vn-wave">${'<span></span>'.repeat(10)}</span>
                 <span class="vn-dur">${window.esc(m.duration || '0:06')}</span>
-              </button>`
-            : window.esc(m.text);
+              </button>`;
+          } else if (m.type === 'gift') {
+            extraCls = ' gift';
+            content = `<div class="dm-gift-bubble">
+                <span class="dm-gift-ico">${m.giftIcon || '🎁'}</span>
+                <div>
+                  <div class="dm-gift-title">${window.esc(m.giftName || 'Dijital Hediye')}</div>
+                  <div class="dm-gift-sub">${window.esc(m.text || '')}</div>
+                </div>
+              </div>`;
+          } else {
+            content = window.esc(m.text);
+          }
           const rxBadge = m.reaction ? `<span class="dm-rx-badge">${window.esc(m.reaction)}</span>` : '';
           return `<div class="dm-msg-wrap ${m.from === 'me' ? 'me' : 'them'}">
-            <div class="dm-msg ${m.from === 'me' ? 'me' : 'them'}">
+            <div class="dm-msg ${m.from === 'me' ? 'me' : 'them'}${extraCls}">
               ${content}
-              <div style="font-size:9.5px;opacity:0.7;margin-top:3px;text-align:right;">${window.esc(m.time || '')}${m.from === 'me' ? ' ✓✓' : ''}</div>
+              <div style="font-size:9.5px;opacity:0.72;margin-top:3px;text-align:right;">${window.esc(m.time || '')}${m.from === 'me' ? ' ✓✓' : ''}</div>
               ${rxBadge}
             </div>
             <div class="dm-quick-rx">
               ${['❤️','😂','🔥','👍'].map(em => `<button onclick="window.reactDirectMessage('${u.id}', ${idx}, '${em}')" title="Tepki ver">${em}</button>`).join('')}
             </div>
           </div>`;
-        }).join('')}
+        }).join('') : `<div style="text-align:center;color:var(--text-muted);font-size:12.5px;margin:auto 0;">İlk mesajı, sesli notu veya hediyeyi sen gönder ✨</div>`}
       </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo simülasyon)">🎙️</button>
-        <input id="dm-input" class="room-chat-input" placeholder="Özel mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
-        <button class="btn-primary" onclick="window.sendDirectMessage('${u.id}')">Gönder</button>
+
+      ${window.ui.dmEmojiOpen ? `
+        <div class="dm-fs-drawer">
+          <div class="dm-fs-drawer-head">
+            <span>😊 Hızlı Emoji Gönder</span>
+            <button style="font-size:12px;color:var(--text-muted);" onclick="window.toggleDmEmoji()">Kapat ✕</button>
+          </div>
+          <div class="dm-fs-emoji-grid">
+            ${dmEmojis.map(em => `<button class="dm-emoji-btn" onclick="window.sendDirectEmoji('${u.id}','${em}')">${em}</button>`).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      ${window.ui.dmGiftOpen ? `
+        <div class="dm-fs-drawer">
+          <div class="dm-fs-drawer-head">
+            <span>🎁 ${window.esc(u.name)} için Hediye Gönder</span>
+            <span style="color:#fde68a;font-size:11.5px;font-weight:700;">${window.VEXONA_ICONS.orb(12)} ${me.orbs.toLocaleString('tr-TR')}</span>
+          </div>
+          <div class="dm-fs-gift-grid">
+            ${window.VEXONA_GIFTS.map(g => `
+              <button class="store-card" style="padding:8px 5px;cursor:pointer;" onclick="window.sendGift('${g.id}','${u.id}','', true)">
+                <div style="font-size:26px;line-height:1.1;">${g.icon}</div>
+                <div style="font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${window.esc(g.name)}</div>
+                <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost}</div>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      <div class="dm-fs-composer">
+        <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo)">🎙️</button>
+        <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
+        <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
+        <input id="dm-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
+        <button class="icon-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendDirectMessage('${u.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
       </div>
-      <div style="font-size:10px;color:var(--text-muted);text-align:center;">Sesli mesaj özelliği bu sürümde istemci tarafı simülasyonudur.</div>
-    `;
+    </div>`;
   } else if (type === 'user_profile') {
     const u = window.getUser(payload);
     const me = window.getMe();
