@@ -183,6 +183,15 @@ window.renderVoiceRoomOverlay = function(roomId) {
       <button class="icon-btn" style="background:${mySeat && mySeat.micOn ? 'rgba(16,185,129,0.22)' : 'rgba(244,63,94,0.2)'};color:${mySeat && mySeat.micOn ? '#6ee7b7' : '#fda4af'};" onclick="window.toggleMyMic('${room.id}')" title="Mikrofon">
         ${mySeat && mySeat.micOn ? window.VEXONA_ICONS.micOn : window.VEXONA_ICONS.micOff}
       </button>
+      <button class="icon-btn" style="background:${window.ui.roomSpeakerMuted ? 'rgba(244,63,94,0.2)' : 'rgba(34,211,238,0.22)'};color:${window.ui.roomSpeakerMuted ? '#fda4af' : '#67e8f9'};" onclick="window.toggleRoomSpeaker()" title="${window.ui.roomSpeakerMuted ? 'Oda Seslerini Aç' : 'Oda Seslerini Kapat'}" aria-label="${window.ui.roomSpeakerMuted ? 'Hoparlörü Aç' : 'Hoparlörü Kapat'}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 14v-2a8 8 0 0 1 16 0v2"/>
+          <rect x="2" y="13" width="4" height="6" rx="1.5"/>
+          <rect x="18" y="13" width="4" height="6" rx="1.5"/>
+          <path d="M18 19a3 3 0 0 1-3 3h-2"/>
+          ${window.ui.roomSpeakerMuted ? '<line x1="3" y1="3" x2="21" y2="21"/>' : ''}
+        </svg>
+      </button>
       ${mySeat ? `<button class="icon-btn" onclick="window.standUpSeat('${room.id}')" title="Koltuktan Kalk">⬆️</button>` : ''}
       <input id="room-chat-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
       <button class="icon-btn" onclick="window.toggleEmojiPicker()" title="Emoji">😊</button>

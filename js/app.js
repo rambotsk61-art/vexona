@@ -673,6 +673,16 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   window.triggerGiftAnim(gift, me.name, target.name);
 };
 
+window.toggleRoomSpeaker = function() {
+  window.ui.roomSpeakerMuted = !window.ui.roomSpeakerMuted;
+  try {
+    document.querySelectorAll('audio').forEach(a => { a.muted = !!window.ui.roomSpeakerMuted; });
+  } catch {}
+  window.vibrateTap?.(10);
+  window.renderOverlays();
+  window.showToast(window.ui.roomSpeakerMuted ? '🎧 Oda sesleri kapatıldı (duymuyorsun)' : '🎧 Oda sesleri açıldı');
+};
+
 window.toggleDmEmoji = function() {
   window.ui.dmEmojiOpen = !window.ui.dmEmojiOpen;
   if (window.ui.dmEmojiOpen) window.ui.dmGiftOpen = false;
