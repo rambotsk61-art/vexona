@@ -390,22 +390,28 @@ window.VEXONA_INITIAL_STATE = {
   ],
   exchangeListings: [
     {
-      id: 'ex1', title: 'Sezon 4 Koleksiyon Paketi — Devredilebilir Skin Seti',
-      category: 'Battle Arena', price: '₺1.450', sellerId: 'u_emir',
-      img: 'assets/battle_arena.jpg', status: 'Onaylı', fav: false,
-      desc: 'Platform koşullarına uygun, yalnızca resmi devir destekli kozmetik paket ilanı.'
+      id: 'ex1', title: 'Battle Royale — Sezon 4 Dolu Hesap',
+      category: 'Battle Royale', price: '₺1.450', sellerId: 'u_emir',
+      img: 'assets/cat_battle_royale.jpg',
+      images: ['assets/cat_battle_royale.jpg', 'assets/battle_arena.jpg', 'assets/tactical_zone.jpg', 'assets/survival_world.jpg'],
+      status: 'Aktif', fav: false,
+      desc: 'İlgilenenler arkadaş ekleyip DM’den yazabilir. Görüşme ve transfer tamamen taraflar arasındadır.'
     },
     {
-      id: 'ex2', title: 'Astral Krallık Özel Lonca & Sunucu Paketi',
-      category: 'Fantasy Kingdom', price: '₺890', sellerId: 'u_mira',
-      img: 'assets/fantasy_kingdom.jpg', status: 'Onaylı', fav: true,
-      desc: 'Oyun içi topluluk yöneticiliği devri, escrow güvenli ödeme destekli.'
+      id: 'ex2', title: 'MOBA Arena — Yüksek Lig Hesap',
+      category: 'MOBA Arena', price: '₺890', sellerId: 'u_mira',
+      img: 'assets/cat_moba_arena.jpg',
+      images: ['assets/cat_moba_arena.jpg', 'assets/moba_universe.jpg'],
+      status: 'Aktif', fav: true,
+      desc: 'Tüm detaylar için DM’den ulaşabilirsiniz. VEXONA yalnızca pano hizmeti sunar.'
     },
     {
-      id: 'ex3', title: 'Gece Otoyolu Turnuva Aracı Koleksiyonu',
-      category: 'Racing Club', price: '₺640', sellerId: 'u_arden',
-      img: 'assets/racing_club.jpg', status: 'Onay Bekliyor', fav: false,
-      desc: 'Yalnızca devredilebilir dijital varlıklar; kimlik doğrulamalı satıcı.'
+      id: 'ex3', title: 'Satranç Kulübü — Koleksiyon Tema Paketi',
+      category: 'Satranç', price: '₺640', sellerId: 'u_arden',
+      img: 'assets/cat_chess.jpg',
+      images: ['assets/cat_chess.jpg'],
+      status: 'Aktif', fav: false,
+      desc: 'Fiyat için DM’den teklif verebilirsiniz. Aracılık/escrow yoktur.'
     }
   ]
 };

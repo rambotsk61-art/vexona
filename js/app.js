@@ -768,19 +768,79 @@ window.updateAvatarCfg = (key, val) => {
   window.renderApp();
 };
 
-/* Game Exchange & Reports & Admin */
-window.toggleFavListing = id => { const x = window.state.exchangeListings.find(l => l.id === id); if (x) { x.fav = !x.fav; window.renderOverlays(); window.saveVexonaState(); } };
+/* Game Exchange Bulletin Board & Reports & Admin */
+window.openExchangeBoard = function() {
+  window.closeAllModals();
+  window.state.activeTab = 'store';
+  window.state.storeTab = 'exchange';
+  window.renderApp();
+  window.scrollActiveTabsIntoView();
+};
+window.handleExchangePhotoPick = async function(file) {
+  if (!file) return;
+  window.ui.exDraftTitle = document.getElementById('ex-title')?.value || window.ui.exDraftTitle || '';
+  window.ui.exDraftPrice = document.getElementById('ex-price')?.value || window.ui.exDraftPrice || '';
+  window.ui.exDraftDesc = document.getElementById('ex-desc')?.value || window.ui.exDraftDesc || '';
+  window.ui.exDraftPhotos = Array.isArray(window.ui.exDraftPhotos) ? window.ui.exDraftPhotos : [];
+  if (window.ui.exDraftPhotos.length >= 4) {
+    window.showToast('En fazla 4 fotoğraf ekleyebilirsin');
+    return;
+  }
+  try {
+    const img = await window.readAndResizeImage(file, 640, 0.78);
+    window.ui.exDraftPhotos.push(img);
+    window.vibrateTap(12);
+    window.renderOverlays();
+    window.showToast(`📷 Fotoğraf eklendi (${window.ui.exDraftPhotos.length}/4)`);
+  } catch (err) {
+    window.showToast('⛔ ' + (err?.message || 'Fotoğraf eklenemedi'));
+  }
+};
+window.removeExchangeDraftPhoto = function(idx) {
+  window.ui.exDraftTitle = document.getElementById('ex-title')?.value || window.ui.exDraftTitle || '';
+  window.ui.exDraftPrice = document.getElementById('ex-price')?.value || window.ui.exDraftPrice || '';
+  window.ui.exDraftDesc = document.getElementById('ex-desc')?.value || window.ui.exDraftDesc || '';
+  if (Array.isArray(window.ui.exDraftPhotos)) {
+    window.ui.exDraftPhotos.splice(idx, 1);
+  }
+  window.renderOverlays();
+};
+window.toggleFavListing = id => {
+  const x = window.state.exchangeListings.find(l => l.id === id);
+  if (x) {
+    x.fav = !x.fav;
+    window.vibrateTap(8);
+    window.renderApp();
+  }
+};
 window.submitExchangeListing = function() {
-  const title = (document.getElementById('ex-title')?.value || '').trim();
-  const category = document.getElementById('ex-cat')?.value || 'Battle Arena';
-  const price = (document.getElementById('ex-price')?.value || '').trim() || '₺500';
-  const desc = (document.getElementById('ex-desc')?.value || '').trim() || 'Koşullara uygun devir ilanı.';
+  const title = (document.getElementById('ex-title')?.value || '').trim().slice(0, 80);
+  const category = document.getElementById('ex-cat')?.value || 'Battle Royale';
+  const price = (document.getElementById('ex-price')?.value || '').trim().slice(0, 24) || '₺500';
+  const desc = (document.getElementById('ex-desc')?.value || '').trim().slice(0, 260) || 'İlgilenenler DM üzerinden iletişime geçebilir.';
   if (!title) { window.showToast('Lütfen ilan başlığı gir'); return; }
+  const images = Array.isArray(window.ui.exDraftPhotos) ? window.ui.exDraftPhotos.slice(0, 4) : [];
   const cat = window.VEXONA_CATEGORIES.find(c => c.name === category) || window.VEXONA_CATEGORIES[0];
-  window.state.exchangeListings.unshift({ id: 'ex_' + Date.now(), title, category, price, sellerId: window.state.currentUserId, img: cat.img, status: 'Onay Bekliyor', fav: false, desc });
-  window.addLog('Yeni Exchange ilanı gönderildi: ' + title);
-  window.openModal('exchange');
-  window.showToast('İlanın yönetici onayına gönderildi');
+  window.state.exchangeListings.unshift({
+    id: 'ex_' + Date.now(),
+    title,
+    category,
+    price,
+    sellerId: window.state.currentUserId,
+    img: images[0] || cat.img,
+    images: images.length ? images : [cat.img],
+    status: 'Aktif',
+    fav: false,
+    desc
+  });
+  window.ui.exDraftPhotos = [];
+  window.ui.exDraftTitle = '';
+  window.ui.exDraftPrice = '';
+  window.ui.exDraftDesc = '';
+  window.addLog('Yeni pano ilanı eklendi: ' + title);
+  window.vibrateTap(18);
+  window.openExchangeBoard();
+  window.showToast('📋 İlanın panoya eklendi!');
 };
 window.setSearchQuery = function(q) {
   window.ui.searchQuery = q;
@@ -789,7 +849,7 @@ window.setSearchQuery = function(q) {
   if (inp) { inp.focus(); inp.setSelectionRange(q.length, q.length); }
 };
 window.setFeedFilter = f => { window.ui.feedFilter = f; window.renderApp(); };
-window.setExchangeFilter = f => { window.ui.exchangeFilter = f; window.renderOverlays(); };
+window.setExchangeFilter = f => { window.ui.exchangeFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.unblockUser = uid => {
   window.state.blockedUsers = (window.state.blockedUsers || []).filter(id => id !== uid);
   window.renderApp();

@@ -490,53 +490,40 @@ window.renderActiveModal = function(modal) {
       </div>
     `;
   } else if (type === 'exchange') {
-    const ef = window.ui.exchangeFilter || 'Tümü';
-    const exCats = ['Tümü', ...new Set(window.state.exchangeListings.map(x => x.category))];
-    const list = ef === 'Tümü' ? window.state.exchangeListings : window.state.exchangeListings.filter(x => x.category === ef);
     body = `
-      <div class="sheet-header"><div class="sheet-title">🔄 GAME EXCHANGE</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div style="background:rgba(34,211,238,0.1);border:1px solid rgba(34,211,238,0.3);border-radius:12px;padding:9px 11px;font-size:11.5px;color:#cffafe;">
-        🛡️ Yalnızca ilgili oyunların kullanım koşullarına uygun, devredilmesine izin verilen dijital varlıklar listelenir. Escrow & yönetici onay mekanizması aktiftir.
-      </div>
-      <div class="pill-tabs" style="margin-bottom:0;">
-        ${exCats.map(c => `<button class="pill-tab ${ef === c ? 'active' : ''}" onclick="window.setExchangeFilter('${window.SENTINEL.escAttr(c)}')">${window.esc(c)}</button>`).join('')}
-      </div>
-      <button class="btn-primary" onclick="window.openModal('new_listing')">+ Yeni İlan Oluştur</button>
-      <div style="display:flex;flex-direction:column;gap:10px;">
-        ${list.map(ex => {
-          const seller = window.getUser(ex.sellerId);
-          return `<div class="listing-card">
-            <div class="listing-img-wrap">
-              <img src="${ex.img}" alt="" />
-              <span class="room-live-tag" style="background:${ex.status === 'Onaylı' ? 'rgba(16,185,129,0.9)' : 'rgba(245,158,11,0.9)'};">${ex.status}</span>
-              <span class="room-count-tag">${window.esc(ex.category)}</span>
-            </div>
-            <div class="room-card-body">
-              <div class="room-title" style="font-size:13.5px;">${window.esc(ex.title)}</div>
-              <div style="font-size:11.5px;color:var(--text-secondary);">${window.esc(ex.desc)}</div>
-              <div class="room-footer">
-                <span style="font-family:var(--font-display);font-size:16px;font-weight:700;color:#fde68a;">${window.esc(ex.price)}</span>
-                <div style="display:flex;gap:5px;">
-                  <button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.reportContent('${window.SENTINEL.escAttr(ex.title)}','Exchange ilanı şikâyeti')" title="Raporla">🚩</button>
-                  <button class="btn-secondary" style="padding:5px 9px;font-size:11px;" onclick="window.toggleFavListing('${ex.id}')">${ex.fav ? '★' : '☆'}</button>
-                  <button class="btn-primary" style="padding:5px 10px;font-size:11px;" onclick="window.openDirectChat('${seller.id}')">Satıcıya Yaz</button>
-                </div>
-              </div>
-            </div>
-          </div>`;
-        }).join('')}
-      </div>
+      <div class="sheet-header"><div class="sheet-title">📋 GAME EXCHANGE — İlan Panosu</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      ${window.renderExchangeBoard()}
     `;
   } else if (type === 'new_listing') {
+    const draftImgs = Array.isArray(window.ui.exDraftPhotos) ? window.ui.exDraftPhotos : [];
     body = `
-      <div class="sheet-header"><div class="sheet-title">📝 Yeni Pazar İlanı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div class="field"><label>İlan Başlığı</label><input id="ex-title" type="text" placeholder="Örn: Devredilebilir Koleksiyon Paketi" /></div>
+      <div class="sheet-header"><div class="sheet-title">📝 Yeni İlan Ver</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="exchange-disclaimer" style="font-size:11px;">
+        VEXONA yalnızca pano hizmeti sunar; satış, ödeme ve hesap transferi tamamen alıcı ile satıcı arasındadır.
+      </div>
+      <div class="field"><label>İlan Başlığı</label><input id="ex-title" type="text" value="${window.esc(window.ui.exDraftTitle || '')}" placeholder="Örn: Battle Royale Sezon Hesabı" /></div>
       <div class="grid-2">
         <div class="field"><label>Kategori</label><select id="ex-cat">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option>${window.esc(c.name)}</option>`).join('')}</select></div>
-        <div class="field"><label>Fiyat</label><input id="ex-price" type="text" placeholder="₺500" /></div>
+        <div class="field"><label>Fiyat</label><input id="ex-price" type="text" value="${window.esc(window.ui.exDraftPrice || '')}" placeholder="₺500" /></div>
       </div>
-      <div class="field"><label>Açıklama</label><textarea id="ex-desc" rows="2" placeholder="Devir koşulları ve içerik bilgisi..."></textarea></div>
-      <button class="btn-primary" onclick="window.submitExchangeListing()">İlanı Onaya Gönder</button>
+      <div class="field"><label>Açıklama</label><textarea id="ex-desc" rows="2" placeholder="Hesap içeriği ve iletişim notu...">${window.esc(window.ui.exDraftDesc || '')}</textarea></div>
+      <div class="field">
+        <label>Oyun Hesabı Fotoğrafları (${draftImgs.length}/4)</label>
+        <div class="ex-draft-grid">
+          ${draftImgs.map((src, i) => `
+            <div class="ex-draft-thumb">
+              <img src="${src}" alt="Fotoğraf ${i + 1}" />
+              <button class="icon-btn ex-draft-rm" onclick="window.removeExchangeDraftPhoto(${i})" aria-label="Fotoğrafı kaldır">✕</button>
+            </div>`).join('')}
+          ${draftImgs.length < 4 ? `
+            <label class="ex-draft-add">
+              <span style="font-size:20px;">📷</span>
+              <span>Fotoğraf Ekle</span>
+              <input type="file" hidden accept="image/*" onchange="window.handleExchangePhotoPick(this.files[0]);this.value=''" />
+            </label>` : ''}
+        </div>
+      </div>
+      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitExchangeListing()">İlanı Panoya Ekle</button>
     `;
   } else if (type === 'security') {
     const blocked = window.state.blockedUsers || [];
