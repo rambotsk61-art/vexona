@@ -4,10 +4,12 @@ window.renderTopbar = function() {
   const me = window.getMe();
   const top = document.getElementById('topbar');
   if (!top) return;
+  const canGoBack = (window.ui.navHistory && window.ui.navHistory.length > 0) || window.state.activeTab !== 'discover';
   top.innerHTML = `
     <div class="topbar-left">
+      ${canGoBack ? `<button class="topbar-back-btn" onclick="window.handleBackNavigation()" aria-label="Önceki adıma dön" title="Geri">←</button>` : ''}
       <button class="brand-mark" onclick="window.setTab('discover')" aria-label="VEXONA Ana Sayfa">
-        ${window.VEXONA_ICONS.logo(29)}
+        ${window.VEXONA_ICONS.logo(canGoBack ? 26 : 29)}
         <span class="brand-text-stack">
           <span class="welcome-kicker">Hoş geldiniz</span>
           <span class="brand-title">VEXONA</span>
@@ -71,8 +73,30 @@ window.renderApp = function() {
   window.saveVexonaState();
 };
 
-/* Navigation & Filters */
+/* Navigation History Stack & Universal Back Handler */
+window.ui.navHistory = window.ui.navHistory || [];
+window.ui.modalHistory = window.ui.modalHistory || [];
+
+function captureNavSnapshot() {
+  return {
+    activeTab: window.state.activeTab || 'discover',
+    discoverFilter: window.state.discoverFilter || 'daily',
+    storeTab: window.state.storeTab || 'gifts',
+    profileSubTab: window.state.profileSubTab || 'overview',
+    messagesFilter: window.ui.messagesFilter || 'chats'
+  };
+}
+
+function pushNavSnapshot() {
+  const snap = captureNavSnapshot();
+  const prev = window.ui.navHistory[window.ui.navHistory.length - 1];
+  if (prev && JSON.stringify(prev) === JSON.stringify(snap)) return;
+  window.ui.navHistory.push(snap);
+  if (window.ui.navHistory.length > 30) window.ui.navHistory.shift();
+}
+
 window.setTab = function(tab) {
+  if (window.state.activeTab !== tab) pushNavSnapshot();
   window.state.activeTab = tab;
   window.renderApp();
   const main = document.getElementById('app-main');
@@ -92,15 +116,90 @@ window.scrollActiveTabsIntoView = function() {
   });
 };
 
-window.setDiscoverFilter = f => { window.state.discoverFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
-window.setStoreTab = t => { window.state.storeTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
-window.setProfileSubTab = t => { window.state.profileSubTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
-window.setMessagesFilter = f => { window.ui.messagesFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setDiscoverFilter = f => { if (window.state.discoverFilter !== f) pushNavSnapshot(); window.state.discoverFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setStoreTab = t => { if (window.state.storeTab !== t) pushNavSnapshot(); window.state.storeTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setProfileSubTab = t => { if (window.state.profileSubTab !== t) pushNavSnapshot(); window.state.profileSubTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setMessagesFilter = f => { if (window.ui.messagesFilter !== f) pushNavSnapshot(); window.ui.messagesFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.setAdminTab = t => { window.state.adminTab = t; window.renderOverlays(); };
 
-/* Modals */
-window.openModal = (type, payload = null) => { window.ui.modal = { type, payload }; window.renderOverlays(); };
-window.closeModal = () => { window.ui.modal = null; window.renderOverlays(); };
+/* Modals with nested back history */
+window.openModal = (type, payload = null) => {
+  if (type !== 'exit_confirm' && window.ui.modal && window.ui.modal.type !== 'exit_confirm' && window.ui.modal.type !== type) {
+    window.ui.modalHistory.push({ type: window.ui.modal.type, payload: window.ui.modal.payload });
+    if (window.ui.modalHistory.length > 15) window.ui.modalHistory.shift();
+  }
+  window.ui.modal = { type, payload };
+  window.renderOverlays();
+};
+window.closeModal = () => {
+  if (window.ui.modal?.type === 'exit_confirm') {
+    window.ui.modal = null;
+    window.renderOverlays();
+    return;
+  }
+  if (window.ui.modalHistory && window.ui.modalHistory.length > 0) {
+    window.ui.modal = window.ui.modalHistory.pop();
+  } else {
+    window.ui.modal = null;
+  }
+  window.renderOverlays();
+};
+window.closeAllModals = () => {
+  window.ui.modalHistory = [];
+  window.ui.modal = null;
+  window.renderOverlays();
+};
+
+window.handleBackNavigation = function() {
+  // 1. If exit confirmation dialog is already open, treat Back as "Vazgeçtim"
+  if (window.ui.modal && window.ui.modal.type === 'exit_confirm') {
+    window.closeModal();
+    return 'handled';
+  }
+  // 2. If a modal is open, step back to previous modal or close it
+  if (window.ui.modal) {
+    window.closeModal();
+    return 'handled';
+  }
+  // 3. If inside a voice chat room, leave the room
+  if (window.ui.activeRoomId) {
+    window.leaveVoiceRoom();
+    return 'handled';
+  }
+  // 4. If navigation history has previous steps, restore the last snapshot
+  if (window.ui.navHistory && window.ui.navHistory.length > 0) {
+    const prev = window.ui.navHistory.pop();
+    window.state.activeTab = prev.activeTab;
+    window.state.discoverFilter = prev.discoverFilter;
+    window.state.storeTab = prev.storeTab;
+    window.state.profileSubTab = prev.profileSubTab;
+    window.ui.messagesFilter = prev.messagesFilter;
+    window.renderApp();
+    window.scrollActiveTabsIntoView();
+    return 'handled';
+  }
+  // 5. Fallback: if not on Discover home tab, return to Discover first
+  if (window.state.activeTab !== 'discover') {
+    window.state.activeTab = 'discover';
+    window.renderApp();
+    return 'handled';
+  }
+  // 6. Nowhere left to go back -> ask exit confirmation
+  window.openModal('exit_confirm');
+  return 'handled';
+};
+
+window.confirmExitApp = function() {
+  window.ui.modalHistory = [];
+  window.ui.modal = null;
+  window.renderOverlays();
+  if (window.VexonaNative && typeof window.VexonaNative.exitApp === 'function') {
+    window.VexonaNative.exitApp();
+  } else {
+    window.showToast('Uygulamadan çıkış onaylandı');
+  }
+};
+
 window.openCategoryActionModal = catId => window.openModal('category_action', catId);
 window.openUserProfileModal = uid => window.openModal('user_profile', uid);
 window.openDirectChat = uid => window.openModal('direct_chat', uid);

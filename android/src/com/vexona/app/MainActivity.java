@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -145,6 +146,12 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void exitApp() {
+                runOnUiThread(MainActivity.this::finish);
+            }
+        }, "VexonaNative");
         setContentView(root);
 
         // Apply system bar icon appearance and insets ONLY after DecorView is attached
@@ -199,18 +206,10 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (webView != null) {
             webView.evaluateJavascript(
-                    "(function(){" +
-                    "  if (window.ui && window.ui.modal) { window.closeModal(); return true; }" +
-                    "  if (window.ui && window.ui.activeRoomId) { window.leaveVoiceRoom(); return true; }" +
-                    "  return false;" +
-                    "})();",
+                    "(function(){ return (typeof window.handleBackNavigation === 'function') ? window.handleBackNavigation() : 'fallback'; })();",
                     value -> {
-                        if (!"true".equals(value)) {
-                            if (webView.canGoBack()) {
-                                webView.goBack();
-                            } else {
-                                MainActivity.super.onBackPressed();
-                            }
+                        if ("\"fallback\"".equals(value) || "null".equals(value)) {
+                            MainActivity.super.onBackPressed();
                         }
                     }
             );
