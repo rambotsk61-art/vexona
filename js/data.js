@@ -56,7 +56,7 @@ window.VEXONA_GIFTS = [
   { id: 'g_sportscar', cat: 'luks', tier: 'Lüks', name: 'Neon Süper Araba', icon: '🏎️', cost: 1200, popularity: 3800, protection: 1050, desc: 'Turbo hız şovu efekti' },
 
   /* Efsanevi (1500 - 5000 Orb) */
-  { id: 'g_galaxy', cat: 'efsanevi', tier: 'Efsanevi', name: 'Lobiyo Galaksisi', icon: '🪐', cost: 1500, popularity: 5000, protection: 1500, desc: 'Efsanevi galaksi geçişi' },
+  { id: 'g_galaxy', cat: 'efsanevi', tier: 'Efsanevi', name: 'Lobiyogo Galaksisi', icon: '🪐', cost: 1500, popularity: 5000, protection: 1500, desc: 'Efsanevi galaksi geçişi' },
   { id: 'g_yacht', cat: 'efsanevi', tier: 'Efsanevi', name: 'Yıldız Yatı', icon: '🛥️', cost: 2200, popularity: 7400, protection: 2200, desc: 'VIP okyanus kutlaması' },
   { id: 'g_rocket', cat: 'efsanevi', tier: 'Efsanevi', name: 'Kuantum Roket', icon: '🚀', cost: 3500, popularity: 12000, protection: 3600, desc: 'Uzaya fırlatma efekti' },
   { id: 'g_castle', cat: 'efsanevi', tier: 'Efsanevi', name: 'Astral Şato', icon: '🏰', cost: 5000, popularity: 18000, protection: 5500, desc: 'En nadir kraliyet şatosu' }
@@ -85,7 +85,7 @@ window.VEXONA_STORE_ITEMS = [
 ];
 
 window.VEXONA_BADGES = [
-  { id: 'b_founder', label: '🏆 Kurucu Üye', desc: 'İlk nesil LOBIYO üyesi' },
+  { id: 'b_founder', label: '🏆 Kurucu Üye', desc: 'İlk nesil LOBIYOGO üyesi' },
   { id: 'b_voice', label: '🎙️ Ses Yıldızı', desc: 'Sesli odalarda aktif konuşmacı' },
   { id: 'b_streak7', label: '⚡ 7 Gün Seri', desc: '7 gün üst üste giriş serisi' },
   { id: 'b_wheel', label: '🎡 Şanslı Oyuncu', desc: 'Günlük şans çarkını çevir' },
@@ -94,7 +94,7 @@ window.VEXONA_BADGES = [
 ];
 
 window.VEXONA_PROFILE_TRACKS = [
-  { id: 'lofi_night', name: 'Gece Lo-Fi Beats', artist: 'LOBIYO Radio', icon: '🌙' },
+  { id: 'lofi_night', name: 'Gece Lo-Fi Beats', artist: 'LOBIYOGO Radio', icon: '🌙' },
   { id: 'cyber_wave', name: 'Neon Synthwave', artist: 'Aether FM', icon: '🌌' },
   { id: 'chill_rain', name: 'Yağmurlu Çatı', artist: 'Soft Pulse', icon: '🌧️' },
   { id: 'hype_arena', name: 'Arena Rise', artist: 'Bass Core', icon: '🔥' }
@@ -164,7 +164,7 @@ window.VEXONA_INITIAL_STATE = {
       blogPosts: [
         {
           id: 'bl_seed1',
-          text: 'LOBIYO günlüğümü açtım! Buradan favori anlarımı ve fotoğraflarımı tarihleriyle paylaşacağım ✨',
+          text: 'LOBIYOGO günlüğümü açtım! Buradan favori anlarımı ve fotoğraflarımı tarihleriyle paylaşacağım ✨',
           photoUrl: '',
           date: '26 Aralık 2026 • 04:50'
         }
@@ -403,7 +403,7 @@ window.VEXONA_INITIAL_STATE = {
       img: 'assets/cat_moba_arena.jpg',
       images: ['assets/cat_moba_arena.jpg', 'assets/moba_universe.jpg'],
       status: 'Aktif', fav: true,
-      desc: 'Tüm detaylar için DM’den ulaşabilirsiniz. LOBIYO yalnızca pano hizmeti sunar.'
+      desc: 'Tüm detaylar için DM’den ulaşabilirsiniz. LOBIYOGO yalnızca pano hizmeti sunar.'
     },
     {
       id: 'ex3', title: 'Satranç Kulübü — Koleksiyon Tema Paketi',

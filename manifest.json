@@ -1,6 +1,6 @@
 {
-  "name": "LOBIYO — Sosyal Sesli Sohbet & Oyun Topluluğu",
-  "short_name": "LOBIYO",
+  "name": "LOBIYOGO — Sosyal Sesli Sohbet & Oyun Topluluğu",
+  "short_name": "LOBIYOGO",
   "description": "Yeni nesil sesli sohbet odaları, oyun toplulukları, kişiselleştirilebilir avatarlar, dijital hediyeler ve Game Exchange platformu.",
   "start_url": "./index.html",
   "display": "standalone",

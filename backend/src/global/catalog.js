@@ -1,5 +1,5 @@
 /**
- * Authoritative Global Catalog for LOBI / LOBIYO:
+ * Authoritative Global Catalog for LOBI / LOBIYOGO:
  * - 50+ ISO 639 / BCP 47 Languages (with RTL & plural rule metadata)
  * - 50+ ISO 4217 Currencies (with exact minorUnits & deprecation flags)
  * - Country → default language, currency, weekStart, supported payment methods

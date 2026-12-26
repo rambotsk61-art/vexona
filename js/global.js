@@ -1,4 +1,4 @@
-/* LOBIYO Global Language (50+ ISO 639/BCP 47), Currency (50+ ISO 4217), RTL, FX & Checkout Module */
+/* LOBIYOGO Global Language (50+ ISO 639/BCP 47), Currency (50+ ISO 4217), RTL, FX & Checkout Module */
 
 window.LOBI_LANGUAGES = [
   { code: 'tr', bcp47: 'tr-TR', nativeName: 'Türkçe', dir: 'ltr', enabled: true },

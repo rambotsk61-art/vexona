@@ -2,7 +2,7 @@
 
 window.VEXONA_ICONS = {
   logo(size = 28) {
-    return `<img src="assets/logo.png" width="${size}" height="${size}" class="lobiyo-logo-img" alt="LOBIYO Logo" />`;
+    return `<img src="assets/logo.png" width="${size}" height="${size}" class="lobiyo-logo-img" alt="LOBIYOGO Logo" />`;
   },
 
   orb(size = 15) {

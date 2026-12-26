@@ -427,7 +427,7 @@ window.renderActiveModal = function(modal) {
             <span>ID: <b>${window.esc(u.profileId || 'VX-100100')}</b></span>
             <span style="opacity:0.8;">📋</span>
           </button>
-          <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'LOBIYO oyuncusu')}</p>
+          <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'LOBIYOGO oyuncusu')}</p>
           ${u.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(u.statusQuote)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
             <span class="badge-pill rose">🔥 ${window.formatNum(u.popularity || 0)}</span>
@@ -505,7 +505,7 @@ window.renderActiveModal = function(modal) {
               <span>${window.esc(u.name)}</span>
               <span class="badge-pill emerald" style="font-size:9px;padding:1px 6px;">Çevrimiçi</span>
             </div>
-            <div class="list-card-sub" style="font-size:10.5px;">ID: ${window.esc(window.getUserProfileId(u))} • ${window.esc(u.statusQuote || u.bio || 'Lobiyo’da aktif')}</div>
+            <div class="list-card-sub" style="font-size:10.5px;">ID: ${window.esc(window.getUserProfileId(u))} • ${window.esc(u.statusQuote || u.bio || 'Lobiyogo’da aktif')}</div>
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
@@ -625,7 +625,7 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title">📝 Yeni İlan Ver</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="exchange-disclaimer" style="font-size:11px;">
-        LOBIYO yalnızca pano hizmeti sunar; satış, ödeme ve hesap transferi tamamen alıcı ile satıcı arasındadır.
+        LOBIYOGO yalnızca pano hizmeti sunar; satış, ödeme ve hesap transferi tamamen alıcı ile satıcı arasındadır.
       </div>
       <div class="field"><label>İlan Başlığı</label><input id="ex-title" type="text" value="${window.esc(window.ui.exDraftTitle || '')}" placeholder="Örn: Battle Royale Sezon Hesabı" /></div>
       <div class="grid-2">
@@ -1097,7 +1097,7 @@ window.renderAuthOverlay = function() {
   <div class="auth-overlay">
     <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;">
       ${window.VEXONA_ICONS.logo(52)}
-      <div style="font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:0.06em;color:#fff;">LOBIYO</div>
+      <div style="font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:0.06em;color:#fff;">LOBIYOGO</div>
       <p style="font-size:13px;color:var(--text-secondary);">Yeni Nesil Sesli Sohbet, Oyun & Dijital Topluluk</p>
     </div>
     <div class="auth-card">

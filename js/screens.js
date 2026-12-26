@@ -377,7 +377,7 @@ window.renderExchangeBoard = function() {
   return `
     <div style="display:flex;flex-direction:column;gap:11px;">
       <div class="exchange-disclaimer">
-        📢 <b>Yalnızca İlan Panosu:</b> LOBIYO bu ilanlarda ödeme, escrow, transfer veya aracılık yapmaz. Beğendiğin hesabın sahibiyle <b>Arkadaş Ekle</b> / <b>DM'den Yaz</b> üzerinden kendi aranızda anlaşabilirsiniz.
+        📢 <b>Yalnızca İlan Panosu:</b> LOBIYOGO bu ilanlarda ödeme, escrow, transfer veya aracılık yapmaz. Beğendiğin hesabın sahibiyle <b>Arkadaş Ekle</b> / <b>DM'den Yaz</b> üzerinden kendi aranızda anlaşabilirsiniz.
       </div>
       <div class="pill-tabs" style="margin-bottom:0;">
         ${exCats.map(c => `<button class="pill-tab ${ef === c ? 'active' : ''}" onclick="window.setExchangeFilter('${window.SENTINEL.escAttr(c)}')">${window.esc(c)}</button>`).join('')}
@@ -505,7 +505,7 @@ window.renderStoreScreen = function() {
     ` : `
       <div class="daily-banner" style="flex-direction:column;align-items:flex-start;gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-          <div class="daily-banner-title" style="font-size:18px;">👑 LOBIYO VIP PASS</div>
+          <div class="daily-banner-title" style="font-size:18px;">👑 LOBIYOGO VIP PASS</div>
           <span class="badge-pill amber">${me.vip ? 'AKTİF' : 'Aylık'}</span>
         </div>
         <div style="font-size:12.5px;color:#e2e8f0;line-height:1.5;">
@@ -553,7 +553,7 @@ window.renderProfileScreen = function() {
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
           ${me.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(me.statusQuote)}</div>` : ''}
           ${(() => {
-            const tr = (window.VEXONA_PROFILE_TRACKS || []).find(t => t.id === (me.profileTrack || 'lofi_night')) || { name: 'Gece Lo-Fi Beats', artist: 'LOBIYO Radio', icon: '🌙' };
+            const tr = (window.VEXONA_PROFILE_TRACKS || []).find(t => t.id === (me.profileTrack || 'lofi_night')) || { name: 'Gece Lo-Fi Beats', artist: 'LOBIYOGO Radio', icon: '🌙' };
             const playing = !!window.ui.playingProfileTrack;
             return `<button class="profile-music-chip ${playing ? 'playing' : ''}" onclick="window.toggleProfileTrack()" title="Profil Müziği (Demo simülasyon)">
               <span>${playing ? '⏸' : '▶'}</span>
