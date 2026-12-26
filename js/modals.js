@@ -423,6 +423,10 @@ window.renderActiveModal = function(modal) {
         <div class="avatar-showcase" style="width:94px;height:112px;">${window.renderAvatarSVG(u.avatarConfig || {}, 'full')}</div>
         <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
           <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(u.username)} • Sv.${u.level}</div>
+          <button class="profile-id-pill" onclick="window.copyProfileId('${window.SENTINEL.escAttr(u.profileId || 'VX-100100')}')" title="ID'yi Kopyala">
+            <span>ID: <b>${window.esc(u.profileId || 'VX-100100')}</b></span>
+            <span style="opacity:0.8;">📋</span>
+          </button>
           <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'VEXONA oyuncusu')}</p>
           ${u.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(u.statusQuote)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
@@ -660,6 +664,19 @@ window.renderActiveModal = function(modal) {
     const me = window.getMe();
     body = `
       <div class="sheet-header"><div class="sheet-title">✏️ Profili Düzenle</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="list-card" style="justify-content:space-between;align-items:center;">
+        <div class="list-card-left">
+          ${window.renderUserAvatar(me, 46, true)}
+          <div>
+            <div class="list-card-title" style="font-size:12.5px;">Profil Fotoğrafı</div>
+            <div class="list-card-sub">Telefon galerinden seç • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <label class="btn-primary" style="padding:5px 9px;font-size:11px;cursor:pointer;white-space:nowrap;">📷 Seç<input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" /></label>
+          ${me.photoUrl ? `<button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.removeProfilePhoto()">Avatar</button>` : ''}
+        </div>
+      </div>
       <div class="field"><label>Görünen Ad</label><input id="ep-name" type="text" value="${window.esc(me.name)}" /></div>
       <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" value="${window.esc(me.username)}" /></div>
       <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="2">${window.esc(me.bio)}</textarea></div>

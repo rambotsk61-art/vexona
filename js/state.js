@@ -21,6 +21,25 @@ window.loadVexonaState = function() {
         const base = clone(window.VEXONA_INITIAL_STATE);
         const merged = { ...base, ...parsed };
         if (!Array.isArray(merged.users) || !merged.users.length) merged.users = base.users;
+        else {
+          const usedIds = new Set();
+          merged.users = merged.users.map((u, i) => {
+            if (!u || typeof u !== 'object') return u;
+            let pid = (typeof u.profileId === 'string' && /^VX-\d{6}$/.test(u.profileId)) ? u.profileId : '';
+            if (!pid || usedIds.has(pid)) {
+              const seed = 100101 + i * 137;
+              pid = `VX-${String(seed).slice(0, 6)}`;
+              while (usedIds.has(pid)) {
+                const buf = new Uint32Array(1);
+                (window.crypto || globalThis.crypto).getRandomValues(buf);
+                pid = `VX-${100000 + (buf[0] % 900000)}`;
+              }
+            }
+            usedIds.add(pid);
+            const blogPosts = Array.isArray(u.blogPosts) ? u.blogPosts : (u.id === merged.currentUserId && Array.isArray(base.users[0]?.blogPosts) ? base.users[0].blogPosts : []);
+            return { ...u, profileId: pid, blogPosts };
+          });
+        }
         if (!Array.isArray(merged.rooms)) merged.rooms = base.rooms;
         else {
           merged.rooms = merged.rooms.map(r => {

@@ -203,7 +203,10 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
 
 window.renderUserAvatar = function(user, size = 40, showFrame = true) {
   const frameClass = showFrame && user?.frame ? `av-frame-${user.frame}` : '';
+  const safePhoto = (typeof user?.photoUrl === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(user.photoUrl))
+    ? user.photoUrl
+    : '';
   return `<div class="av-circle ${frameClass}" style="width:${size}px;height:${size}px;">
-    ${window.renderAvatarSVG(user?.avatarConfig || {}, 'portrait')}
+    ${safePhoto ? `<img class="av-photo" src="${safePhoto}" alt="" />` : window.renderAvatarSVG(user?.avatarConfig || {}, 'portrait')}
   </div>`;
 };

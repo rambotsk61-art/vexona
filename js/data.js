@@ -153,13 +153,22 @@ window.VEXONA_INITIAL_STATE = {
   ],
   users: [
     {
-      id: 'u_me', name: 'KuzeyNova', username: '@kuzeynova', role: 'user',
+      id: 'u_me', profileId: 'VX-100101', name: 'KuzeyNova', username: '@kuzeynova', role: 'user',
       bio: 'Strateji, gece sohbetleri ve sesli turnuvalar 🚀',
       statusQuote: 'Bu akşam yeni oda açıyoruz ✨',
       profileTrack: 'lofi_night',
       level: 14, popularity: 12450, protection: 3200, giftsReceived: 48,
       orbs: 2450, vip: false, followers: 1280, following: 194,
       online: true, frame: 'neon',
+      photoUrl: '',
+      blogPosts: [
+        {
+          id: 'bl_seed1',
+          text: 'VEXONA günlüğümü açtım! Buradan favori anlarımı ve fotoğraflarımı tarihleriyle paylaşacağım ✨',
+          photoUrl: '',
+          date: '26 Aralık 2026 • 04:50'
+        }
+      ],
       avatarConfig: {
         skin: '#f1c29b', hairColor: '#6d28d9', hairStyle: 'spiky',
         eyeColor: '#22d3ee', topColor: '#4f46e5', bottomColor: '#1e293b',
@@ -171,7 +180,7 @@ window.VEXONA_INITIAL_STATE = {
       followingIds: ['u_zeynep', 'u_emir']
     },
     {
-      id: 'u_zeynep', name: 'ZeynepK', username: '@zeynepk', role: 'mod',
+      id: 'u_zeynep', profileId: 'VX-100102', name: 'ZeynepK', username: '@zeynepk', role: 'mod',
       bio: 'Music & Chill ev sahibi | Lo-Fi küratörü 🎧',
       statusQuote: 'Gece yayındayım 🌙',
       profileTrack: 'chill_rain',
@@ -184,7 +193,7 @@ window.VEXONA_INITIAL_STATE = {
       }
     },
     {
-      id: 'u_emir', name: 'EmirPulse', username: '@emirpulse', role: 'user',
+      id: 'u_emir', profileId: 'VX-100103', name: 'EmirPulse', username: '@emirpulse', role: 'user',
       bio: 'Battle Arena kaptanı • Her akşam 22:00 turnuva',
       statusQuote: 'Turnuva kadrosu toplanıyor 🔥',
       profileTrack: 'hype_arena',
@@ -197,7 +206,7 @@ window.VEXONA_INITIAL_STATE = {
       }
     },
     {
-      id: 'u_mira', name: 'MiraLux', username: '@miralux', role: 'user',
+      id: 'u_mira', profileId: 'VX-100104', name: 'MiraLux', username: '@miralux', role: 'user',
       bio: 'Fantasy Kingdom RP & hikâye anlatıcısı ✨',
       statusQuote: 'Kutup kulesi bölümü başladı 👑',
       profileTrack: 'cyber_wave',
@@ -210,7 +219,7 @@ window.VEXONA_INITIAL_STATE = {
       }
     },
     {
-      id: 'u_arden', name: 'ArdenZero', username: '@ardenzero', role: 'user',
+      id: 'u_arden', profileId: 'VX-100105', name: 'ArdenZero', username: '@ardenzero', role: 'user',
       bio: 'Tactical Zone stratejisti • Takım arıyorum',
       statusQuote: 'Antrenmandayım 🎯',
       level: 19, popularity: 21340, protection: 5100, giftsReceived: 98,
@@ -222,7 +231,7 @@ window.VEXONA_INITIAL_STATE = {
       }
     },
     {
-      id: 'u_selin', name: 'SelinEcho', username: '@selinecho', role: 'user',
+      id: 'u_selin', profileId: 'VX-100106', name: 'SelinEcho', username: '@selinecho', role: 'user',
       bio: 'Creator Arena içerik üreticisi & yayıncı',
       statusQuote: 'Yeni içerik yolda 🎙️',
       level: 22, popularity: 33400, protection: 8600, giftsReceived: 189,

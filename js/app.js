@@ -1172,6 +1172,139 @@ window.approveListing = id => { const x = window.state.exchangeListings.find(l =
 window.reportContent = (target, reason) => { window.state.reports.unshift({ id: 'rep_' + Date.now(), target, reason, status: 'İnceleniyor', date: 'Şimdi ' + window.nowTime() }); window.addLog(`Şikâyet alındı: ${target}`); window.SENTINEL.logSecurityEvent('USER_REPORT', 'ORTA', `Şikâyet kaydı oluşturuldu`); window.showToast('🚩 Şikâyetin moderasyon ekibine iletildi'); window.saveVexonaState(); };
 window.resolveReport = id => { window.state.reports = window.state.reports.filter(r => r.id !== id); window.renderOverlays(); window.saveVexonaState(); window.showToast('Şikâyet çözüldü'); };
 
+/* Profile ID, Gallery Photo Upload & Bloğum Handlers */
+window.copyProfileId = function(pid) {
+  window.vibrateTap(10);
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(pid).then(
+      () => window.showToast(`📋 ID kopyalandı: ${pid}`),
+      () => window.showToast(`ID: ${pid}`)
+    );
+  } else {
+    window.showToast(`ID: ${pid}`);
+  }
+};
+
+window.readAndResizeImage = async function(file, maxDim = 480, quality = 0.82) {
+  if (!file) throw new Error('Dosya seçilmedi.');
+  if (window.SENTINEL && typeof window.SENTINEL.validateMediaSignature === 'function') {
+    const check = await window.SENTINEL.validateMediaSignature(file);
+    if (!check.ok) throw new Error(check.reason || 'Geçersiz görsel dosyası.');
+  }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Dosya okunamadı.'));
+    reader.readAsDataURL(file);
+  });
+  return await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+        else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => reject(new Error('Görsel işlenemedi.'));
+    img.src = dataUrl;
+  });
+};
+
+window.uploadProfilePhoto = async function(file) {
+  if (!file) return;
+  try {
+    const resized = await window.readAndResizeImage(file, 320, 0.82);
+    window.getMe().photoUrl = resized;
+    window.vibrateTap(16);
+    window.renderApp();
+    window.showToast('📷 Profil fotoğrafın güncellendi!');
+  } catch (err) {
+    window.showToast('⛔ ' + (err?.message || 'Fotoğraf yüklenemedi'));
+  }
+};
+
+window.removeProfilePhoto = function() {
+  window.getMe().photoUrl = '';
+  window.vibrateTap(10);
+  window.renderApp();
+  window.showToast('Avatar görünümüne dönüldü');
+};
+
+window.handleBlogPhotoPick = async function(file) {
+  if (!file) return;
+  const txtEl = document.getElementById('blog-draft-text');
+  if (txtEl) window.ui.blogDraftText = txtEl.value;
+  try {
+    window.ui.blogDraftPhoto = await window.readAndResizeImage(file, 720, 0.8);
+    window.vibrateTap(12);
+    window.renderApp();
+    window.showToast('📷 Fotoğraf eklendi');
+  } catch (err) {
+    window.showToast('⛔ ' + (err?.message || 'Fotoğraf eklenemedi'));
+  }
+};
+
+window.clearBlogDraftPhoto = function() {
+  const txtEl = document.getElementById('blog-draft-text');
+  if (txtEl) window.ui.blogDraftText = txtEl.value;
+  window.ui.blogDraftPhoto = '';
+  window.renderApp();
+};
+
+function formatBlogDateTR(d = new Date()) {
+  try {
+    const dayMonth = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const time = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    return `${dayMonth} • ${time}`;
+  } catch {
+    return d.toISOString().slice(0, 16).replace('T', ' ');
+  }
+}
+
+window.submitBlogPost = function() {
+  const txtEl = document.getElementById('blog-draft-text');
+  const text = (txtEl ? txtEl.value : (window.ui.blogDraftText || '')).trim().slice(0, 500);
+  const photoUrl = window.ui.blogDraftPhoto || '';
+  if (!text && !photoUrl) {
+    window.showToast('Lütfen yazı veya fotoğraf ekle');
+    return;
+  }
+  if (text && window.SENTINEL?.analyzeContentRisk) {
+    const check = window.SENTINEL.analyzeContentRisk(text);
+    if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
+  }
+  const me = window.getMe();
+  me.blogPosts = Array.isArray(me.blogPosts) ? me.blogPosts : [];
+  me.blogPosts.unshift({
+    id: 'bl_' + Date.now(),
+    text,
+    photoUrl,
+    date: formatBlogDateTR(new Date())
+  });
+  window.ui.blogDraftText = '';
+  window.ui.blogDraftPhoto = '';
+  window.vibrateTap(18);
+  window.renderApp();
+  window.showToast('📝 Bloğuna eklendi!');
+};
+
+window.deleteBlogPost = function(id) {
+  const me = window.getMe();
+  if (!Array.isArray(me.blogPosts)) return;
+  me.blogPosts = me.blogPosts.filter(bp => bp.id !== id);
+  window.vibrateTap(10);
+  window.renderApp();
+  window.showToast('Blog kaydı silindi');
+};
+
 document.addEventListener('DOMContentLoaded', () => {
   window.renderApp();
   const splash = document.getElementById('vexona-splash');

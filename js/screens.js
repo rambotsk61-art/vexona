@@ -516,12 +516,20 @@ window.renderProfileScreen = function() {
       <div class="profile-dual-visual">
         <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
           <div style="display:flex;align-items:center;gap:10px;">
-            ${window.renderUserAvatar(me, 54, true)}
+            <label class="av-upload-wrap" title="Galeriden profil fotoğrafı seç">
+              ${window.renderUserAvatar(me, 54, true)}
+              <span class="av-cam-badge">📷</span>
+              <input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" />
+            </label>
             <div style="min-width:0;">
               <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
                 ${window.esc(me.name)} ${me.vip ? '<span class="badge-pill amber">VIP</span>' : ''}
               </div>
               <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(me.username)} • Sv.${me.level}</div>
+              <button class="profile-id-pill" onclick="window.copyProfileId('${window.SENTINEL.escAttr(me.profileId || 'VX-100101')}')" title="ID'yi Kopyala">
+                <span>ID: <b>${window.esc(me.profileId || 'VX-100101')}</b></span>
+                <span style="opacity:0.8;">📋</span>
+              </button>
             </div>
           </div>
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
@@ -574,13 +582,15 @@ window.renderProfileScreen = function() {
 
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${sub === 'overview' ? 'active' : ''}" onclick="window.setProfileSubTab('overview')">Genel</button>
+      <button class="pill-tab ${sub === 'blog' ? 'active' : ''}" onclick="window.setProfileSubTab('blog')">Bloğum</button>
       <button class="pill-tab ${sub === 'avatar' ? 'active' : ''}" onclick="window.setProfileSubTab('avatar')">Avatar Atölyesi</button>
       <button class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setProfileSubTab('gifts')">Hediyeler</button>
       <button class="pill-tab ${sub === 'badges' ? 'active' : ''}" onclick="window.setProfileSubTab('badges')">Rozetler</button>
       <button class="pill-tab ${sub === 'wallet' ? 'active' : ''}" onclick="window.setProfileSubTab('wallet')">Cüzdan</button>
     </div>
 
-    ${sub === 'avatar' ? window.renderAvatarEditor(me) :
+    ${sub === 'blog' ? window.renderMyBlogTab(me) :
+      sub === 'avatar' ? window.renderAvatarEditor(me) :
       sub === 'gifts' ? `
         <div class="grid-3">
           ${giftEntries.map(([gid, count]) => {
@@ -627,6 +637,47 @@ window.renderProfileScreen = function() {
         </div>
       `
     }
+  </div>`;
+};
+
+window.renderMyBlogTab = function(me) {
+  const posts = Array.isArray(me.blogPosts) ? me.blogPosts : [];
+  const draftPhoto = (typeof window.ui.blogDraftPhoto === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(window.ui.blogDraftPhoto))
+    ? window.ui.blogDraftPhoto
+    : '';
+  return `
+  <div class="blog-composer">
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+      <div class="section-title" style="font-size:14px;">📝 Bloğum'a Yeni Kayıt</div>
+      <span class="badge-pill cyan">${posts.length} Kayıt</span>
+    </div>
+    <textarea id="blog-draft-text" rows="3" maxlength="500" placeholder="Bugün neler oldu? Fotoğraf ve yazı ekle...">${window.esc(window.ui.blogDraftText || '')}</textarea>
+    ${draftPhoto ? `
+      <div class="blog-draft-preview">
+        <img src="${draftPhoto}" alt="Seçilen fotoğraf" />
+        <button class="icon-btn blog-draft-rm" onclick="window.clearBlogDraftPhoto()" aria-label="Fotoğrafı kaldır">✕</button>
+      </div>` : ''}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <label class="btn-secondary" style="padding:7px 11px;font-size:11.5px;cursor:pointer;">
+        📷 Galeriden Fotoğraf
+        <input type="file" hidden accept="image/*" onchange="window.handleBlogPhotoPick(this.files[0]);this.value=''" />
+      </label>
+      <button class="btn-primary" style="padding:7px 16px;font-size:12px;" onclick="window.submitBlogPost()">Paylaş</button>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
+    ${posts.length ? posts.map(bp => {
+      const safeImg = (typeof bp.photoUrl === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(bp.photoUrl)) ? bp.photoUrl : '';
+      return `
+      <article class="blog-card">
+        <div class="blog-card-head">
+          <span class="blog-date-pill">📅 ${window.esc(bp.date || '')}</span>
+          <button style="font-size:12px;color:var(--accent-rose);" onclick="window.deleteBlogPost('${window.SENTINEL.escAttr(bp.id)}')" title="Sil">🗑️</button>
+        </div>
+        ${bp.text ? `<p class="post-text" style="margin:0;">${window.esc(bp.text)}</p>` : ''}
+        ${safeImg ? `<img class="blog-img" src="${safeImg}" alt="Blog fotoğrafı" loading="lazy" />` : ''}
+      </article>`;
+    }).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz blog kaydın yok. İlk fotoğrafını veya notunu yukarıdan paylaş!</span></div>`}
   </div>`;
 };
 
