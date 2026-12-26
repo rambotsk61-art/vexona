@@ -233,17 +233,5 @@ setInterval(() => {
         micTop.remove();
       }
     }
-    const label = slot.querySelector('.seat-label');
-    if (label) {
-      const eq = label.querySelector('.voice-eq-bar');
-      if (next && !eq) {
-        const span = document.createElement('span');
-        span.className = 'voice-eq-bar';
-        span.innerHTML = '<span></span><span></span><span></span>';
-        label.appendChild(span);
-      } else if (!next && eq) {
-        eq.remove();
-      }
-    }
   });
 }, 2400);

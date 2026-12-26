@@ -133,10 +133,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
             ${seat.muted ? '<span class="seat-muted-pill">Susturuldu</span>' : ''}
             <span class="seat-mic-badge ${micClass}">${micIcon}</span>
           </div>
-          <div class="seat-label">
-            ${window.esc(u.name)}
-            ${isSpeaking ? `<span class="voice-eq-bar"><span></span><span></span><span></span></span>` : ''}
-          </div>
+          <div class="seat-label">${window.esc(u.name)}</div>
         </div>`;
       }).join('')}
     </div>
