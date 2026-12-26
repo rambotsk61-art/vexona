@@ -13,6 +13,8 @@ import android.os.Bundle;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -154,6 +156,14 @@ public class MainActivity extends Activity {
         }, "VexonaNative");
         setContentView(root);
 
+        // Android 13-16 (API 33-36) predictive back: intercept back gesture/button so app asks exit confirmation
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    this::handleBackInWebView
+            );
+        }
+
         // Apply system bar icon appearance and insets ONLY after DecorView is attached
         root.post(() -> {
             try {
@@ -176,6 +186,21 @@ public class MainActivity extends Activity {
             webView.restoreState(savedInstanceState);
         } else {
             webView.loadUrl("file:///android_asset/www/index.html");
+        }
+    }
+
+    private void handleBackInWebView() {
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "(function(){ return (typeof window.handleBackNavigation === 'function') ? window.handleBackNavigation() : 'fallback'; })();",
+                    value -> {
+                        if ("\"fallback\"".equals(value) || "null".equals(value)) {
+                            finish();
+                        }
+                    }
+            );
+        } else {
+            finish();
         }
     }
 
@@ -204,18 +229,7 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (webView != null) {
-            webView.evaluateJavascript(
-                    "(function(){ return (typeof window.handleBackNavigation === 'function') ? window.handleBackNavigation() : 'fallback'; })();",
-                    value -> {
-                        if ("\"fallback\"".equals(value) || "null".equals(value)) {
-                            MainActivity.super.onBackPressed();
-                        }
-                    }
-            );
-        } else {
-            super.onBackPressed();
-        }
+        handleBackInWebView();
     }
 
     @Override

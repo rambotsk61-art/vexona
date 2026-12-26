@@ -521,16 +521,16 @@ window.renderActiveModal = function(modal) {
       <button class="btn-primary" onclick="window.verifyRoomPassword('${room.id}')">Giriş Yap</button>
     `;
   } else if (type === 'exit_confirm') {
-    body = `
-      <div style="text-align:center;padding:8px 4px 4px;display:flex;flex-direction:column;gap:14px;">
-        <div style="font-size:34px;">🚪</div>
-        <div class="sheet-title" style="font-size:18px;">Çıkmak istediğinize emin misiniz?</div>
-        <div class="grid-2" style="gap:10px;margin-top:4px;">
-          <button class="btn-secondary" style="padding:12px;font-weight:700;" onclick="window.closeModal()">Vazgeçtim</button>
+    return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="exit-dialog-title">
+        <div class="exit-dialog-icon">🚪</div>
+        <div id="exit-dialog-title" class="exit-dialog-title">Çıkmak istiyor musun?</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
           <button class="btn-danger" style="padding:12px;font-weight:700;" onclick="window.confirmExitApp()">Çıkış</button>
+          <button class="btn-secondary" style="padding:12px;font-weight:700;" onclick="window.closeModal()">Vazgeçtim</button>
         </div>
       </div>
-    `;
+    </div>`;
   }
 
   const nestedBackBar = (type !== 'exit_confirm' && window.ui.modalHistory && window.ui.modalHistory.length > 0)

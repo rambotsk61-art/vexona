@@ -4,10 +4,10 @@ window.renderTopbar = function() {
   const me = window.getMe();
   const top = document.getElementById('topbar');
   if (!top) return;
-  const canGoBack = (window.ui.navHistory && window.ui.navHistory.length > 0) || window.state.activeTab !== 'discover';
+  const canGoBack = window.state.activeTab !== 'discover' || Boolean(window.ui.storeOrigin);
   top.innerHTML = `
     <div class="topbar-left">
-      ${canGoBack ? `<button class="topbar-back-btn" onclick="window.handleBackNavigation()" aria-label="Önceki adıma dön" title="Geri">←</button>` : ''}
+      ${canGoBack ? `<button class="topbar-back-btn" onclick="window.handleBackNavigation()" aria-label="Geri dön" title="Geri">←</button>` : ''}
       <button class="brand-mark" onclick="window.setTab('discover')" aria-label="VEXONA Ana Sayfa">
         ${window.VEXONA_ICONS.logo(canGoBack ? 26 : 29)}
         <span class="brand-text-stack">
@@ -17,7 +17,7 @@ window.renderTopbar = function() {
       </button>
     </div>
     <div class="topbar-right">
-      <button class="coin-pill" onclick="window.state.storeTab='orbs';window.setTab('store')" title="Orb Bakiyesi & Yükle">
+      <button class="coin-pill" onclick="window.openOrbStore()" title="Orb Bakiyesi & Yükle">
         ${window.VEXONA_ICONS.orb(14)}
         <span>${me.orbs.toLocaleString('tr-TR')}</span>
         <span class="coin-plus">+</span>
@@ -73,9 +73,10 @@ window.renderApp = function() {
   window.saveVexonaState();
 };
 
-/* Navigation History Stack & Universal Back Handler */
-window.ui.navHistory = window.ui.navHistory || [];
+/* Smart Origin-Aware Back Navigation */
 window.ui.modalHistory = window.ui.modalHistory || [];
+window.ui.storeOrigin = window.ui.storeOrigin || null;
+window.ui.roomOrigin = window.ui.roomOrigin || null;
 
 function captureNavSnapshot() {
   return {
@@ -87,16 +88,29 @@ function captureNavSnapshot() {
   };
 }
 
-function pushNavSnapshot() {
-  const snap = captureNavSnapshot();
-  const prev = window.ui.navHistory[window.ui.navHistory.length - 1];
-  if (prev && JSON.stringify(prev) === JSON.stringify(snap)) return;
-  window.ui.navHistory.push(snap);
-  if (window.ui.navHistory.length > 30) window.ui.navHistory.shift();
+function restoreNavSnapshot(snap) {
+  if (!snap) return;
+  window.state.activeTab = snap.activeTab || 'discover';
+  window.state.discoverFilter = snap.discoverFilter || 'daily';
+  window.state.storeTab = snap.storeTab || 'gifts';
+  window.state.profileSubTab = snap.profileSubTab || 'overview';
+  window.ui.messagesFilter = snap.messagesFilter || 'chats';
 }
 
+window.openOrbStore = function() {
+  if (window.state.activeTab !== 'store' || window.state.storeTab !== 'orbs') {
+    window.ui.storeOrigin = captureNavSnapshot();
+  }
+  window.state.storeTab = 'orbs';
+  window.state.activeTab = 'store';
+  window.renderApp();
+  window.scrollActiveTabsIntoView();
+  const main = document.getElementById('app-main');
+  if (main) main.scrollTop = 0;
+};
+
 window.setTab = function(tab) {
-  if (window.state.activeTab !== tab) pushNavSnapshot();
+  if (tab !== 'store') window.ui.storeOrigin = null;
   window.state.activeTab = tab;
   window.renderApp();
   const main = document.getElementById('app-main');
@@ -116,10 +130,10 @@ window.scrollActiveTabsIntoView = function() {
   });
 };
 
-window.setDiscoverFilter = f => { if (window.state.discoverFilter !== f) pushNavSnapshot(); window.state.discoverFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
-window.setStoreTab = t => { if (window.state.storeTab !== t) pushNavSnapshot(); window.state.storeTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
-window.setProfileSubTab = t => { if (window.state.profileSubTab !== t) pushNavSnapshot(); window.state.profileSubTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
-window.setMessagesFilter = f => { if (window.ui.messagesFilter !== f) pushNavSnapshot(); window.ui.messagesFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setDiscoverFilter = f => { window.state.discoverFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setStoreTab = t => { window.state.storeTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setProfileSubTab = t => { window.state.profileSubTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setMessagesFilter = f => { window.ui.messagesFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.setAdminTab = t => { window.state.adminTab = t; window.renderOverlays(); };
 
 /* Modals with nested back history */
@@ -151,40 +165,37 @@ window.closeAllModals = () => {
 };
 
 window.handleBackNavigation = function() {
-  // 1. If exit confirmation dialog is already open, treat Back as "Vazgeçtim"
+  // 1. If centered exit dialog is open, treat Back as "Vazgeçtim" (nothing happens, continue)
   if (window.ui.modal && window.ui.modal.type === 'exit_confirm') {
     window.closeModal();
     return 'handled';
   }
-  // 2. If a modal is open, step back to previous modal or close it
+  // 2. If a modal is open, return to its parent modal or close it
   if (window.ui.modal) {
     window.closeModal();
     return 'handled';
   }
-  // 3. If inside a voice chat room, leave the room
+  // 3. If inside a voice room, leave directly to the exact tab/sub-tab entered from
   if (window.ui.activeRoomId) {
     window.leaveVoiceRoom();
     return 'handled';
   }
-  // 4. If navigation history has previous steps, restore the last snapshot
-  if (window.ui.navHistory && window.ui.navHistory.length > 0) {
-    const prev = window.ui.navHistory.pop();
-    window.state.activeTab = prev.activeTab;
-    window.state.discoverFilter = prev.discoverFilter;
-    window.state.storeTab = prev.storeTab;
-    window.state.profileSubTab = prev.profileSubTab;
-    window.ui.messagesFilter = prev.messagesFilter;
+  // 4. If in Store / Orb purchase ("para alma") opened from elsewhere, jump straight back to origin
+  if (window.state.activeTab === 'store' && window.ui.storeOrigin) {
+    const origin = window.ui.storeOrigin;
+    window.ui.storeOrigin = null;
+    restoreNavSnapshot(origin);
     window.renderApp();
     window.scrollActiveTabsIntoView();
     return 'handled';
   }
-  // 5. Fallback: if not on Discover home tab, return to Discover first
+  // 5. If on any other tab than Discover root, return straight to Discover
   if (window.state.activeTab !== 'discover') {
     window.state.activeTab = 'discover';
     window.renderApp();
     return 'handled';
   }
-  // 6. Nowhere left to go back -> ask exit confirmation
+  // 6. On root Discover screen -> show centered exit confirmation dialog
   window.openModal('exit_confirm');
   return 'handled';
 };
@@ -323,6 +334,9 @@ window.joinVoiceRoom = function(roomId, bypassed = false) {
     window.openModal('room_password', room.id);
     return;
   }
+  if (!window.ui.activeRoomId) {
+    window.ui.roomOrigin = captureNavSnapshot();
+  }
   window.ui.activeRoomId = room.id;
   window.progressQuest('q2');
   window.renderOverlays();
@@ -357,6 +371,14 @@ window.verifyRoomPassword = async function(roomId) {
 
 window.leaveVoiceRoom = function() {
   window.ui.activeRoomId = null;
+  if (window.ui.roomOrigin) {
+    const origin = window.ui.roomOrigin;
+    window.ui.roomOrigin = null;
+    restoreNavSnapshot(origin);
+    window.renderApp();
+    window.scrollActiveTabsIntoView();
+    return;
+  }
   window.renderOverlays();
 };
 

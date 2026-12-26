@@ -499,7 +499,7 @@ window.renderProfileScreen = function() {
       ` :
       sub === 'wallet' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <button class="btn-gold" style="width:100%;" onclick="window.state.storeTab='orbs';window.setTab('store')">+ Orb Yükle</button>
+          <button class="btn-gold" style="width:100%;" onclick="window.openOrbStore()">+ Orb Yükle</button>
           ${window.state.transactions.slice(0, 8).map(tx => `
             <div class="list-card">
               <div><div class="list-card-title" style="font-size:12.5px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div>
