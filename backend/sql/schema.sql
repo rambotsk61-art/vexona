@@ -178,8 +178,52 @@ CREATE TABLE IF NOT EXISTS encrypted_attachments (
   created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 9. Payments, Immutable Double-Entry Ledger & Admin Dual-Control (Maker-Checker)
+CREATE TABLE IF NOT EXISTS ledger_entries (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ts              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  debit_account   VARCHAR(96) NOT NULL,
+  credit_account  VARCHAR(96) NOT NULL,
+  amount          INTEGER NOT NULL CHECK (amount > 0),
+  kind            VARCHAR(32) NOT NULL,
+  ref_id          VARCHAR(128) NOT NULL,
+  meta            JSONB NOT NULL DEFAULT '{}'::jsonb,
+  prev_hash       CHAR(64) NOT NULL,
+  entry_hash      CHAR(64) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS idempotency_keys (
+  cache_key       VARCHAR(256) PRIMARY KEY,
+  request_hash    CHAR(64) NOT NULL,
+  response_json   JSONB NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  event_id        VARCHAR(128) PRIMARY KEY,
+  provider        VARCHAR(32) NOT NULL,
+  processed_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS withdrawal_requests (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  amount_orbs     INTEGER NOT NULL CHECK (amount_orbs > 0),
+  escrow_entry_id UUID NOT NULL REFERENCES ledger_entries(id),
+  status          VARCHAR(32) NOT NULL CHECK (status IN ('pending_dual_approval','approved','rejected')),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS admin_approvals (
+  id              UUID PRIMARY KEY,
+  approval_type   VARCHAR(48) NOT NULL,
+  target_user_id  UUID NOT NULL,
+  amount_orbs     INTEGER NOT NULL,
+  approvers       UUID[] NOT NULL DEFAULT '{}',
+  status          VARCHAR(16) NOT NULL CHECK (status IN ('pending','approved','rejected'))
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages TO vexona_app;
-GRANT SELECT, INSERT ON security_audit_log TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log TO vexona_app; -- Append-only (no UPDATE/DELETE)

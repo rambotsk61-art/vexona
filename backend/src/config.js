@@ -28,6 +28,7 @@ export function loadConfig(env = process.env) {
     jwtSecret: requireSecret('JWT_SIGNING_SECRET', 32),
     mediaSignSecret: requireSecret('MEDIA_SIGNING_SECRET', 32),
     voiceSignSecret: requireSecret('VOICE_SIGNING_SECRET', 32),
+    webhookSecret: requireSecret('PAYMENT_WEBHOOK_SECRET', 32),
     // 32-byte key for AES-256-GCM field encryption at rest
     dataEncKey: env.DATA_ENCRYPTION_KEY_HEX
       ? Buffer.from(env.DATA_ENCRYPTION_KEY_HEX, 'hex')
@@ -36,6 +37,8 @@ export function loadConfig(env = process.env) {
     refreshTokenTtlSec: Number(env.REFRESH_TOKEN_TTL_SEC || 7 * 24 * 60 * 60), // 7 days
     signedUrlTtlSec: Number(env.SIGNED_URL_TTL_SEC || 300), // 5 min
     voiceTokenTtlSec: Number(env.VOICE_TOKEN_TTL_SEC || 120), // 2 min
+    dailyWithdrawalLimitOrbs: Number(env.DAILY_WITHDRAWAL_LIMIT_ORBS || 5000),
+    dualControlThresholdOrbs: Number(env.DUAL_CONTROL_THRESHOLD_ORBS || 1000),
     allowedOrigins,
     maxJsonBytes: Number(env.MAX_JSON_BYTES || 64 * 1024),
     maxMediaBytes: Number(env.MAX_MEDIA_BYTES || 5 * 1024 * 1024),

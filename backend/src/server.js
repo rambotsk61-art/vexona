@@ -18,6 +18,7 @@ import {
 } from './security/crypto.js';
 import { AuditLogger } from './security/audit.js';
 import { validateMediaUpload, createSignedMediaUrl, verifySignedMediaUrl } from './security/media.js';
+import { DoubleEntryLedger, ORB_CATALOG, verifyWebhookSignature } from './security/ledger.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -26,6 +27,24 @@ import {
   assertMediaAccess,
   assertRole,
 } from './security/guards.js';
+
+function readRawBody(req, maxBytes = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', chunk => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(Object.assign(new Error('Payload too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
 
 function sendJson(res, status, data) {
   res.statusCode = status;
@@ -47,6 +66,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
   const config = customConfig || loadConfig();
   const audit = new AuditLogger();
   const limiter = new SlidingWindowRateLimiter();
+  const ledger = new DoubleEntryLedger();
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
@@ -998,7 +1018,202 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           audit.log({ eventType: 'ADMIN_ACCESS_DENIED', severity: 'HIGH', actorId: auth.user.id, ip });
           return sendJson(res, 403, { error: 'admin_mfa_required' });
         }
-        return sendJson(res, 200, { integrity: audit.verifyChain(), events: audit.listRecent(50) });
+        return sendJson(res, 200, { integrity: audit.verifyChain(), ledgerIntegrity: ledger.verifyLedgerChain(), events: audit.listRecent(50) });
+      }
+
+      /* 7. PAYMENTS, MONEY INFLOW/OUTFLOW, DOUBLE-ENTRY LEDGER & DUAL-CONTROL */
+      if (req.method === 'GET' && p === '/api/v1/wallet/balance') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const acct = `user:${auth.user.id}`;
+        return sendJson(res, 200, {
+          balanceOrbs: ledger.getBalance(acct),
+          dailyWithdrawnOrbs: ledger.getDailyWithdrawalTotal(auth.user.id),
+          dailyLimitOrbs: config.dailyWithdrawalLimitOrbs,
+          entries: ledger.getAccountEntries(acct, 20),
+        });
+      }
+
+      // Signed payment provider webhook (Stripe/iyzico/Play/StoreKit style HMAC + timestamp replay check)
+      if (req.method === 'POST' && p === '/api/v1/payments/webhook') {
+        const rawBody = await readRawBody(req, config.maxJsonBytes);
+        const sigCheck = verifyWebhookSignature({
+          rawBody,
+          signatureHeader: req.headers['x-webhook-signature'],
+          timestampHeader: req.headers['x-webhook-timestamp'],
+          secret: config.webhookSecret,
+        });
+        if (!sigCheck.ok) {
+          audit.log({ eventType: 'PAYMENT_WEBHOOK_REJECTED', severity: 'HIGH', ip, meta: { reason: sigCheck.reason } });
+          return sendJson(res, 401, { error: sigCheck.reason });
+        }
+        let body;
+        try { body = JSON.parse(rawBody); } catch { return sendJson(res, 400, { error: 'invalid_json' }); }
+        const eventId = String(body.eventId || '');
+        const userId = String(body.userId || '');
+        const pack = ORB_CATALOG[String(body.packId || '')];
+        if (!eventId || !usersById.has(userId) || !pack) {
+          return sendJson(res, 400, { error: 'invalid_webhook_payload' });
+        }
+        // Replay / duplicate credit prevention
+        if (ledger.processedWebhookEvents.has(eventId)) {
+          return sendJson(res, 200, { ok: true, duplicate: true });
+        }
+        // Ignore any client/body price overrides — ALWAYS use server-side catalog values
+        if (body.priceCents !== undefined && Number(body.priceCents) !== pack.priceCents) {
+          audit.log({ eventType: 'PAYMENT_PRICE_MISMATCH', severity: 'CRITICAL', actorId: userId, ip, meta: { eventId, packId: pack.id } });
+          return sendJson(res, 400, { error: 'price_mismatch' });
+        }
+        ledger.processedWebhookEvents.add(eventId);
+        const entry = ledger.postEntry({
+          debitAccount: 'platform:treasury',
+          creditAccount: `user:${userId}`,
+          amount: pack.orbs,
+          kind: 'deposit',
+          refId: eventId,
+          meta: { packId: pack.id, priceCents: pack.priceCents, currency: pack.currency },
+        });
+        pushNotification(userId, 'WALLET_DEPOSIT', `${pack.orbs} Orb hesabına yüklendi.`);
+        audit.log({ eventType: 'WALLET_DEPOSIT', severity: 'INFO', actorId: userId, targetId: entry.id, ip, meta: { eventId, orbs: pack.orbs } });
+        return sendJson(res, 201, { ok: true, entryId: entry.id, creditedOrbs: pack.orbs, balanceOrbs: ledger.getBalance(`user:${userId}`) });
+      }
+
+      // Idempotent spend / gift debit (prevents double-spending & race conditions)
+      if (req.method === 'POST' && p === '/api/v1/wallet/spend') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const idemKey = req.headers['idempotency-key'];
+        const idem = ledger.checkIdempotency(`spend:${auth.user.id}`, idemKey, body);
+        if (!idem.ok) return sendJson(res, 400, { error: idem.error });
+        if (idem.hit) return sendJson(res, 200, { ...idem.result, replayed: true });
+
+        const amount = Number(body.amountOrbs);
+        if (!Number.isInteger(amount) || amount <= 0 || amount > 100000) {
+          return sendJson(res, 400, { error: 'invalid_amount' });
+        }
+        const entry = ledger.postEntry({
+          debitAccount: `user:${auth.user.id}`,
+          creditAccount: 'platform:revenue',
+          amount,
+          kind: 'spend',
+          refId: String(body.itemId || 'gift').slice(0, 64),
+        });
+        const result = { ok: true, entryId: entry.id, balanceOrbs: ledger.getBalance(`user:${auth.user.id}`) };
+        ledger.saveIdempotency(idem.cacheKey, idem.reqHash, result);
+        audit.log({ eventType: 'WALLET_SPEND', severity: 'INFO', actorId: auth.user.id, targetId: entry.id, ip, meta: { amount } });
+        return sendJson(res, 201, result);
+      }
+
+      // Withdrawal request (requires re-auth + idempotency key + daily limit + dual-control above threshold)
+      if (req.method === 'POST' && p === '/api/v1/wallet/withdraw') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!verifyReauth(req, auth)) return sendJson(res, 403, { error: 'reauth_required' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const idemKey = req.headers['idempotency-key'];
+        const idem = ledger.checkIdempotency(`withdraw:${auth.user.id}`, idemKey, body);
+        if (!idem.ok) return sendJson(res, 400, { error: idem.error });
+        if (idem.hit) return sendJson(res, 200, { ...idem.result, replayed: true });
+
+        const amount = Number(body.amountOrbs);
+        if (!Number.isInteger(amount) || amount <= 0) return sendJson(res, 400, { error: 'invalid_amount' });
+        if (ledger.getDailyWithdrawalTotal(auth.user.id) + amount > config.dailyWithdrawalLimitOrbs) {
+          audit.log({ eventType: 'WITHDRAWAL_LIMIT_BLOCK', severity: 'WARN', actorId: auth.user.id, ip, meta: { amount } });
+          return sendJson(res, 429, { error: 'daily_withdrawal_limit_exceeded' });
+        }
+
+        // Hold funds immediately in escrow account to prevent concurrent double-withdrawal
+        const escrowEntry = ledger.postEntry({
+          debitAccount: `user:${auth.user.id}`,
+          creditAccount: 'platform:payout_escrow',
+          amount,
+          kind: 'withdrawal_hold',
+          refId: crypto.randomUUID(),
+        });
+        const needsDualControl = amount >= config.dualControlThresholdOrbs;
+        const withdrawal = {
+          id: crypto.randomUUID(),
+          userId: auth.user.id,
+          amountOrbs: amount,
+          escrowEntryId: escrowEntry.id,
+          status: needsDualControl ? 'pending_dual_approval' : 'approved',
+          approvals: [],
+          createdAt: new Date().toISOString(),
+        };
+        ledger.withdrawals.set(withdrawal.id, withdrawal);
+        if (needsDualControl) {
+          ledger.adminApprovals.set(withdrawal.id, {
+            id: withdrawal.id,
+            type: 'high_value_withdrawal',
+            targetUserId: auth.user.id,
+            amountOrbs: amount,
+            approvers: [],
+            status: 'pending',
+          });
+        }
+        const result = { ok: true, withdrawalId: withdrawal.id, status: withdrawal.status, needsDualControl, balanceOrbs: ledger.getBalance(`user:${auth.user.id}`) };
+        ledger.saveIdempotency(idem.cacheKey, idem.reqHash, result);
+        pushNotification(auth.user.id, 'WITHDRAWAL_REQUESTED', `${amount} Orb çekim talebi oluşturuldu (${withdrawal.status}).`);
+        audit.log({ eventType: 'WITHDRAWAL_REQUESTED', severity: needsDualControl ? 'HIGH' : 'INFO', actorId: auth.user.id, targetId: withdrawal.id, ip, meta: { amount, needsDualControl } });
+        return sendJson(res, 201, result);
+      }
+
+      // Admin Dual-Control (Maker-Checker): high-value withdrawal needs TWO DISTINCT MFA-verified admins
+      if (req.method === 'POST' && p.startsWith('/api/v1/admin/approvals/') && p.endsWith('/decide')) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin') || !auth.session.mfaVerified) {
+          audit.log({ eventType: 'ADMIN_APPROVAL_DENIED', severity: 'HIGH', actorId: auth.user.id, ip });
+          return sendJson(res, 403, { error: 'admin_mfa_required' });
+        }
+        const id = decodeURIComponent(p.slice('/api/v1/admin/approvals/'.length, -'/decide'.length));
+        const approval = ledger.adminApprovals.get(id);
+        const withdrawal = ledger.withdrawals.get(id);
+        if (!approval || !withdrawal) return sendJson(res, 404, { error: 'not_found' });
+        if (approval.status !== 'pending') return sendJson(res, 409, { error: 'already_decided' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        if (body.decision === 'reject') {
+          approval.status = 'rejected';
+          withdrawal.status = 'rejected';
+          ledger.reverseEntry(withdrawal.escrowEntryId, 'withdrawal_rejected', auth.user.id);
+          audit.log({ eventType: 'DUAL_CONTROL_REJECTED', severity: 'WARN', actorId: auth.user.id, targetId: id, ip });
+          return sendJson(res, 200, { ok: true, status: 'rejected' });
+        }
+        if (approval.approvers.includes(auth.user.id)) {
+          audit.log({ eventType: 'DUAL_CONTROL_SELF_APPROVE_BLOCK', severity: 'HIGH', actorId: auth.user.id, targetId: id, ip });
+          return sendJson(res, 409, { error: 'distinct_second_admin_required' });
+        }
+        approval.approvers.push(auth.user.id);
+        if (approval.approvers.length >= 2) {
+          approval.status = 'approved';
+          withdrawal.status = 'approved';
+          ledger.postEntry({
+            debitAccount: 'platform:payout_escrow',
+            creditAccount: 'platform:external_payout',
+            amount: withdrawal.amountOrbs,
+            kind: 'payout_settled',
+            refId: id,
+          });
+          audit.log({ eventType: 'DUAL_CONTROL_APPROVED', severity: 'HIGH', actorId: auth.user.id, targetId: id, ip });
+          return sendJson(res, 200, { ok: true, status: 'approved', approversCount: 2 });
+        }
+        audit.log({ eventType: 'DUAL_CONTROL_FIRST_APPROVAL', severity: 'INFO', actorId: auth.user.id, targetId: id, ip });
+        return sendJson(res, 200, { ok: true, status: 'awaiting_second_admin', approversCount: 1 });
+      }
+
+      // Chargeback / Reversal (immutable counter-entry; admin + MFA + re-auth required)
+      if (req.method === 'POST' && p === '/api/v1/admin/ledger/reverse') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        if (!assertRole(auth.user, 'admin') || !auth.session.mfaVerified) {
+          return sendJson(res, 403, { error: 'admin_mfa_required' });
+        }
+        if (!verifyReauth(req, auth)) return sendJson(res, 403, { error: 'reauth_required' });
+        const body = await readJsonBody(req, config.maxJsonBytes);
+        const rev = ledger.reverseEntry(String(body.entryId || ''), body.reason || 'chargeback', auth.user.id);
+        audit.log({ eventType: 'LEDGER_REVERSAL', severity: 'HIGH', actorId: auth.user.id, targetId: rev.id, ip, meta: { origId: body.entryId } });
+        return sendJson(res, 201, { ok: true, reversalEntryId: rev.id });
       }
 
       return sendJson(res, 404, { error: 'not_found' });
@@ -1011,7 +1226,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

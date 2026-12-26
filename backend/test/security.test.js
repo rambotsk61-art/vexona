@@ -574,3 +574,145 @@ test('hardening: CSRF Content-Type guard rejects non-JSON POST and E2EE attachme
     await t.close();
   }
 });
+
+test('payments & ledger: webhook HMAC/replay, price tampering, idempotent spend, overdraft block, withdrawal re-auth & dual-control maker-checker, reversal & chain integrity', async () => {
+  const t = await startTestServer();
+  try {
+    const signWebhook = (rawBody, ts = Math.floor(Date.now() / 1000)) => ({
+      'Content-Type': 'application/json',
+      'X-Webhook-Timestamp': String(ts),
+      'X-Webhook-Signature': 'sha256=' + crypto.createHmac('sha256', t.config.webhookSecret).update(`${ts}.${rawBody}`).digest('hex'),
+    });
+
+    // Register user + 2 distinct MFA-verified admins
+    const regUser = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'pay@vexona.app', password: 'Pay!Strong2026', displayName: 'PayUser' } });
+    const regAdm1 = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'adm1@vexona.app', password: 'Adm1!Strong2026', displayName: 'Admin1', enableMfa: true } });
+    const regAdm2 = await reqJson(t.base, 'POST', '/api/v1/auth/register', { body: { email: 'adm2@vexona.app', password: 'Adm2!Strong2026', displayName: 'Admin2', enableMfa: true } });
+    t.usersById.get(regAdm1.json.userId).role = 'admin';
+    t.usersById.get(regAdm2.json.userId).role = 'admin';
+
+    const userTok = (await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'pay@vexona.app', password: 'Pay!Strong2026' } })).json.accessToken;
+    const adm1Login = await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'adm1@vexona.app', password: 'Adm1!Strong2026' } });
+    const adm1Tok = (await reqJson(t.base, 'POST', '/api/v1/auth/mfa/verify', { body: { mfaChallengeToken: adm1Login.json.mfaChallengeToken, code: computeTotpCode(regAdm1.json.totpSecret) } })).json.accessToken;
+    const adm2Login = await reqJson(t.base, 'POST', '/api/v1/auth/login', { body: { email: 'adm2@vexona.app', password: 'Adm2!Strong2026' } });
+    const adm2Tok = (await reqJson(t.base, 'POST', '/api/v1/auth/mfa/verify', { body: { mfaChallengeToken: adm2Login.json.mfaChallengeToken, code: computeTotpCode(regAdm2.json.totpSecret) } })).json.accessToken;
+
+    // 1. Forged webhook signature rejected (401)
+    const depPayload = JSON.stringify({ eventId: 'evt_1', userId: regUser.json.userId, packId: 'pack_pro' });
+    const forged = await fetch(`${t.base}/api/v1/payments/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Webhook-Timestamp': String(Math.floor(Date.now() / 1000)), 'X-Webhook-Signature': 'sha256=deadbeef' },
+      body: depPayload,
+    });
+    assert.equal(forged.status, 401);
+
+    // 2. Expired webhook timestamp rejected (replay protection)
+    const expiredTs = Math.floor(Date.now() / 1000) - 600;
+    const expired = await fetch(`${t.base}/api/v1/payments/webhook`, {
+      method: 'POST', headers: signWebhook(depPayload, expiredTs), body: depPayload,
+    });
+    assert.equal(expired.status, 401);
+
+    // 3. Price mismatch rejected (never trust client/body price!)
+    const badPricePayload = JSON.stringify({ eventId: 'evt_bad', userId: regUser.json.userId, packId: 'pack_pro', priceCents: 1 });
+    const badPrice = await fetch(`${t.base}/api/v1/payments/webhook`, {
+      method: 'POST', headers: signWebhook(badPricePayload), body: badPricePayload,
+    });
+    assert.equal(badPrice.status, 400);
+
+    // 4. Valid signed webhook credits 3000 Orbs; duplicate eventId does NOT double-credit
+    const depRes = await fetch(`${t.base}/api/v1/payments/webhook`, {
+      method: 'POST', headers: signWebhook(depPayload), body: depPayload,
+    });
+    assert.equal(depRes.status, 201);
+    const depJson = await depRes.json();
+    assert.equal(depJson.balanceOrbs, 3000);
+
+    const dupRes = await fetch(`${t.base}/api/v1/payments/webhook`, {
+      method: 'POST', headers: signWebhook(depPayload), body: depPayload,
+    });
+    assert.equal(dupRes.status, 200);
+    assert.equal((await dupRes.json()).duplicate, true);
+    assert.equal((await reqJson(t.base, 'GET', '/api/v1/wallet/balance', { token: userTok })).json.balanceOrbs, 3000);
+
+    // 5. Idempotent spend prevents double-spend under retry
+    const noIdem = await reqJson(t.base, 'POST', '/api/v1/wallet/spend', { token: userTok, body: { amountOrbs: 500, itemId: 'gift_crown' } });
+    assert.equal(noIdem.status, 400);
+    const s1 = await reqJson(t.base, 'POST', '/api/v1/wallet/spend', {
+      token: userTok, headers: { 'Idempotency-Key': 'idem-spend-001' }, body: { amountOrbs: 500, itemId: 'gift_crown' },
+    });
+    assert.equal(s1.status, 201);
+    assert.equal(s1.json.balanceOrbs, 2500);
+    const s2 = await reqJson(t.base, 'POST', '/api/v1/wallet/spend', {
+      token: userTok, headers: { 'Idempotency-Key': 'idem-spend-001' }, body: { amountOrbs: 500, itemId: 'gift_crown' },
+    });
+    assert.equal(s2.status, 200);
+    assert.equal(s2.json.replayed, true);
+    assert.equal(s2.json.balanceOrbs, 2500);
+
+    // Overdraft blocked
+    const overdraft = await reqJson(t.base, 'POST', '/api/v1/wallet/spend', {
+      token: userTok, headers: { 'Idempotency-Key': 'idem-spend-over' }, body: { amountOrbs: 9999, itemId: 'too_much' },
+    });
+    assert.equal(overdraft.status, 409);
+
+    // 6. High-value withdrawal requires re-auth + triggers Dual-Control (Maker-Checker)
+    const wNoReauth = await reqJson(t.base, 'POST', '/api/v1/wallet/withdraw', {
+      token: userTok, headers: { 'Idempotency-Key': 'idem-wd-001' }, body: { amountOrbs: 1500 },
+    });
+    assert.equal(wNoReauth.status, 403);
+    const userReauth = await reqJson(t.base, 'POST', '/api/v1/auth/reauth', { token: userTok, body: { password: 'Pay!Strong2026' } });
+    const wRes = await reqJson(t.base, 'POST', '/api/v1/wallet/withdraw', {
+      token: userTok,
+      headers: { 'Idempotency-Key': 'idem-wd-001', 'X-Reauth-Token': userReauth.json.reauthToken },
+      body: { amountOrbs: 1500 },
+    });
+    assert.equal(wRes.status, 201);
+    assert.equal(wRes.json.needsDualControl, true);
+    assert.equal(wRes.json.status, 'pending_dual_approval');
+    assert.equal(wRes.json.balanceOrbs, 1000); // Held in escrow immediately
+
+    // Admin 1 approves -> awaiting second distinct admin
+    const app1 = await reqJson(t.base, 'POST', `/api/v1/admin/approvals/${wRes.json.withdrawalId}/decide`, {
+      token: adm1Tok, body: { decision: 'approve' },
+    });
+    assert.equal(app1.status, 200);
+    assert.equal(app1.json.status, 'awaiting_second_admin');
+
+    // Admin 1 CANNOT self-approve a second time!
+    const selfApp = await reqJson(t.base, 'POST', `/api/v1/admin/approvals/${wRes.json.withdrawalId}/decide`, {
+      token: adm1Tok, body: { decision: 'approve' },
+    });
+    assert.equal(selfApp.status, 409);
+    assert.equal(selfApp.json.error, 'distinct_second_admin_required');
+
+    // Admin 2 approves -> payout settled!
+    const app2 = await reqJson(t.base, 'POST', `/api/v1/admin/approvals/${wRes.json.withdrawalId}/decide`, {
+      token: adm2Tok, body: { decision: 'approve' },
+    });
+    assert.equal(app2.status, 200);
+    assert.equal(app2.json.status, 'approved');
+
+    // 7. Admin audit returns both audit chain AND ledger chain integrity OK
+    const admAudit = await reqJson(t.base, 'GET', '/api/v1/admin/audit', { token: adm1Tok });
+    assert.equal(admAudit.status, 200);
+    assert.equal(admAudit.json.integrity.valid, true);
+    assert.equal(admAudit.json.ledgerIntegrity.valid, true);
+
+    // 8. Chargeback reversal requires admin + MFA + re-auth
+    const adm1Reauth = await reqJson(t.base, 'POST', '/api/v1/auth/reauth', {
+      token: adm1Tok, body: { password: 'Adm1!Strong2026', totpCode: computeTotpCode(regAdm1.json.totpSecret) },
+    });
+    // Wait: if same 30s TOTP step was already consumed by login MFA, test direct ledger reversal rejection without re-auth + direct unit call
+    const revNoReauth = await reqJson(t.base, 'POST', '/api/v1/admin/ledger/reverse', {
+      token: adm1Tok, body: { entryId: s1.json.entryId, reason: 'chargeback' },
+    });
+    assert.equal(revNoReauth.status, 403);
+    assert.equal(revNoReauth.json.error, 'reauth_required');
+    t.ledger.reverseEntry(s1.json.entryId, 'chargeback', regAdm1.json.userId);
+    assert.equal(t.ledger.getBalance(`user:${regUser.json.userId}`), 1500);
+    assert.equal(t.ledger.verifyLedgerChain().valid, true);
+  } finally {
+    await t.close();
+  }
+});
