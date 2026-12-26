@@ -149,7 +149,7 @@ window.renderSocialLeagueModal = function() {
             return `<div class="lb-podium-col p${rk}" onclick="window.openUserProfileModal('${it.id}')">
               <div class="lb-pod-crown">${rk===1?'👑':rk===2?'🥈':'🥉'}</div>
               <div class="lb-pod-av-wrap">${window.renderUserAvatar(it.user, rk===1?50:42, false)}<span class="lb-pod-flag">${it.flag}</span></div>
-              <div class="lb-pod-name">${window.esc(it.name)}</div>
+              <div class="lb-pod-name" style="display:flex;align-items:center;justify-content:center;gap:2px;">${window.esc(it.name)}${window.renderGenderBadge(it.user)}</div>
               <div style="font-size:9px;color:var(--text-secondary);">${t.icon} ${window.esc(t.name)}</div>
               <div class="lb-pod-score">⭐ ${it.score.toLocaleString('tr-TR')}</div>
               <div class="lb-pod-bar">#${rk}</div>
@@ -158,7 +158,7 @@ window.renderSocialLeagueModal = function() {
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;max-height:30vh;overflow-y:auto;margin-top:6px;">
           ${pool.slice(3).map((it, idx) => `<div class="list-card lb-row" onclick="window.openUserProfileModal('${it.id}')" style="cursor:pointer;">
-            <div class="list-card-left"><span class="lb-rank-num">#${idx+4}</span>${window.renderUserAvatar(it.user, 32, false)}<div><div class="list-card-title" style="font-size:12px;">${it.flag} ${window.esc(it.name)}</div><div class="list-card-sub" style="font-size:10px;">${window.getLeagueTierForScore(it.score).icon} ${window.esc(it.city)}</div></div></div>
+            <div class="list-card-left"><span class="lb-rank-num">#${idx+4}</span>${window.renderUserAvatar(it.user, 32, false)}<div><div class="list-card-title" style="font-size:12px;">${it.flag} ${window.esc(it.name)}${window.renderGenderBadge(it.user)}</div><div class="list-card-sub" style="font-size:10px;">${window.getLeagueTierForScore(it.score).icon} ${window.esc(it.city)}</div></div></div>
             <span class="lb-row-score">⭐ ${it.score.toLocaleString('tr-TR')}</span>
           </div>`).join('')}
         </div>

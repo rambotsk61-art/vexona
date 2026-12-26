@@ -329,7 +329,7 @@ window.renderActiveModal = function(modal) {
           <button class="icon-btn" onclick="window.closeModal()" aria-label="Geri dön" title="Geri">←</button>
           ${window.renderUserAvatar(u, 40, true)}
           <div style="min-width:0;">
-            <div style="font-family:var(--font-display);font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(u.name)}</div>
+            <div style="font-family:var(--font-display);font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px;">${window.esc(u.name)}${window.renderGenderBadge(u)}</div>
             <div style="font-size:11px;color:${u.online ? '#6ee7b7' : 'var(--text-muted)'};">${u.online ? '● Çevrimiçi' : '○ Çevrimdışı'}</div>
           </div>
         </div>
@@ -421,7 +421,7 @@ window.renderActiveModal = function(modal) {
     const me = window.getMe();
     const isFollowing = (me.followingIds || []).includes(u.id);
     body = `
-      <div class="sheet-header"><div class="sheet-title">${window.esc(u.name)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title" style="display:flex;align-items:center;gap:4px;">${window.esc(u.name)}${window.renderGenderBadge(u)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;align-items:center;gap:14px;">
         <div class="avatar-showcase" style="width:94px;height:112px;">${window.renderAvatarSVG(u.avatarConfig || {}, 'full')}</div>
         <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
@@ -480,30 +480,33 @@ window.renderActiveModal = function(modal) {
       </div>
     `;
   } else if (type === 'quests') {
-    body = `
-      <div class="sheet-header"><div class="sheet-title">🎯 Günlük Görevler & Etkinlikler</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div style="display:flex;flex-direction:column;gap:9px;">
-        ${window.state.quests.map(q => {
-          const done = q.progress >= q.target;
-          return `<div class="list-card">
-            <div class="list-card-left"><span style="font-size:22px;">${q.icon}</span><div><div class="list-card-title" style="font-size:13px;">${window.esc(q.title)}</div><div class="list-card-sub" style="color:#fde68a;">Ödül: +${q.reward} Orb • ${q.progress}/${q.target}</div></div></div>
-            ${q.claimed ? `<span class="badge-pill emerald">Alındı</span>` : done ? `<button class="btn-gold" style="padding:6px 11px;font-size:11.5px;" onclick="window.claimQuest('${q.id}')">Al</button>` : `<span class="badge-pill">Devam</span>`}
-          </div>`;
-        }).join('')}
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    return `
+    <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Günlük Görevler">
+      <div class="lb-fs-body">
+        <div class="sheet-header"><div class="sheet-title">🎯 Günlük Görevler & Etkinlikler</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          ${window.state.quests.map(q => {
+            const done = q.progress >= q.target;
+            return `<div class="list-card">
+              <div class="list-card-left"><span style="font-size:24px;">${q.icon}</span><div><div class="list-card-title" style="font-size:13.5px;">${window.esc(q.title)}</div><div class="list-card-sub" style="color:#fde68a;">Ödül: +${q.reward} Orb • ${q.progress}/${q.target}</div></div></div>
+              ${q.claimed ? `<span class="badge-pill emerald">Alındı</span>` : done ? `<button class="btn-gold" style="padding:6px 12px;font-size:11.5px;" onclick="window.claimQuest('${q.id}')">Al</button>` : `<span class="badge-pill">Devam</span>`}
+            </div>`;
+          }).join('')}
+        </div>
       </div>
-    `;
+    </div>`;
   } else if (type === 'online_friends') {
     const me = window.getMe();
     const blocked = window.state.blockedUsers || [];
     const followingIds = me.followingIds || [];
-    const onlineAll = window.state.users.filter(u => u.id !== me.id && u.online && !blocked.includes(u.id));
-    const friends = onlineAll.filter(u => followingIds.includes(u.id));
-    const others = onlineAll.filter(u => !followingIds.includes(u.id));
+    const onlineFriends = window.state.users.filter(u => u.id !== me.id && u.online && followingIds.includes(u.id) && !blocked.includes(u.id));
+    const suggestedNew = window.state.users.filter(u => u.id !== me.id && !followingIds.includes(u.id) && !blocked.includes(u.id));
     const findUserRoom = uid => (window.state.rooms || []).find(r =>
       (Array.isArray(r.seats) && r.seats.some(s => s && s.userId === uid)) ||
       (Array.isArray(r.audienceIds) && r.audienceIds.includes(uid))
     ) || null;
-    const renderRow = u => {
+    const renderFriendRow = u => {
       const rm = findUserRoom(u.id);
       const roomLine = rm
         ? `<div class="of-room-pill" onclick="window.closeModal();window.joinVoiceRoom('${rm.id}')">🎙️ ${window.esc(rm.name)} <span style="color:#a5f3fc;font-weight:800;">• Katıl</span></div>`
@@ -511,10 +514,10 @@ window.renderActiveModal = function(modal) {
       return `
       <div class="list-card" style="gap:10px;align-items:flex-start;">
         <div class="list-card-left" style="cursor:pointer;align-items:flex-start;" onclick="window.openUserProfileModal('${u.id}')">
-          ${window.renderUserAvatar(u, 42, true)}
+          ${window.renderUserAvatar(u, 44, true)}
           <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">
-            <div class="list-card-title" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <span>${window.esc(u.name)}</span>
+            <div class="list-card-title" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+              <span>${window.esc(u.name)}</span>${window.renderGenderBadge(u)}
               <span class="badge-pill emerald" style="font-size:9px;padding:1px 6px;">Çevrimiçi</span>
             </div>
             ${roomLine}
@@ -527,14 +530,39 @@ window.renderActiveModal = function(modal) {
         </div>
       </div>`;
     };
-    body = `
-      <div class="sheet-header"><div class="sheet-title">🟢 Çevrimiçi Arkadaşlar (${onlineAll.length})</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div style="display:flex;flex-direction:column;gap:9px;max-height:62vh;overflow-y:auto;">
-        ${friends.length ? `<div class="lb-section-lbl">Arkadaşların (${friends.length})</div>${friends.map(renderRow).join('')}` : `<div class="empty-hint" style="font-size:12px;color:var(--text-secondary);padding:8px 4px;">Şu an takip ettiğin arkadaşların çevrimdışı görünüyor.</div>`}
-        ${others.length ? `<div class="lb-section-lbl" style="margin-top:4px;">Diğer Çevrimiçi Kullanıcılar (${others.length})</div>${others.map(renderRow).join('')}` : ''}
-        ${!onlineAll.length ? `<div style="text-align:center;color:var(--text-secondary);font-size:12.5px;padding:24px 10px;">Şu an çevrimiçi kullanıcı bulunmuyor.</div>` : ''}
+    const renderSuggestRow = u => `
+      <div class="list-card" style="gap:10px;align-items:center;">
+        <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
+          ${window.renderUserAvatar(u, 44, true)}
+          <div style="min-width:0;">
+            <div class="list-card-title" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+              <span>${window.esc(u.name)}</span>${window.renderGenderBadge(u)}
+              <span class="badge-pill" style="font-size:9px;">Sv.${u.level}</span>
+            </div>
+            <div class="list-card-sub" style="font-size:10.5px;">${window.esc(u.bio || 'Yeni arkadaş önerisi')}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-shrink:0;">
+          <button class="btn-primary" style="padding:6px 10px;font-size:11px;" onclick="window.toggleFollow('${u.id}')">Takip Et</button>
+        </div>
+      </div>`;
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    return `
+    <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Çevrimiçi Arkadaşlar">
+      <div class="lb-fs-body">
+        <div class="sheet-header"><div class="sheet-title">🟢 Çevrimiçi Arkadaşlar (${onlineFriends.length})</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          ${onlineFriends.length
+            ? `<div class="lb-section-lbl">Çevrimiçi Arkadaşların (${onlineFriends.length})</div>${onlineFriends.map(renderFriendRow).join('')}`
+            : `<div class="list-card" style="flex-direction:column;gap:4px;padding:14px;text-align:center;">
+                 <div style="font-size:13px;font-weight:700;">Şu an çevrimiçi arkadaşın yok.</div>
+                 <div style="font-size:11.5px;color:var(--text-secondary);">Aşağıdan yeni arkadaşlar ekleyebilirsin!</div>
+               </div>
+               <div class="lb-section-lbl" style="margin-top:4px;">🤝 Yeni Arkadaş Önerileri</div>
+               ${suggestedNew.length ? suggestedNew.map(renderSuggestRow).join('') : `<div class="list-card" style="font-size:12px;color:var(--text-secondary);">Tüm kullanıcıları takip ediyorsun!</div>`}`}
+        </div>
       </div>
-    `;
+    </div>`;
   } else if (type === 'leaderboard') {
     const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
     return `
@@ -880,6 +908,13 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="field"><label>Görünen Ad</label><input id="ep-name" type="text" value="${window.esc(me.name)}" /></div>
       <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" value="${window.esc(me.username)}" /></div>
+      <div class="field"><label>Cinsiyet</label>
+        <select id="ep-gender">
+          <option value="male" ${me.gender==='male'?'selected':''}>♂ Erkek (Mavi)</option>
+          <option value="female" ${me.gender==='female'?'selected':''}>♀ Kadın (Pembe)</option>
+          <option value="" ${!me.gender?'selected':''}>Belirtilmedi</option>
+        </select>
+      </div>
       <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="2">${window.esc(me.bio)}</textarea></div>
       <div class="field"><label>Durum Sözü</label><input id="ep-quote" type="text" maxlength="60" placeholder="Kısa ruh halin..." value="${window.esc(me.statusQuote || '')}" /></div>
       <div class="field"><label>Profil Müziği (Demo)</label>

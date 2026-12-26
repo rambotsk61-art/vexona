@@ -149,7 +149,7 @@ window.renderDiscoverScreen = function() {
             <div class="list-card-left" style="gap:9px;min-width:0;">
               ${window.renderUserAvatar(sender, 36, true)}
               <div style="min-width:0;">
-                <div class="list-card-title" style="font-size:12.5px;">${window.esc(sender?.name || 'Kullanıcı')} <span style="color:var(--text-secondary);font-weight:500;">→ ${window.esc(gh.recipientName || '')}</span></div>
+                <div class="list-card-title" style="font-size:12.5px;">${window.esc(sender?.name || 'Kullanıcı')}${window.renderGenderBadge(sender)} <span style="color:var(--text-secondary);font-weight:500;">→ ${window.esc(gh.recipientName || '')}</span></div>
                 <div class="list-card-sub" style="font-size:11px;">${gh.icon || '🎁'} ${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''} • ${window.esc(gh.ts || '')}</div>
               </div>
             </div>
@@ -175,7 +175,7 @@ window.renderDiscoverScreen = function() {
             <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
               ${window.renderUserAvatar(u, 42, true)}
               <div style="min-width:0;">
-                <div class="list-card-title">${window.esc(u.name)} <span class="badge-pill">Sv.${u.level}</span></div>
+                <div class="list-card-title">${window.esc(u.name)}${window.renderGenderBadge(u)} <span class="badge-pill">Sv.${u.level}</span></div>
                 <div class="list-card-sub">${window.esc(u.bio)}</div>
               </div>
             </div>
@@ -245,7 +245,7 @@ window.renderMessagesScreen = function() {
                 <span style="position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;background:${u.online ? '#10b981' : '#64748b'};border:2px solid var(--bg-surface);"></span>
               </div>
               <div>
-                <div class="list-card-title">${window.esc(u.name)}</div>
+                <div class="list-card-title">${window.esc(u.name)}${window.renderGenderBadge(u)}</div>
                 <div class="list-card-sub">${u.online ? 'Çevrimiçi' : 'Son görülme yakın zamanda'}</div>
               </div>
             </div>
@@ -266,7 +266,7 @@ window.renderMessagesScreen = function() {
                   <span style="position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;background:${u.online ? '#10b981' : '#64748b'};border:2px solid var(--bg-surface);"></span>
                 </div>
                 <div style="min-width:0;flex:1;">
-                  <div class="list-card-title">${window.esc(u.name)} <span style="font-size:10.5px;color:var(--text-muted);font-weight:500;margin-left:auto;">${window.esc(last.time)}</span></div>
+                  <div class="list-card-title">${window.esc(u.name)}${window.renderGenderBadge(u)} <span style="font-size:10.5px;color:var(--text-muted);font-weight:500;margin-left:auto;">${window.esc(last.time)}</span></div>
                   <div class="list-card-sub">${last.from === 'me' ? '✓✓ ' : ''}${window.esc(last.text)}</div>
                 </div>
               </div>
@@ -336,7 +336,7 @@ window.renderFeedScreen = function() {
             <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
               ${window.renderUserAvatar(u, 38, true)}
               <div>
-                <div class="list-card-title" style="font-size:13px;">${window.esc(u.name)} <span class="badge-pill">Sv.${u.level}</span></div>
+                <div class="list-card-title" style="font-size:13px;">${window.esc(u.name)}${window.renderGenderBadge(u)} <span class="badge-pill">Sv.${u.level}</span></div>
                 <div class="list-card-sub">${window.esc(p.time)}</div>
               </div>
             </div>
@@ -537,7 +537,7 @@ window.renderProfileScreen = function() {
             </label>
             <div style="min-width:0;">
               <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
-                ${window.esc(me.name)} ${me.vip ? '<span class="badge-pill amber">VIP</span>' : ''}
+                ${window.esc(me.name)}${window.renderGenderBadge(me)} ${me.vip ? '<span class="badge-pill amber">VIP</span>' : ''}
               </div>
               <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(me.username)} • Sv.${me.level}</div>
               <button class="profile-id-pill" onclick="window.copyProfileId('${window.SENTINEL.escAttr(me.profileId || 'VX-100101')}')" title="ID'yi Kopyala">

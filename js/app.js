@@ -915,6 +915,7 @@ window.saveProfileEdit = function() {
   const bio = (document.getElementById('ep-bio')?.value || '').trim().slice(0, 160);
   const quote = (document.getElementById('ep-quote')?.value || '').trim().slice(0, 60);
   const track = (document.getElementById('ep-track')?.value || '').trim();
+  const gender = (document.getElementById('ep-gender')?.value || '').trim();
   if (bio) {
     const check = window.SENTINEL.analyzeContentRisk(bio);
     if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
@@ -926,6 +927,7 @@ window.saveProfileEdit = function() {
   if (name) me.name = name;
   if (user) me.username = user.startsWith('@') ? user : '@' + user.replace(/[^a-zA-Z0-9_]/g, '');
   if (bio) me.bio = bio;
+  if (gender === 'male' || gender === 'female' || gender === '') me.gender = gender;
   me.statusQuote = quote;
   if (track) me.profileTrack = track;
   window.addLog('Profil bilgileri güncellendi: ' + me.name);

@@ -37,7 +37,9 @@ window.loadVexonaState = function() {
             }
             usedIds.add(pid);
             const blogPosts = Array.isArray(u.blogPosts) ? u.blogPosts : (u.id === merged.currentUserId && Array.isArray(base.users[0]?.blogPosts) ? base.users[0].blogPosts : []);
-            return { ...u, profileId: pid, blogPosts };
+            const seedUser = base.users.find(bu => bu.id === u.id);
+            const gender = u.gender || seedUser?.gender || '';
+            return { ...u, profileId: pid, blogPosts, gender };
           });
         }
         if (!Array.isArray(merged.rooms)) merged.rooms = base.rooms;
@@ -89,6 +91,13 @@ window.vibrateTap = function(ms = 12) {
   try {
     if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
   } catch {}
+};
+
+window.renderGenderBadge = function(user) {
+  if (!user || !user.gender) return '';
+  if (user.gender === 'male') return '<span class="gender-badge male" title="Erkek" aria-label="Erkek">♂</span>';
+  if (user.gender === 'female') return '<span class="gender-badge female" title="Kadın" aria-label="Kadın">♀</span>';
+  return '';
 };
 
 window.state = window.loadVexonaState();
