@@ -537,15 +537,6 @@ window.renderProfileScreen = function() {
           </div>
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
           ${me.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(me.statusQuote)}</div>` : ''}
-          ${(() => {
-            const tr = (window.VEXONA_PROFILE_TRACKS || []).find(t => t.id === (me.profileTrack || 'lofi_night')) || { name: 'Gece Lo-Fi Beats', artist: 'LOBIYOGO Radio', icon: '🌙' };
-            const playing = !!window.ui.playingProfileTrack;
-            return `<button class="profile-music-chip ${playing ? 'playing' : ''}" onclick="window.toggleProfileTrack()" title="Profil Müziği (Demo simülasyon)">
-              <span>${playing ? '⏸' : '▶'}</span>
-              <span>${tr.icon} ${window.esc(tr.name)}</span>
-              ${playing ? `<span class="voice-eq-bar"><span></span><span></span><span></span></span>` : ''}
-            </button>`;
-          })()}
           <div style="display:flex;gap:5px;margin-top:4px;flex-wrap:nowrap;">
             <button class="btn-primary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('avatar_studio')">🎭 Stüdyo</button>
             <button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('edit_profile')">✏️ Düzenle</button>
