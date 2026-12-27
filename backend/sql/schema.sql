@@ -1065,7 +1065,38 @@ CREATE TABLE IF NOT EXISTS marketplace_moderation_logs (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS marketplace_drafts (
+  draft_id             VARCHAR(64) PRIMARY KEY,
+  user_id              UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version              INTEGER NOT NULL DEFAULT 1,
+  title                VARCHAR(80) NOT NULL DEFAULT '',
+  game_id              VARCHAR(40) NOT NULL DEFAULT 'pubg_mobile',
+  custom_game_name     VARCHAR(50) NOT NULL DEFAULT '',
+  hashtags_text        VARCHAR(500) NOT NULL DEFAULT '',
+  description          VARCHAR(5000) NOT NULL DEFAULT '',
+  cover_index          SMALLINT NOT NULL DEFAULT 0,
+  package_id           VARCHAR(32) NOT NULL DEFAULT 'pkg_48h',
+  terms_accepted       BOOLEAN NOT NULL DEFAULT FALSE,
+  step                 SMALLINT NOT NULL DEFAULT 1,
+  published_listing_id UUID REFERENCES marketplace_listings(listing_id) ON DELETE SET NULL,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_drafts_user_updated ON marketplace_drafts (user_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS marketplace_draft_photos (
+  photo_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  draft_id     VARCHAR(64) NOT NULL REFERENCES marketplace_drafts(draft_id) ON DELETE CASCADE,
+  sort_order   SMALLINT NOT NULL CHECK (sort_order >= 0 AND sort_order < 10),
+  photo_sha256 CHAR(64) NOT NULL,
+  photo_ref    TEXT NOT NULL,
+  upload_state VARCHAR(16) NOT NULL DEFAULT 'uploaded' CHECK (upload_state IN ('uploaded','pending','failed')),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (draft_id, photo_sha256)
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache, social_hashtags, user_hashtag_interests, post_hashtags, post_likes, post_comments, meet_requests, status_viewers, marketplace_packages, marketplace_game_policies, marketplace_listings, marketplace_listing_photos, marketplace_listing_hashtags, marketplace_listing_reports TO vexona_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache, social_hashtags, user_hashtag_interests, post_hashtags, post_likes, post_comments, meet_requests, status_viewers, marketplace_packages, marketplace_game_policies, marketplace_listings, marketplace_listing_photos, marketplace_listing_hashtags, marketplace_listing_reports, marketplace_drafts, marketplace_draft_photos TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events, lobby_gold_transactions, marketplace_tx_log, marketplace_moderation_logs TO vexona_app; -- Append-only (no UPDATE/DELETE)

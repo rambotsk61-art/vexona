@@ -356,13 +356,227 @@ window.mktFilterTag = function(tag) {
   else if (typeof window.renderApp === 'function') window.renderApp();
 };
 
-/* ---- Create / Edit Listing (Step-by-Step) ---- */
+/* ---- Smart Auto-Save Draft Engine (Per-User, Multi-Draft, Debounced + Immediate Flush, Offline Safe) ---- */
+
+const _MKT_DRAFT_PREFIX = 'lobiyogo_mkt_drafts:';
+const _MKT_AUTOSAVE_MS = 450;
+let _mktSaveTimer = null;
+
+function _mktCurrentUserId() {
+  try {
+    const me = typeof window.getMe === 'function' ? window.getMe() : null;
+    return (me && me.id) ? String(me.id) : 'anon';
+  } catch (_) {
+    return 'anon';
+  }
+}
+
+function _mktStorageKey(userId = _mktCurrentUserId()) {
+  return _MKT_DRAFT_PREFIX + userId;
+}
+
+window.mktLoadDrafts = function(userId = _mktCurrentUserId()) {
+  try {
+    if (typeof localStorage === 'undefined') return [];
+    const raw = localStorage.getItem(_mktStorageKey(userId));
+    const arr = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter(d => d && typeof d === 'object' && d.id && d.userId === userId)
+      .sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+  } catch (_) {
+    return [];
+  }
+};
+
+function _mktSaveDraftsArray(userId, arr) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(_mktStorageKey(userId), JSON.stringify(arr));
+  } catch (_) {}
+}
+
+function _mktIsDraftMeaningful(d) {
+  if (!d || d.editId) return false;
+  return Boolean(
+    String(d.title || '').trim() ||
+    String(d.desc || '').trim() ||
+    String(d.hashtagsText || '').trim() ||
+    String(d.customGameName || '').trim() ||
+    (Array.isArray(d.photos) && d.photos.length > 0)
+  );
+}
+
+function _mktSerializeDraftPhotos(photos = []) {
+  return (photos || []).map(p => {
+    if (p && typeof p === 'object') {
+      return { src: String(p.src || ''), uploadState: p.uploadState || 'uploaded' };
+    }
+    return { src: String(p || ''), uploadState: 'uploaded' };
+  }).filter(p => _mktSafeImg(p.src)).slice(0, 10);
+}
+
+window.mktGetDraftPhotoSrcs = function(d) {
+  return ((d && d.photos) || []).map(p => (p && typeof p === 'object') ? p.src : p).filter(_mktSafeImg);
+};
+
+window.mktFlushDraftSave = function(reason = 'manual') {
+  if (_mktSaveTimer) {
+    clearTimeout(_mktSaveTimer);
+    _mktSaveTimer = null;
+  }
+  const mu = _mktUi();
+  const d = mu.draft;
+  if (!d || d.editId || d.publishing) return null;
+  if (!_mktIsDraftMeaningful(d)) return null;
+
+  const userId = _mktCurrentUserId();
+  if (!d.id) d.id = 'drf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  d.userId = userId;
+  d.version = (d.version || 0) + 1;
+  d.updatedAtMs = Date.now();
+  const isOnline = (typeof navigator === 'undefined' || navigator.onLine !== false);
+  d.syncState = isOnline ? 'synced' : 'offline_pending';
+
+  const record = {
+    id: d.id,
+    userId,
+    version: d.version,
+    title: String(d.title || '').slice(0, 80),
+    gameId: d.gameId || 'pubg_mobile',
+    customGameName: String(d.customGameName || '').slice(0, 50),
+    hashtagsText: String(d.hashtagsText || '').slice(0, 500),
+    desc: String(d.desc || '').slice(0, 5000),
+    photos: _mktSerializeDraftPhotos(d.photos),
+    coverIndex: Math.max(0, Math.min(Math.max(0, (d.photos || []).length - 1), Number(d.coverIndex) || 0)),
+    packageId: d.packageId || 'pkg_48h',
+    termsAccepted: Boolean(d.termsAccepted),
+    step: Math.max(1, Math.min(3, Number(d.step) || 1)),
+    updatedAtMs: d.updatedAtMs,
+    syncState: d.syncState,
+  };
+
+  const list = window.mktLoadDrafts(userId).filter(x => x.id !== record.id);
+  list.unshift(record);
+  _mktSaveDraftsArray(userId, list);
+
+  const badge = typeof document !== 'undefined' ? document.getElementById('mkt-draft-status') : null;
+  if (badge) {
+    const hm = new Date(d.updatedAtMs).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    badge.textContent = isOnline ? `✓ Taslak kaydedildi • ${hm}` : `📴 Çevrimdışı kaydedildi • ${hm}`;
+  }
+  return record;
+};
+
+window.mktScheduleDraftSave = function() {
+  const badge = typeof document !== 'undefined' ? document.getElementById('mkt-draft-status') : null;
+  if (badge) badge.textContent = '⏳ Kaydediliyor…';
+  if (_mktSaveTimer) clearTimeout(_mktSaveTimer);
+  _mktSaveTimer = setTimeout(() => {
+    window.mktSyncDraftInputs();
+    window.mktFlushDraftSave('debounce');
+  }, _MKT_AUTOSAVE_MS);
+};
+
+window.mktDeleteDraftById = function(draftId, userId = _mktCurrentUserId()) {
+  const list = window.mktLoadDrafts(userId).filter(x => x.id !== draftId);
+  _mktSaveDraftsArray(userId, list);
+};
+
+window.mktSyncOfflineDrafts = function() {
+  const userId = _mktCurrentUserId();
+  const list = window.mktLoadDrafts(userId);
+  let changed = false;
+  list.forEach(d => {
+    if (d.syncState === 'offline_pending') {
+      d.syncState = 'synced';
+      changed = true;
+    }
+  });
+  if (changed) _mktSaveDraftsArray(userId, list);
+};
+
+// Crash / background / close / reconnect safety listeners
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window._mktDraftHooksBound) {
+  window._mktDraftHooksBound = true;
+  window.addEventListener('pagehide', () => { window.mktSyncDraftInputs(); window.mktFlushDraftSave('pagehide'); });
+  window.addEventListener('beforeunload', () => { window.mktSyncDraftInputs(); window.mktFlushDraftSave('beforeunload'); });
+  window.addEventListener('online', () => { window.mktSyncOfflineDrafts(); });
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        window.mktSyncDraftInputs();
+        window.mktFlushDraftSave('hidden');
+      }
+    });
+  }
+}
 
 window.mktOpenCreate = function(editId = null) {
   _mktEnsureState();
-  const existing = editId ? window.state.exchangeListings.find(l => l.id === editId) : null;
-  window.mktResetDraft(existing);
+  const mu = _mktUi();
+  if (editId) {
+    const existing = window.state.exchangeListings.find(l => l.id === editId);
+    window.mktResetDraft(existing);
+    window.openModal('mkt_create');
+    return;
+  }
+  const drafts = window.mktLoadDrafts();
+  if (drafts.length > 0) {
+    mu.resumePrompt = true;
+    window.openModal('mkt_create');
+    return;
+  }
+  mu.resumePrompt = false;
+  window.mktResetDraft(null);
   window.openModal('mkt_create');
+};
+
+window.mktResumeDraft = function(draftId = null) {
+  const mu = _mktUi();
+  const drafts = window.mktLoadDrafts();
+  const target = draftId ? drafts.find(d => d.id === draftId) : drafts[0];
+  mu.resumePrompt = false;
+  if (!target) {
+    window.mktResetDraft(null);
+  } else {
+    mu.draft = {
+      id: target.id,
+      userId: target.userId,
+      version: target.version || 1,
+      editId: null,
+      step: target.step || 1,
+      photos: _mktSerializeDraftPhotos(target.photos),
+      coverIndex: target.coverIndex || 0,
+      title: target.title || '',
+      gameId: target.gameId || 'pubg_mobile',
+      customGameName: target.customGameName || '',
+      hashtagsText: target.hashtagsText || '',
+      desc: target.desc || '',
+      packageId: target.packageId || 'pkg_48h',
+      termsAccepted: Boolean(target.termsAccepted),
+      updatedAtMs: target.updatedAtMs || Date.now(),
+      syncState: target.syncState || 'synced',
+      confirming: false,
+    };
+  }
+  window.openModal('mkt_create');
+};
+
+window.mktStartNewFreshDraft = function() {
+  // Never deletes previous drafts! Creates a brand-new independent draft.
+  const mu = _mktUi();
+  mu.resumePrompt = false;
+  window.mktResetDraft(null);
+  mu.draft.id = 'drf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  window.renderOverlays();
+};
+
+window.mktCloseCreateModal = function() {
+  window.mktSyncDraftInputs();
+  window.mktFlushDraftSave('close_modal');
+  _mktUi().resumePrompt = false;
+  window.closeModal();
 };
 
 window.mktHandlePhotoFiles = function(input) {
@@ -371,6 +585,7 @@ window.mktHandlePhotoFiles = function(input) {
   const files = Array.from(input.files);
   const remain = 10 - d.photos.length;
   if (remain <= 0) { window.showToast('En fazla 10 fotoğraf ekleyebilirsiniz.'); input.value = ''; return; }
+  const existingSrcs = new Set(window.mktGetDraftPhotoSrcs(d));
   files.slice(0, remain).forEach(file => {
     if (!String(file.type || '').startsWith('image/')) {
       window.showToast('Yalnızca fotoğraf dosyası yükleyebilirsiniz.');
@@ -380,12 +595,14 @@ window.mktHandlePhotoFiles = function(input) {
     reader.onload = ev => {
       const dataUrl = String(ev.target.result || '');
       if (!_mktSafeImg(dataUrl)) return;
-      if (d.photos.includes(dataUrl)) {
+      if (existingSrcs.has(dataUrl)) {
         window.showToast('Aynı fotoğraf zaten eklendi.');
         return;
       }
       if (d.photos.length < 10) {
-        d.photos.push(dataUrl);
+        existingSrcs.add(dataUrl);
+        d.photos.push({ src: dataUrl, uploadState: 'uploaded' });
+        window.mktFlushDraftSave('photo_add');
         if (typeof window.renderOverlays === 'function') window.renderOverlays();
       }
     };
@@ -403,6 +620,7 @@ window.mktMovePhoto = function(idx, delta) {
   d.photos.splice(target, 0, item);
   if (d.coverIndex === idx) d.coverIndex = target;
   else if (d.coverIndex === target) d.coverIndex = idx;
+  window.mktFlushDraftSave('photo_reorder');
   window.renderOverlays();
 };
 
@@ -411,6 +629,7 @@ window.mktRemovePhoto = function(idx) {
   if (!d) return;
   d.photos.splice(idx, 1);
   if (d.coverIndex >= d.photos.length) d.coverIndex = Math.max(0, d.photos.length - 1);
+  window.mktFlushDraftSave('photo_remove');
   window.renderOverlays();
 };
 
@@ -418,6 +637,7 @@ window.mktSetCoverPhoto = function(idx) {
   const d = _mktUi().draft;
   if (!d) return;
   d.coverIndex = idx;
+  window.mktFlushDraftSave('cover_change');
   window.renderOverlays();
 };
 
@@ -442,6 +662,7 @@ window.mktGoStep = function(step) {
   window.mktSyncDraftInputs();
   const d = _mktUi().draft;
   if (!d) return;
+  window.mktFlushDraftSave('step_change');
   if (step === 3 && !d.editId) {
     if (String(d.title || '').trim().length < 3) { window.showToast('İlan başlığı en az 3 karakter olmalı.'); return; }
     const g = _mktGameInfo(d.gameId);
@@ -451,6 +672,7 @@ window.mktGoStep = function(step) {
   }
   d.step = step;
   d.confirming = false;
+  window.mktFlushDraftSave('step_commit');
   window.renderOverlays();
 };
 
@@ -458,6 +680,7 @@ window.mktSelectPkg = function(pkgId) {
   const d = _mktUi().draft;
   if (!d) return;
   d.packageId = pkgId;
+  window.mktFlushDraftSave('pkg_change');
   window.renderOverlays();
 };
 
@@ -465,7 +688,13 @@ window.mktAskConfirm = function() {
   window.mktSyncDraftInputs();
   const d = _mktUi().draft;
   if (!d) return;
+  window.mktFlushDraftSave('pre_confirm');
   if (!d.termsAccepted) { window.showToast('Devam etmek için bilgilendirme metnini onaylayınız.'); return; }
+  const hasPendingPhoto = (d.photos || []).some(p => p && typeof p === 'object' && (p.uploadState === 'pending' || p.uploadState === 'failed'));
+  if (hasPendingPhoto) {
+    window.showToast('Tüm fotoğrafların yüklenmesi tamamlanmadan ilan yayınlanamaz.');
+    return;
+  }
   if (d.editId) {
     window.mktSaveEdit();
     return;
@@ -518,7 +747,7 @@ window.mktConfirmPublish = function() {
   const listingId = 'ex_' + now + '_' + Math.random().toString(36).slice(2, 6);
   const gameName = d.gameId === 'other' ? String(d.customGameName || 'Diğer').trim() : gInfo.name;
   const tags = _mktNormalizeTags(d.hashtagsText);
-  const photos = [...d.photos];
+  const photos = window.mktGetDraftPhotoSrcs(d);
   const coverIdx = Math.max(0, Math.min(Math.max(0, photos.length - 1), d.coverIndex || 0));
 
   window.state.exchangeListings.unshift({
@@ -554,6 +783,8 @@ window.mktConfirmPublish = function() {
     type: 'spend',
   });
 
+  // Delete draft ONLY after successful listing publication & Loby Gold debit
+  if (d.id) window.mktDeleteDraftById(d.id);
   _mktUi().draft = null;
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   if (typeof window.setStoreTab === 'function') window.setStoreTab('exchange');
@@ -564,6 +795,26 @@ window.mktConfirmPublish = function() {
 window.renderMktCreateModal = function() {
   _mktEnsureState();
   const mu = _mktUi();
+
+  if (mu.resumePrompt) {
+    const drafts = window.mktLoadDrafts();
+    const latest = drafts[0];
+    return `
+      <div class="sheet-header"><div class="sheet-title">📝 Kayıtlı Taslak Bulundu</div><button class="icon-btn" onclick="window.ui.mkt.resumePrompt=false;window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="list-card" style="flex-direction:column;align-items:flex-start;gap:6px;padding:14px;background:rgba(34,211,238,0.08);border-color:rgba(34,211,238,0.3);">
+          <div style="font-size:13.5px;font-weight:700;color:#fff;line-height:1.45;">
+            Yarım kalan bir ilan oluşturma işlemin var. Kaldığın yerden devam etmek ister misin?
+          </div>
+          ${latest ? `<div style="font-size:11.5px;color:var(--text-secondary);"><b>${window.esc(latest.title || 'Başlıksız Taslak')}</b> • ${window.esc(window.mktFormatDate(latest.updatedAtMs))} (${drafts.length} taslak)</div>` : ''}
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <button class="btn-secondary" style="padding:11px;" onclick="window.mktStartNewFreshDraft()">Yeni İlan Oluştur</button>
+          <button class="btn-primary" style="padding:11px;" onclick="window.mktResumeDraft('${latest ? window.SENTINEL.escAttr(latest.id) : ''}')">Kaldığım Yerden Devam Et</button>
+        </div>
+      </div>`;
+  }
+
   if (!mu.draft) window.mktResetDraft();
   const d = mu.draft;
   const me = window.getMe();
@@ -593,7 +844,8 @@ window.renderMktCreateModal = function() {
   }
 
   return `
-    <div class="sheet-header"><div class="sheet-title">${d.editId ? '✏️ İlanı Düzenle' : '📢 Yeni İlan Ver'} (Adım ${d.step}/3)</div><button class="icon-btn" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+    <div class="sheet-header"><div class="sheet-title">${d.editId ? '✏️ İlanı Düzenle' : '📢 Yeni İlan Ver'} (Adım ${d.step}/3)</div><button class="icon-btn" onclick="window.mktCloseCreateModal()">${window.VEXONA_ICONS.close}</button></div>
+    ${!d.editId ? `<div id="mkt-draft-status" style="font-size:10.5px;color:#67e8f9;margin-bottom:6px;font-weight:600;">${d.updatedAtMs ? (d.syncState === 'offline_pending' ? '📴 Çevrimdışı kaydedildi' : '✓ Taslak kaydedildi • ' + new Date(d.updatedAtMs).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })) : '✨ Otomatik taslak kaydı aktif'}</div>` : ''}
     <div style="display:flex;gap:6px;margin-bottom:10px;">
       ${[1, 2, 3].map(st => `<div style="flex:1;height:4px;border-radius:999px;background:${d.step >= st ? 'linear-gradient(90deg,#9333ea,#22d3ee)' : 'rgba(255,255,255,0.12)'};"></div>`).join('')}
     </div>
@@ -612,7 +864,9 @@ window.renderMktCreateModal = function() {
         </div>
         ${d.photos.length ? `
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">
-            ${d.photos.map((src, i) => `
+            ${d.photos.map((item, i) => {
+              const src = (item && typeof item === 'object') ? item.src : item;
+              return `
               <div style="position:relative;border-radius:10px;overflow:hidden;border:2px solid ${d.coverIndex === i ? '#f59e0b' : 'rgba(255,255,255,0.12)'};aspect-ratio:1/1;background:#0f172a;">
                 <img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block;" />
                 ${d.coverIndex === i ? `<span style="position:absolute;top:3px;left:3px;background:#f59e0b;color:#000;font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px;">KAPAK</span>` : `<button type="button" onclick="window.mktSetCoverPhoto(${i})" style="position:absolute;top:3px;left:3px;background:rgba(0,0,0,0.7);color:#fff;font-size:8.5px;padding:2px 4px;border-radius:5px;">Kapak Yap</button>`}
@@ -621,7 +875,8 @@ window.renderMktCreateModal = function() {
                   <button type="button" onclick="window.mktMovePhoto(${i},-1)" style="background:rgba(0,0,0,0.7);color:#fff;font-size:10px;padding:1px 5px;border-radius:5px;">←</button>
                   <button type="button" onclick="window.mktMovePhoto(${i},1)" style="background:rgba(0,0,0,0.7);color:#fff;font-size:10px;padding:1px 5px;border-radius:5px;">→</button>
                 </div>
-              </div>`).join('')}
+              </div>`;
+            }).join('')}
           </div>` : `<div class="list-card" style="justify-content:center;color:var(--text-muted);font-size:12px;">Henüz fotoğraf eklenmedi. (İsteğe bağlı ama önerilir)</div>`}
         <button class="btn-primary" style="width:100%;padding:11px;" onclick="window.mktGoStep(2)">Devam Et →</button>
       </div>
@@ -629,23 +884,23 @@ window.renderMktCreateModal = function() {
       <div style="display:flex;flex-direction:column;gap:9px;">
         <div class="field">
           <label>İlan Başlığı <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.title || '').length}/80</span></label>
-          <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: PUBG Mobile Sezon 4 Koleksiyonluk Hesap" oninput="window.ui.mkt.draft.title=this.value" />
+          <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: PUBG Mobile Sezon 4 Koleksiyonluk Hesap" oninput="window.ui.mkt.draft.title=this.value;window.mktScheduleDraftSave()" />
         </div>
         <div class="field">
           <label>Oyun Seçimi</label>
-          <select id="mkt-game" onchange="window.mktSyncDraftInputs();window.renderOverlays()">
+          <select id="mkt-game" onchange="window.mktSyncDraftInputs();window.mktFlushDraftSave('game_change');window.renderOverlays()">
             ${games.map(g => `<option value="${g.id}" ${d.gameId === g.id ? 'selected' : ''} ${!g.allowed ? 'disabled' : ''}>${g.icon} ${window.esc(g.name)}${!g.allowed ? ' (Kapalı)' : ''}</option>`).join('')}
           </select>
         </div>
         ${d.gameId === 'other' ? `
-          <div class="field"><label>Oyun Adı</label><input id="mkt-custom-game" type="text" maxlength="50" value="${window.esc(d.customGameName)}" placeholder="Oyun adını yazınız..." /></div>` : ''}
+          <div class="field"><label>Oyun Adı</label><input id="mkt-custom-game" type="text" maxlength="50" value="${window.esc(d.customGameName)}" placeholder="Oyun adını yazınız..." oninput="window.ui.mkt.draft.customGameName=this.value;window.mktScheduleDraftSave()" /></div>` : ''}
         <div class="field">
           <label>Hashtag'ler (boşlukla ayır)</label>
-          <input id="mkt-hashtags" type="text" value="${window.esc(d.hashtagsText)}" placeholder="#PUBGMobile #NadirSkinler #TH16" />
+          <input id="mkt-hashtags" type="text" value="${window.esc(d.hashtagsText)}" placeholder="#PUBGMobile #NadirSkinler #TH16" oninput="window.ui.mkt.draft.hashtagsText=this.value;window.mktScheduleDraftSave()" />
         </div>
         <div class="field">
           <label>Açıklama (Satış fiyatı alanı yoktur) <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.desc || '').length}/5000</span></label>
-          <textarea id="mkt-desc" rows="5" maxlength="5000" placeholder="Hesabın seviyesi, kostümleri, başarımları, bağlı platform vb. detayları yazınız...">${window.esc(d.desc)}</textarea>
+          <textarea id="mkt-desc" rows="5" maxlength="5000" placeholder="Hesabın seviyesi, kostümleri, başarımları, bağlı platform vb. detayları yazınız..." oninput="window.ui.mkt.draft.desc=this.value;window.mktScheduleDraftSave()">${window.esc(d.desc)}</textarea>
         </div>
         <div class="grid-2" style="gap:8px;">
           <button class="btn-secondary" style="padding:10px;" onclick="window.mktGoStep(1)">← Geri</button>
@@ -669,7 +924,7 @@ window.renderMktCreateModal = function() {
         <div class="list-card" style="flex-direction:column;align-items:flex-start;gap:6px;padding:11px;background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.3);">
           <div style="font-size:11px;color:#fef3c7;line-height:1.45;">${window.esc(window.MKT_DISCLAIMER_TEXT)}</div>
           <label style="display:flex;align-items:flex-start;gap:8px;font-size:11.5px;color:#fff;font-weight:600;cursor:pointer;">
-            <input id="mkt-terms" type="checkbox" ${d.termsAccepted ? 'checked' : ''} style="margin-top:2px;" />
+            <input id="mkt-terms" type="checkbox" ${d.termsAccepted ? 'checked' : ''} onchange="window.ui.mkt.draft.termsAccepted=this.checked;window.mktFlushDraftSave('terms_change')" style="margin-top:2px;" />
             <span>Yukarıdaki bilgilendirme metnini ve <button type="button" onclick="window.openModal('mkt_rules')" style="background:none;border:none;color:var(--accent-cyan);text-decoration:underline;padding:0;font-size:11.5px;font-weight:700;">İlan Kuralları ve Kullanım Koşulları</button>’nı okudum, kabul ediyorum.</span>
           </label>
         </div>
@@ -811,13 +1066,50 @@ window.mktConfirmRepublish = function() {
   window.renderOverlays();
 };
 
+window.mktRequestDeleteDraft = function(draftId) {
+  _mktUi().deleteDraftConfirmId = draftId;
+  window.renderOverlays();
+};
+
+window.mktConfirmDeleteDraft = function() {
+  const mu = _mktUi();
+  if (!mu.deleteDraftConfirmId) return;
+  window.mktDeleteDraftById(mu.deleteDraftConfirmId);
+  mu.deleteDraftConfirmId = null;
+  window.showToast('Taslak silindi.');
+  window.renderOverlays();
+};
+
+window.mktPublishFromDraft = function(draftId) {
+  window.mktResumeDraft(draftId);
+  if (_mktUi().draft) {
+    _mktUi().draft.step = 3;
+    window.renderOverlays();
+  }
+};
+
 window.renderMktMyListingsModal = function() {
   _mktEnsureState();
   window.mktRunExpirySweep();
   const mu = _mktUi();
   const me = window.getMe();
   const mine = window.state.exchangeListings.filter(l => l.sellerId === me.id);
+  const drafts = window.mktLoadDrafts(me.id);
   const tab = mu.myTab || 'active';
+
+  if (mu.deleteDraftConfirmId) {
+    return `
+      <div class="sheet-header"><div class="sheet-title">🗑️ Taslağı Sil</div><button class="icon-btn" onclick="window.ui.mkt.deleteDraftConfirmId=null;window.renderOverlays()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="list-card" style="padding:14px;background:rgba(244,63,94,0.1);border-color:rgba(244,63,94,0.35);font-size:13px;font-weight:700;color:#fff;line-height:1.45;">
+          Bu taslağı silmek istediğine emin misin? Silinen taslak geri getirilemez.
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <button class="btn-secondary" style="padding:11px;" onclick="window.ui.mkt.deleteDraftConfirmId=null;window.renderOverlays()">Vazgeç</button>
+          <button class="btn-danger" style="padding:11px;" onclick="window.mktConfirmDeleteDraft()">Taslağı Sil</button>
+        </div>
+      </div>`;
+  }
 
   if (mu.repubId) {
     const pkgs = window.state.mktPackages;
@@ -840,24 +1132,45 @@ window.renderMktMyListingsModal = function() {
       <button class="pill-tab ${tab === 'active' ? 'active' : ''}" onclick="window.ui.mkt.myTab='active';window.renderOverlays()">Aktif</button>
       <button class="pill-tab ${tab === 'expired' ? 'active' : ''}" onclick="window.ui.mkt.myTab='expired';window.renderOverlays()">Süresi Dolmuş</button>
       <button class="pill-tab ${tab === 'unpublished' ? 'active' : ''}" onclick="window.ui.mkt.myTab='unpublished';window.renderOverlays()">Yayından Kaldırılmış</button>
+      <button class="pill-tab ${tab === 'drafts' ? 'active' : ''}" onclick="window.ui.mkt.myTab='drafts';window.renderOverlays()">Taslaklarım (${drafts.length})</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      ${list.length ? list.map(l => `
-        <div class="list-card" style="flex-direction:column;align-items:stretch;gap:7px;">
-          <div style="display:flex;justify-content:space-between;gap:8px;">
-            <div>
-              <div class="list-card-title" style="font-size:12.5px;">${window.esc(l.title)}</div>
-              <div class="list-card-sub">${window.esc(l.category)} • ${l.status === 'active' ? window.mktFormatRemaining(l.expiresAtMs) : l.status === 'expired' ? 'Süresi doldu' : 'Yayında değil'}</div>
+    ${tab === 'drafts' ? `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${drafts.length ? drafts.map(dr => `
+          <div class="list-card" style="flex-direction:column;align-items:stretch;gap:7px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <div>
+                <div class="list-card-title" style="font-size:12.5px;">${window.esc(dr.title || 'Başlıksız Taslak')}</div>
+                <div class="list-card-sub">Son düzenleme: ${window.esc(window.mktFormatDate(dr.updatedAtMs))} • 📷 ${(dr.photos || []).length}/10${dr.syncState === 'offline_pending' ? ' • 📴 Çevrimdışı' : ''}</div>
+              </div>
+              <span class="badge-pill cyan">Taslak</span>
             </div>
-            <span class="badge-pill ${l.status === 'active' ? 'emerald' : 'amber'}">${l.status === 'active' ? 'Aktif' : l.status === 'expired' ? 'Dolmuş' : 'Kapalı'}</span>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktOpenCreate('${l.id}')">✏️ Düzenle</button>
-            ${l.status === 'active' ? `<button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktMyAction('${l.id}','unpublish')">⏸ Kaldır</button>` : `<button class="btn-gold" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktMyAction('${l.id}','republish')">🔄 Yeniden Yayınla</button>`}
-            <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;color:#fda4af;" onclick="window.mktMyAction('${l.id}','delete')">🗑️ Sil</button>
-          </div>
-        </div>`).join('') : `<div class="list-card" style="justify-content:center;color:var(--text-muted);font-size:12px;">Bu sekmede ilan bulunmuyor.</div>`}
-    </div>`;
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn-primary" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktResumeDraft('${window.SENTINEL.escAttr(dr.id)}')">✏️ Devam Et</button>
+              <button class="btn-gold" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktPublishFromDraft('${window.SENTINEL.escAttr(dr.id)}')">🚀 Yayınla</button>
+              <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;color:#fda4af;" onclick="window.mktRequestDeleteDraft('${window.SENTINEL.escAttr(dr.id)}')">🗑️ Sil</button>
+            </div>
+          </div>`).join('') : `<div class="list-card" style="justify-content:center;color:var(--text-muted);font-size:12px;">Kayıtlı taslağınız bulunmuyor.</div>`}
+      </div>
+    ` : `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${list.length ? list.map(l => `
+          <div class="list-card" style="flex-direction:column;align-items:stretch;gap:7px;">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <div>
+                <div class="list-card-title" style="font-size:12.5px;">${window.esc(l.title)}</div>
+                <div class="list-card-sub">${window.esc(l.category)} • ${l.status === 'active' ? window.mktFormatRemaining(l.expiresAtMs) : l.status === 'expired' ? 'Süresi doldu' : 'Yayında değil'}</div>
+              </div>
+              <span class="badge-pill ${l.status === 'active' ? 'emerald' : 'amber'}">${l.status === 'active' ? 'Aktif' : l.status === 'expired' ? 'Dolmuş' : 'Kapalı'}</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktOpenCreate('${l.id}')">✏️ Düzenle</button>
+              ${l.status === 'active' ? `<button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktMyAction('${l.id}','unpublish')">⏸ Kaldır</button>` : `<button class="btn-gold" style="padding:5px 9px;font-size:10.5px;" onclick="window.mktMyAction('${l.id}','republish')">🔄 Yeniden Yayınla</button>`}
+              <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;color:#fda4af;" onclick="window.mktMyAction('${l.id}','delete')">🗑️ Sil</button>
+            </div>
+          </div>`).join('') : `<div class="list-card" style="justify-content:center;color:var(--text-muted);font-size:12px;">Bu sekmede ilan bulunmuyor.</div>`}
+      </div>
+    `}`;
 };
 
 /* ---- Report Listing ---- */

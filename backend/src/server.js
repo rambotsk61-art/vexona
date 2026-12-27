@@ -2548,6 +2548,49 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         }
       }
 
+      if (req.method === 'GET' && p === '/api/v1/marketplace/drafts') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { drafts: marketplaceSvc.listDrafts(auth.user.id) });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/marketplace/drafts') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, 8 * 1024 * 1024);
+        return sendJson(res, 200, { ok: true, draft: marketplaceSvc.upsertDraft(auth.user.id, body) });
+      }
+
+      const mMktDraftPub = p.match(/^\/api\/v1\/marketplace\/drafts\/([^/]+)\/publish$/);
+      if (req.method === 'POST' && mMktDraftPub) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        const out = marketplaceSvc.publishDraft(auth.user.id, decodeURIComponent(mMktDraftPub[1]), body);
+        return sendJson(res, out.alreadyPublished ? 200 : 201, { ok: true, ...out, balance: ledger.getBalance(`user:${auth.user.id}`) });
+      }
+
+      const mMktDraft = p.match(/^\/api\/v1\/marketplace\/drafts\/([^/]+)$/);
+      if (mMktDraft) {
+        const did = decodeURIComponent(mMktDraft[1]);
+        if (req.method === 'GET') {
+          const auth = authenticate(req);
+          if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+          return sendJson(res, 200, { draft: marketplaceSvc.getDraft(auth.user.id, did) });
+        }
+        if (req.method === 'PUT' || req.method === 'PATCH') {
+          const auth = authenticate(req);
+          if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+          const body = await readJsonBody(req, 8 * 1024 * 1024);
+          return sendJson(res, 200, { ok: true, draft: marketplaceSvc.upsertDraft(auth.user.id, { ...body, id: did }) });
+        }
+        if (req.method === 'DELETE') {
+          const auth = authenticate(req);
+          if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+          return sendJson(res, 200, marketplaceSvc.deleteDraft(auth.user.id, did));
+        }
+      }
+
       if (req.method === 'GET' && p === '/api/v1/admin/marketplace/stats') {
         const auth = authenticate(req);
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });

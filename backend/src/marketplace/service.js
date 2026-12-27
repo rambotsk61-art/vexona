@@ -53,6 +53,10 @@ export class MarketplaceService {
     /** @type {Map<string, object>} */
     this.listings = new Map();
     /** @type {Map<string, object>} */
+    this.drafts = new Map(); // draftId -> draft
+    /** @type {Map<string, string>} */
+    this.publishedDrafts = new Map(); // draftId -> listingId (prevents double-publish)
+    /** @type {Map<string, object>} */
     this.idempotency = new Map(); // `${userId}:${key}` -> listing
     /** @type {Array<object>} */
     this.reports = [];
@@ -502,5 +506,143 @@ export class MarketplaceService {
       openReports: this.reports.filter(r => r.status === 'open').length,
       moderationLogsCount: this.moderationLogs.length,
     };
+  }
+
+  /* ---- Smart Auto-Save Drafts (Multi-draft, User-Isolated, Optimistic Concurrency, No Double Publish) ---- */
+
+  _sanitizeDraftPhotos(photos = []) {
+    if (!Array.isArray(photos)) return [];
+    const out = [];
+    const seenHashes = new Set();
+    for (const raw of photos) {
+      if (out.length >= MAX_PHOTOS) break;
+      const isObj = raw && typeof raw === 'object';
+      const src = String(isObj ? (raw.src || raw.dataUrl || '') : (raw || '')).trim();
+      if (!src) continue;
+      if (this._isVideoRef(src)) {
+        throw httpError(400, 'video_not_supported', 'Taslaklara yalnızca fotoğraf eklenebilir.');
+      }
+      const h = crypto.createHash('sha256').update(src).digest('hex');
+      if (seenHashes.has(h)) continue;
+      seenHashes.add(h);
+      const status = isObj && ['uploaded', 'pending', 'failed'].includes(raw.uploadState)
+        ? raw.uploadState
+        : 'uploaded';
+      out.push({ src, uploadState: status, sha256: h });
+    }
+    return out;
+  }
+
+  upsertDraft(userId, payload = {}, nowMs = Date.now()) {
+    if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
+    const draftId = String(payload.id || payload.draftId || `drf_${crypto.randomUUID()}`).trim();
+    const existing = this.drafts.get(draftId);
+
+    if (existing) {
+      if (existing.userId !== userId) {
+        throw httpError(403, 'forbidden', 'Bu taslağa erişim yetkiniz yok.');
+      }
+      // Prevent stale client data from overwriting newer server data
+      if (payload.expectedVersion !== undefined && Number(payload.expectedVersion) < existing.version) {
+        throw httpError(409, 'draft_conflict', 'Daha güncel bir taslak sürümü mevcut.');
+      }
+      if (payload.clientUpdatedAtMs !== undefined && Number(payload.clientUpdatedAtMs) < existing.updatedAtMs) {
+        throw httpError(409, 'draft_conflict', 'Eski taslak verisi yeni sürümün üzerine yazılamaz.');
+      }
+    }
+
+    const photos = payload.photos !== undefined
+      ? this._sanitizeDraftPhotos(payload.photos)
+      : (existing ? existing.photos : []);
+    const coverIndex = Math.max(0, Math.min(Math.max(0, photos.length - 1), Number(payload.coverIndex ?? existing?.coverIndex ?? 0) || 0));
+    const version = existing ? existing.version + 1 : 1;
+
+    const draft = {
+      id: draftId,
+      userId,
+      version,
+      title: String(payload.title ?? existing?.title ?? '').slice(0, MAX_TITLE_LEN),
+      gameId: String(payload.gameId ?? existing?.gameId ?? 'pubg_mobile').trim().toLowerCase(),
+      customGameName: String(payload.customGameName ?? existing?.customGameName ?? '').slice(0, 50),
+      hashtagsText: String(payload.hashtagsText ?? existing?.hashtagsText ?? '').slice(0, 500),
+      hashtags: this._normalizeHashtags(payload.hashtags !== undefined ? payload.hashtags : (payload.hashtagsText ?? existing?.hashtagsText ?? '')),
+      description: String(payload.description ?? payload.desc ?? existing?.description ?? '').slice(0, MAX_DESC_LEN),
+      photos,
+      coverIndex,
+      packageId: String(payload.packageId ?? existing?.packageId ?? 'pkg_48h'),
+      termsAccepted: Boolean(payload.termsAccepted ?? existing?.termsAccepted ?? false),
+      step: Math.max(1, Math.min(3, Number(payload.step ?? existing?.step ?? 1) || 1)),
+      createdAtMs: existing ? existing.createdAtMs : nowMs,
+      createdAt: existing ? existing.createdAt : new Date(nowMs).toISOString(),
+      updatedAtMs: nowMs,
+      updatedAt: new Date(nowMs).toISOString(),
+    };
+
+    this.drafts.set(draftId, draft);
+    return draft;
+  }
+
+  listDrafts(userId) {
+    if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
+    const out = [];
+    for (const d of this.drafts.values()) {
+      if (d.userId !== userId) continue;
+      if (this.publishedDrafts.has(d.id)) continue;
+      out.push(d);
+    }
+    out.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+    return out;
+  }
+
+  getDraft(userId, draftId) {
+    if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
+    const d = this.drafts.get(draftId);
+    if (!d) throw httpError(404, 'draft_not_found', 'Taslak bulunamadı.');
+    if (d.userId !== userId) throw httpError(403, 'forbidden', 'Bu taslağa erişim yetkiniz yok.');
+    return d;
+  }
+
+  deleteDraft(userId, draftId) {
+    const d = this.getDraft(userId, draftId);
+    this.drafts.delete(d.id);
+    return { ok: true, deletedId: d.id };
+  }
+
+  publishDraft(userId, draftId, opts = {}, nowMs = Date.now()) {
+    if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
+
+    // Prevent double-publishing the same draft
+    if (this.publishedDrafts.has(draftId)) {
+      const existingListingId = this.publishedDrafts.get(draftId);
+      const existingListing = this.listings.get(existingListingId);
+      if (existingListing && existingListing.sellerId === userId) {
+        return { listing: existingListing, alreadyPublished: true };
+      }
+      throw httpError(409, 'draft_already_published', 'Bu taslak zaten yayınlandı.');
+    }
+
+    const d = this.getDraft(userId, draftId);
+    // Verify all attached photos have completed uploading
+    if ((d.photos || []).some(p => p.uploadState === 'pending' || p.uploadState === 'failed')) {
+      throw httpError(400, 'photos_not_uploaded', 'Tüm fotoğrafların yüklenmesi tamamlanmadan ilan yayınlanamaz.');
+    }
+
+    const res = this.createListing(userId, {
+      title: opts.title ?? d.title,
+      gameId: opts.gameId ?? d.gameId,
+      customGameName: opts.customGameName ?? d.customGameName,
+      description: opts.description ?? d.description,
+      hashtags: opts.hashtags ?? d.hashtagsText,
+      photos: (d.photos || []).map(p => p.src),
+      coverIndex: opts.coverIndex ?? d.coverIndex,
+      packageId: opts.packageId ?? d.packageId,
+      termsAccepted: opts.termsAccepted ?? d.termsAccepted,
+      idempotencyKey: `draft:${d.id}`,
+    }, nowMs);
+
+    // Only delete draft AFTER listing creation & Loby Gold debit succeed!
+    this.publishedDrafts.set(d.id, res.listing.id);
+    this.drafts.delete(d.id);
+    return { ...res, draftDeleted: true };
   }
 }
