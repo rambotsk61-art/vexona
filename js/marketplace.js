@@ -14,6 +14,8 @@ window.MKT_GAMES = [
   { id: '5vs5', name: '5vs5', icon: '⚔️', allowed: true },
   { id: 'futbol', name: 'Futbol', icon: '⚽', allowed: true },
   { id: 'battle_royale', name: 'Battle Royale', icon: '🪂', allowed: true },
+  { id: 'koy', name: 'Köy', icon: '🏰', allowed: true },
+  { id: 'other', name: 'Diğer', icon: '🎮', allowed: true },
 ];
 
 window.MKT_REPORT_REASONS = [
@@ -69,8 +71,10 @@ function _mktEnsureState() {
     if (!validCatIds.has(l.gameId)) {
       const cat = String(l.category || l.gameId || '').toLowerCase();
       if (cat.includes('futbol') || cat.includes('football')) l.gameId = 'futbol';
+      else if (cat.includes('köy') || cat.includes('koy') || cat.includes('clash')) l.gameId = 'koy';
       else if (cat.includes('battle') || cat.includes('pubg') || cat.includes('fortnite')) l.gameId = 'battle_royale';
-      else l.gameId = '5vs5';
+      else if (cat.includes('5vs5') || cat.includes('moba') || cat.includes('valorant')) l.gameId = '5vs5';
+      else l.gameId = 'other';
     }
     delete l.price; // Enforce NO price field anywhere
   });
