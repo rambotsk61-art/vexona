@@ -12,7 +12,7 @@ export const ROOM_CATEGORIES = Object.freeze([
   Object.freeze({ id: 'battle_royale', name: 'Battle Royale', prefix: 'BR' }),
   Object.freeze({ id: 'moba_arena', name: 'MOBA Arena', prefix: 'MO' }),
   Object.freeze({ id: 'goose_deduction', name: 'İhanet', prefix: 'IH' }),
-  Object.freeze({ id: 'chess', name: 'Satranç', prefix: 'SA' }),
+  Object.freeze({ id: 'chess', name: 'Futbol', prefix: 'FT' }),
   Object.freeze({ id: 'brawl_5v5', name: '5vs5 Arena', prefix: 'AR' }),
   Object.freeze({ id: 'okey', name: 'Okey', prefix: 'OK' }),
 ]);

@@ -4,7 +4,7 @@ window.ROOM_CATEGORY_PREFIXES = {
   battle_royale: 'BR',
   moba_arena: 'MO',
   goose_deduction: 'IH',
-  chess: 'SA',
+  chess: 'FT',
   brawl_5v5: 'AR',
   okey: 'OK',
 };

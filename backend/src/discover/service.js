@@ -6,7 +6,7 @@ export const SOCIAL_GAMES = [
   { id: 'mlbb', name: 'Mobile Legends', icon: '⚔️', categoryId: 'moba', color: '#8b5cf6' },
   { id: 'lol', name: 'League of Legends', icon: '🛡️', categoryId: 'moba', color: '#06b6d4' },
   { id: 'valorant', name: 'Valorant', icon: '🎯', categoryId: 'battle_royale', color: '#f43f5e' },
-  { id: 'chess', name: 'Satranç', icon: '♟️', categoryId: 'chess', color: '#cbd5e1' },
+  { id: 'chess', name: 'Futbol', icon: '⚽', categoryId: 'chess', color: '#22c55e' },
   { id: 'okey', name: 'Okey', icon: '🀄', categoryId: 'okey', color: '#ec4899' },
   { id: 'koylu_vampir', name: 'Köylü Vampir', icon: '🐺', categoryId: 'social_deduction', color: '#a855f7' },
   { id: 'gta', name: 'GTA V', icon: '🚗', categoryId: 'battle_royale', color: '#22c55e' },
