@@ -6,7 +6,7 @@ window.VEXONA_ICONS = {
   },
 
   orb(size = 15) {
-    return `<img src="assets/loby_gold.png" width="${size}" height="${size}" alt="Loby Gold" class="loby-gold-icon" style="width:${size}px;height:${size}px;object-fit:contain;border-radius:22%;vertical-align:middle;display:inline-block;flex-shrink:0;" />`;
+    return `<img src="assets/loby_gold.png" width="${size}" height="${size}" alt="Loby Gold" class="loby-gold-icon" style="width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;display:inline-block;flex-shrink:0;" />`;
   },
 
   discover: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16 8 14 14 8 16 10 10 16 8"/></svg>`,
