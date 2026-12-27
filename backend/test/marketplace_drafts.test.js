@@ -81,7 +81,7 @@ test('Drafts: publish blocks pending photos, preserves draft on low Loby Gold, d
   assert.equal(ledger.getBalance('user:u1'), 400);
 });
 
-test('Drafts frontend: per-user persistence, offline flag, resume prompt, Taslaklarım tab & safe delete confirm', () => {
+test('Drafts frontend: per-user persistence, offline flag, resume prompt, Taslaklarım tab & safe delete confirm', async () => {
   const code = fs.readFileSync(new URL('../../js/marketplace.js', import.meta.url), 'utf8');
   const store = new Map();
   let curUser = { id: 'u_me', orbs: 100, name: 'Kuzey' };
@@ -125,7 +125,7 @@ test('Drafts frontend: per-user persistence, offline flag, resume prompt, Taslak
 
   // Reconnect syncs offline draft
   ctx.navigator.onLine = true;
-  ctx.window.mktSyncOfflineDrafts();
+  await ctx.window.mktSyncOfflineDrafts();
   assert.equal(ctx.window.mktLoadDrafts()[0].syncState, 'synced');
 
   // Opening create again shows exact resume prompt

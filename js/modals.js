@@ -1158,7 +1158,7 @@ window.renderActiveModal = function(modal) {
     : '';
 
   const mNoAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
-  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='new_story'&&typeof window.handleStatusBackNavigation==='function'){window.handleStatusBackNavigation();}else{window.closeModal();}}">
+  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='new_story'&&typeof window.handleStatusBackNavigation==='function'){window.handleStatusBackNavigation();}else if(window.ui.modal&&window.ui.modal.type==='mkt_create'&&typeof window.mktCloseCreateModal==='function'){window.mktCloseCreateModal();}else{window.closeModal();}}">
     <div class="modal-sheet${mNoAnim}">${nestedBackBar}${body}</div>
   </div>`;
 };

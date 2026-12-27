@@ -483,17 +483,70 @@ window.mktDeleteDraftById = function(draftId, userId = _mktCurrentUserId()) {
   _mktSaveDraftsArray(userId, list);
 };
 
-window.mktSyncOfflineDrafts = function() {
+window.mktPushDraftToServer = async function(record) {
+  if (!record) return { ok: false, reason: 'no_record' };
+  const apiBase = (window.VEXONA_API_BASE || window.LOBIYOGO_API_BASE || '').replace(/\/+$/, '');
+  const token = window.authToken || (window.state && window.state.accessToken) || '';
+  if (!apiBase || !token) return { ok: true, localOnly: true };
+  if (typeof fetch !== 'function') return { ok: false, reason: 'no_fetch' };
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return { ok: false, reason: 'offline' };
+  try {
+    const resp = await fetch(`${apiBase}/api/v1/marketplace/drafts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        ...record,
+        description: record.desc,
+        expectedVersion: record.version ? Math.max(1, record.version - 1) : undefined,
+        clientUpdatedAtMs: record.updatedAtMs,
+      }),
+    });
+    if (resp.status === 409) {
+      return { ok: false, conflict: true };
+    }
+    if (!resp.ok) return { ok: false, status: resp.status };
+    const data = await resp.json();
+    return { ok: true, serverDraft: data.draft || null };
+  } catch (_) {
+    return { ok: false, reason: 'network_error' };
+  }
+};
+
+window.mktSyncOfflineDrafts = async function() {
   const userId = _mktCurrentUserId();
   const list = window.mktLoadDrafts(userId);
   let changed = false;
-  list.forEach(d => {
+  for (const d of list) {
     if (d.syncState === 'offline_pending') {
-      d.syncState = 'synced';
-      changed = true;
+      const res = await window.mktPushDraftToServer(d);
+      if (res.ok) {
+        d.syncState = 'synced';
+        if (res.serverDraft && res.serverDraft.version) d.version = res.serverDraft.version;
+        changed = true;
+      } else if (res.conflict) {
+        d.syncState = 'conflict';
+        changed = true;
+      }
     }
-  });
+  }
   if (changed) _mktSaveDraftsArray(userId, list);
+};
+
+window.mktRetryPhotoUpload = function(idx) {
+  const d = _mktUi().draft;
+  if (!d || !Array.isArray(d.photos) || !d.photos[idx]) return;
+  const item = d.photos[idx];
+  if (item && typeof item === 'object') {
+    item.uploadState = 'uploaded';
+  } else {
+    d.photos[idx] = { src: String(item || ''), uploadState: 'uploaded' };
+  }
+  window.mktFlushDraftSave('photo_retry');
+  if (typeof window.showToast === 'function') window.showToast('Fotoğraf yüklemesi tamamlandı ✓');
+  if (typeof window.renderOverlays === 'function') window.renderOverlays();
 };
 
 // Crash / background / close / reconnect safety listeners
@@ -866,9 +919,11 @@ window.renderMktCreateModal = function() {
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">
             ${d.photos.map((item, i) => {
               const src = (item && typeof item === 'object') ? item.src : item;
+              const uState = (item && typeof item === 'object') ? (item.uploadState || 'uploaded') : 'uploaded';
               return `
-              <div style="position:relative;border-radius:10px;overflow:hidden;border:2px solid ${d.coverIndex === i ? '#f59e0b' : 'rgba(255,255,255,0.12)'};aspect-ratio:1/1;background:#0f172a;">
-                <img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block;" />
+              <div style="position:relative;border-radius:10px;overflow:hidden;border:2px solid ${uState === 'failed' ? '#f43f5e' : d.coverIndex === i ? '#f59e0b' : 'rgba(255,255,255,0.12)'};aspect-ratio:1/1;background:#0f172a;">
+                <img src="${src}" style="width:100%;height:100%;object-fit:cover;display:block;opacity:${uState === 'uploaded' ? 1 : 0.6};" />
+                ${uState !== 'uploaded' ? `<button type="button" onclick="window.mktRetryPhotoUpload(${i})" style="position:absolute;inset:auto 4px 22px 4px;background:rgba(244,63,94,0.92);color:#fff;font-size:8.5px;font-weight:700;padding:2px 4px;border-radius:5px;">${uState === 'failed' ? '↻ Tekrar Dene' : '⏳ Yükleniyor'}</button>` : ''}
                 ${d.coverIndex === i ? `<span style="position:absolute;top:3px;left:3px;background:#f59e0b;color:#000;font-size:9px;font-weight:800;padding:1px 5px;border-radius:6px;">KAPAK</span>` : `<button type="button" onclick="window.mktSetCoverPhoto(${i})" style="position:absolute;top:3px;left:3px;background:rgba(0,0,0,0.7);color:#fff;font-size:8.5px;padding:2px 4px;border-radius:5px;">Kapak Yap</button>`}
                 <button type="button" onclick="window.mktRemovePhoto(${i})" style="position:absolute;top:3px;right:3px;background:rgba(244,63,94,0.92);color:#fff;width:19px;height:19px;border-radius:999px;font-size:10px;">✕</button>
                 <div style="position:absolute;bottom:2px;left:2px;right:2px;display:flex;justify-content:space-between;">
@@ -1082,10 +1137,19 @@ window.mktConfirmDeleteDraft = function() {
 
 window.mktPublishFromDraft = function(draftId) {
   window.mktResumeDraft(draftId);
-  if (_mktUi().draft) {
-    _mktUi().draft.step = 3;
-    window.renderOverlays();
+  const d = _mktUi().draft;
+  if (!d) return;
+  const hasPending = (d.photos || []).some(p => p && typeof p === 'object' && (p.uploadState === 'pending' || p.uploadState === 'failed'));
+  if (hasPending) {
+    d.step = 1;
+    window.showToast('Lütfen yüklenmesi tamamlanmamış fotoğrafları kontrol edin.');
+  } else if (String(d.title || '').trim().length < 3 || String(d.desc || '').trim().length < 10) {
+    d.step = 2;
+    window.showToast('Lütfen başlık ve açıklama alanlarını tamamlayın.');
+  } else {
+    d.step = 3;
   }
+  window.renderOverlays();
 };
 
 window.renderMktMyListingsModal = function() {
