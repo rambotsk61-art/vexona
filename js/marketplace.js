@@ -833,6 +833,9 @@ window.mktSaveEdit = function() {
   const lst = window.state.exchangeListings.find(l => l.id === d.editId);
   if (!lst) return;
   lst.title = String(d.title || '').trim().slice(0, 80);
+  const gInfo = _mktGameInfo(d.gameId);
+  lst.gameId = gInfo.id;
+  lst.category = gInfo.name;
   lst.desc = String(d.desc || '').trim().slice(0, 5000);
   lst.hashtags = _mktNormalizeTags(d.hashtagsText);
   lst.images = [...d.photos];
@@ -1025,6 +1028,12 @@ window.renderMktCreateModal = function() {
         <div class="field">
           <label>İlan Başlığı <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.title || '').length}/80</span></label>
           <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: PUBG Mobile Sezon 4 Koleksiyonluk Hesap" onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.title=this.value;window.mktScheduleDraftSave()" />
+        </div>
+        <div class="field">
+          <label>Kategori</label>
+          <select id="mkt-game" onchange="window.mktSyncDraftInputs();window.mktFlushDraftSave('game_change')">
+            ${games.filter(g => g.allowed).map(g => `<option value="${g.id}" ${d.gameId === g.id ? 'selected' : ''}>${g.icon} ${window.esc(g.name)}</option>`).join('')}
+          </select>
         </div>
         <div class="field">
           <label>Hashtag'ler (boşlukla ayır)</label>
