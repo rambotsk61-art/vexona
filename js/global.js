@@ -132,13 +132,13 @@ window.LOBI_COUNTRIES = [
 ];
 
 window.LOBI_GLOBAL_PACKS = [
-  { id: 'lobi_100', coins: 100, bonus: 0, usdMinor: 99, tag: '', regional: { TR: 2999, DE: 99, US: 99, GB: 89, JP: 150 } },
-  { id: 'lobi_250', coins: 250, bonus: 15, usdMinor: 249, tag: '', regional: { TR: 6999, DE: 229, US: 249, GB: 199, JP: 350 } },
-  { id: 'lobi_500', coins: 500, bonus: 50, usdMinor: 499, tag: 'Popüler', regional: { TR: 12999, DE: 449, US: 499, GB: 399, JP: 700 } },
-  { id: 'lobi_1000', coins: 1000, bonus: 150, usdMinor: 899, tag: 'Avantajlı', regional: { TR: 24999, DE: 849, US: 899, GB: 749, JP: 1300 } },
-  { id: 'lobi_2500', coins: 2500, bonus: 450, usdMinor: 1999, tag: '', regional: { TR: 54999, DE: 1899, US: 1999, GB: 1649, JP: 2900 } },
-  { id: 'lobi_5000', coins: 5000, bonus: 1100, usdMinor: 3799, tag: 'VIP', regional: { TR: 99999, DE: 3599, US: 3799, GB: 3199, JP: 5500 } },
-  { id: 'lobi_10000', coins: 10000, bonus: 2500, usdMinor: 6999, tag: 'Mega', regional: { TR: 189999, DE: 6499, US: 6999, GB: 5799, JP: 9900 } }
+  { id: 'lobi_100', coins: 100, bonus: 0, tryMinor: 2999, usdMinor: 83, tag: '', regional: { TR: 2999, DE: 76, US: 83, GB: 65, JP: 126 } },
+  { id: 'lobi_250', coins: 250, bonus: 15, tryMinor: 6999, usdMinor: 193, tag: '', regional: { TR: 6999, DE: 178, US: 193, GB: 153, JP: 294 } },
+  { id: 'lobi_500', coins: 500, bonus: 50, tryMinor: 12999, usdMinor: 359, tag: 'Popüler', regional: { TR: 12999, DE: 330, US: 359, GB: 284, JP: 546 } },
+  { id: 'lobi_1000', coins: 1000, bonus: 150, tryMinor: 24999, usdMinor: 691, tag: 'Avantajlı', regional: { TR: 24999, DE: 635, US: 691, GB: 546, JP: 1050 } },
+  { id: 'lobi_2500', coins: 2500, bonus: 450, tryMinor: 54999, usdMinor: 1519, tag: '', regional: { TR: 54999, DE: 1398, US: 1519, GB: 1200, JP: 2309 } },
+  { id: 'lobi_5000', coins: 5000, bonus: 1100, tryMinor: 99999, usdMinor: 2762, tag: 'VIP', regional: { TR: 99999, DE: 2541, US: 2762, GB: 2182, JP: 4199 } },
+  { id: 'lobi_10000', coins: 10000, bonus: 2500, tryMinor: 189999, usdMinor: 5249, tag: 'Mega', regional: { TR: 189999, DE: 4829, US: 5249, GB: 4146, JP: 7978 } }
 ];
 
 window.LOBI_DICT = {
@@ -284,7 +284,12 @@ window.quoteGlobalPack = function(packId) {
     source = 'regional';
   } else {
     const rate = window.LOBI_FX_USD[cur.code] || 1;
-    subtotalMinor = Math.round((pack.usdMinor / 100) * rate * (10 ** cur.minorUnits));
+    const tryRate = window.LOBI_FX_USD.TRY || 36.2;
+    const convertedMajor = pack.tryMinor
+      ? (pack.tryMinor / 100) * (rate / tryRate)
+      : (pack.usdMinor / 100) * rate;
+    subtotalMinor = Math.round(convertedMajor * (10 ** cur.minorUnits));
+    source = 'fx_from_try';
   }
   const taxRate = cInfo.taxRate || 0;
   const taxMinor = Math.round(subtotalMinor * taxRate);

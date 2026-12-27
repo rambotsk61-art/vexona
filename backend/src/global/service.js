@@ -208,10 +208,13 @@ export class GlobalService {
       pricingSource = 'regional_override';
     } else {
       const rate = this.fxRates[reqCur.code];
-      if (!rate) throw Object.assign(new Error('fx_rate_unavailable'), { status: 503 });
-      const usdMajor = pkg.baseUsdMinor / 100;
-      const convertedMajor = usdMajor * rate;
+      const tryRate = this.fxRates.TRY;
+      if (!rate || !tryRate) throw Object.assign(new Error('fx_rate_unavailable'), { status: 503 });
+      const convertedMajor = pkg.baseTryMinor
+        ? (pkg.baseTryMinor / 100) * (rate / tryRate)
+        : (pkg.baseUsdMinor / 100) * rate;
       baseMinor = Math.round(convertedMajor * (10 ** reqCur.minorUnits));
+      pricingSource = 'fx_converted_from_try';
     }
 
     const taxMinor = Math.round(baseMinor * (countryInfo.taxRate || 0));
