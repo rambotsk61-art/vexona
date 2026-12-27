@@ -970,7 +970,102 @@ CREATE TABLE IF NOT EXISTS status_viewers (
   PRIMARY KEY (status_id, viewer_id)
 );
 
+-- 21. Game Account Listing Marketplace (NO sale price field, Loby Gold publication fee only)
+CREATE TABLE IF NOT EXISTS marketplace_packages (
+  package_id      VARCHAR(32) PRIMARY KEY,
+  label           VARCHAR(64) NOT NULL,
+  duration_hours  INTEGER NOT NULL CHECK (duration_hours >= 1 AND duration_hours <= 720),
+  fee_gold        INTEGER NOT NULL CHECK (fee_gold >= 0),
+  badge           VARCHAR(32) NOT NULL DEFAULT '',
+  active          BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_game_policies (
+  game_id      VARCHAR(40) PRIMARY KEY,
+  name         VARCHAR(64) NOT NULL,
+  icon         VARCHAR(16) NOT NULL DEFAULT '🎮',
+  allowed      BOOLEAN NOT NULL DEFAULT TRUE,
+  policy_note  VARCHAR(240) NOT NULL DEFAULT '',
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_listings (
+  listing_id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  seller_id              UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title                  VARCHAR(80) NOT NULL,
+  game_id                VARCHAR(40) NOT NULL REFERENCES marketplace_game_policies(game_id),
+  game_name              VARCHAR(64) NOT NULL,
+  description            VARCHAR(5000) NOT NULL,
+  cover_index            SMALLINT NOT NULL DEFAULT 0,
+  package_id             VARCHAR(32) NOT NULL REFERENCES marketplace_packages(package_id),
+  duration_hours         INTEGER NOT NULL,
+  fee_gold_paid          INTEGER NOT NULL,
+  status                 VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active','expired','unpublished','hidden','removed')),
+  featured               BOOLEAN NOT NULL DEFAULT FALSE,
+  views_count            INTEGER NOT NULL DEFAULT 0,
+  report_count           INTEGER NOT NULL DEFAULT 0,
+  terms_accepted_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expiring_soon_notified BOOLEAN NOT NULL DEFAULT FALSE,
+  expired_notified       BOOLEAN NOT NULL DEFAULT FALSE,
+  published_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at             TIMESTAMPTZ NOT NULL,
+  updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_listings_status_exp ON marketplace_listings (status, expires_at);
+CREATE INDEX IF NOT EXISTS idx_mkt_listings_game_status ON marketplace_listings (game_id, status, published_at DESC);
+CREATE INDEX IF NOT EXISTS idx_mkt_listings_seller ON marketplace_listings (seller_id, status, published_at DESC);
+
+CREATE TABLE IF NOT EXISTS marketplace_listing_photos (
+  photo_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  listing_id   UUID NOT NULL REFERENCES marketplace_listings(listing_id) ON DELETE CASCADE,
+  sort_order   SMALLINT NOT NULL CHECK (sort_order >= 0 AND sort_order < 10),
+  photo_sha256 CHAR(64) NOT NULL,
+  photo_ref    TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (listing_id, photo_sha256)
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_listing_hashtags (
+  listing_id  UUID NOT NULL REFERENCES marketplace_listings(listing_id) ON DELETE CASCADE,
+  hashtag     VARCHAR(32) NOT NULL,
+  PRIMARY KEY (listing_id, hashtag)
+);
+
+CREATE INDEX IF NOT EXISTS idx_mkt_hashtags_tag ON marketplace_listing_hashtags (hashtag);
+
+CREATE TABLE IF NOT EXISTS marketplace_listing_reports (
+  report_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  listing_id   UUID NOT NULL REFERENCES marketplace_listings(listing_id) ON DELETE CASCADE,
+  reporter_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  seller_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason       VARCHAR(64) NOT NULL,
+  details      VARCHAR(600) NOT NULL DEFAULT '',
+  status       VARCHAR(16) NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed','dismissed')),
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_tx_log (
+  tx_id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id         UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  listing_id      UUID REFERENCES marketplace_listings(listing_id) ON DELETE SET NULL,
+  tx_type         VARCHAR(32) NOT NULL,
+  amount_gold     INTEGER NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL UNIQUE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS marketplace_moderation_logs (
+  log_id      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  admin_id    UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  listing_id  UUID NOT NULL REFERENCES marketplace_listings(listing_id) ON DELETE CASCADE,
+  action      VARCHAR(16) NOT NULL CHECK (action IN ('hide','remove','restore','warn')),
+  note        VARCHAR(400) NOT NULL DEFAULT '',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache, social_hashtags, user_hashtag_interests, post_hashtags, post_likes, post_comments, meet_requests, status_viewers TO vexona_app;
-GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events, lobby_gold_transactions TO vexona_app; -- Append-only (no UPDATE/DELETE)
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache, social_hashtags, user_hashtag_interests, post_hashtags, post_likes, post_comments, meet_requests, status_viewers, marketplace_packages, marketplace_game_policies, marketplace_listings, marketplace_listing_photos, marketplace_listing_hashtags, marketplace_listing_reports TO vexona_app;
+GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events, lobby_gold_transactions, marketplace_tx_log, marketplace_moderation_logs TO vexona_app; -- Append-only (no UPDATE/DELETE)

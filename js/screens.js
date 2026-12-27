@@ -491,7 +491,7 @@ window.renderStoreScreen = function() {
       <button class="pill-tab ${tab === 'vip' ? 'active' : ''}" onclick="window.setStoreTab('vip')">VIP Üyelik</button>
     </div>
 
-    ${tab === 'exchange' ? window.renderExchangeBoard() : tab === 'orbs' ? (() => {
+    ${tab === 'exchange' ? (typeof window.renderMarketplaceBoard === 'function' ? window.renderMarketplaceBoard() : window.renderExchangeBoard()) : tab === 'orbs' ? (() => {
       const gp = window.getGlobalPrefs ? window.getGlobalPrefs() : { country: 'TR', currency: 'TRY' };
       const cObj = (window.LOBI_COUNTRIES || []).find(c => c.code === gp.country) || { flag: '🌍', name: gp.country };
       return `

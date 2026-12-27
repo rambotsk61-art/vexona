@@ -421,27 +421,39 @@ window.VEXONA_INITIAL_STATE = {
   exchangeListings: [
     {
       id: 'ex1', title: 'Battle Royale — Sezon 4 Dolu Hesap',
-      category: 'Battle Royale', price: '₺1.450', sellerId: 'u_emir',
+      gameId: 'pubg_mobile', category: 'PUBG Mobile', sellerId: 'u_emir',
       img: 'assets/cat_battle_royale.jpg',
       images: ['assets/cat_battle_royale.jpg', 'assets/battle_arena.jpg', 'assets/tactical_zone.jpg', 'assets/survival_world.jpg'],
-      status: 'Aktif', fav: false,
-      desc: 'İlgilenenler arkadaş ekleyip DM’den yazabilir. Görüşme ve transfer tamamen taraflar arasındadır.'
+      hashtags: ['pubgmobile', 'hesapsatilik', 'sezon4', 'nadirskinler'],
+      packageId: 'pkg_7d', durationHours: 168, featured: true, views: 42,
+      status: 'active', fav: false,
+      publishedAtMs: Date.now() - 2 * 60 * 60 * 1000,
+      expiresAtMs: Date.now() + 166 * 60 * 60 * 1000,
+      desc: 'Sezon 4 koleksiyonluk kostümler, nadir silah kaplamaları ve yüksek seviye profil. İlgilenenler DM üzerinden iletişime geçebilir.'
     },
     {
       id: 'ex2', title: 'MOBA Arena — Yüksek Lig Hesap',
-      category: 'MOBA Arena', price: '₺890', sellerId: 'u_mira',
+      gameId: 'mobile_legends', category: 'Mobile Legends', sellerId: 'u_mira',
       img: 'assets/cat_moba_arena.jpg',
       images: ['assets/cat_moba_arena.jpg', 'assets/moba_universe.jpg'],
-      status: 'Aktif', fav: true,
-      desc: 'Tüm detaylar için DM’den ulaşabilirsiniz. LOBIYOGO yalnızca pano hizmeti sunar.'
+      hashtags: ['mobilelegends', 'yukseklig', 'koleksiyon'],
+      packageId: 'pkg_48h', durationHours: 48, featured: false, views: 19,
+      status: 'active', fav: true,
+      publishedAtMs: Date.now() - 5 * 60 * 60 * 1000,
+      expiresAtMs: Date.now() + 43 * 60 * 60 * 1000,
+      desc: 'Tüm kahramanların çoğu açık, özel kostüm setleri mevcut. Detaylar için DM’den ulaşabilirsiniz. LOBIYOGO yalnızca ilan panosu hizmeti sunar.'
     },
     {
-      id: 'ex3', title: 'Futbol Taraftar Paketi — Koleksiyon Tema',
-      category: 'Futbol', price: '₺640', sellerId: 'u_arden',
-      img: 'assets/cat_futbol.jpg',
-      images: ['assets/cat_futbol.jpg'],
-      status: 'Aktif', fav: false,
-      desc: 'Fiyat için DM’den teklif verebilirsiniz. Aracılık/escrow yoktur.'
+      id: 'ex3', title: 'Valorant Koleksiyonluk Hesap',
+      gameId: 'valorant', category: 'Valorant', sellerId: 'u_arden',
+      img: 'assets/tactical_zone.jpg',
+      images: ['assets/tactical_zone.jpg'],
+      hashtags: ['valorant', 'nadirskinler', 'koleksiyonluk'],
+      packageId: 'pkg_24h', durationHours: 24, featured: false, views: 11,
+      status: 'active', fav: false,
+      publishedAtMs: Date.now() - 1 * 60 * 60 * 1000,
+      expiresAtMs: Date.now() + 23 * 60 * 60 * 1000,
+      desc: 'Koleksiyonluk bıçak ve vandal kaplamaları bulunan hesap. Bilgi almak için satıcıya DM gönderebilirsiniz.'
     }
   ]
 };

@@ -861,7 +861,8 @@ window.renderActiveModal = function(modal) {
         </div>`;
       })() : `
         <div style="display:flex;flex-direction:column;gap:8px;">
-          ${window.state.exchangeListings.map(ex => `<div class="list-card"><div><div class="list-card-title" style="font-size:12px;">${window.esc(ex.title)}</div><div class="list-card-sub">${ex.status} • ${ex.price}</div></div>${ex.status !== 'Onaylı' ? `<button class="btn-primary" style="padding:5px 10px;font-size:11px;" onclick="window.approveListing('${ex.id}')">Onayla</button>` : `<span class="badge-pill emerald">Onaylı</span>`}</div>`).join('')}
+          <button class="btn-primary" style="width:100%;padding:10px;margin-bottom:4px;" onclick="window.openModal('mkt_admin')">🛠️ Mağaza Yönetimi (Paketler, Politika, Şikâyetler)</button>
+          ${window.state.exchangeListings.map(ex => `<div class="list-card"><div><div class="list-card-title" style="font-size:12px;">${window.esc(ex.title)}</div><div class="list-card-sub">${window.esc(ex.category || '')} • ${window.esc(ex.status || 'active')}</div></div><button class="btn-secondary" style="padding:5px 10px;font-size:11px;" onclick="window.openModal('mkt_admin')">Yönet</button></div>`).join('')}
         </div>
       `}
     `;
@@ -1127,6 +1128,18 @@ window.renderActiveModal = function(modal) {
     body = typeof window.renderAvatarStudioModalBody === 'function' ? window.renderAvatarStudioModalBody() : '';
   } else if (type === 'report_menu' || type === 'report_user' || type === 'report_app' || type === 'report_suggestion' || type === 'my_tickets' || type === 'moderation_center') {
     body = typeof window.renderReportModalBody === 'function' ? window.renderReportModalBody(type) : '';
+  } else if (type === 'mkt_create') {
+    body = typeof window.renderMktCreateModal === 'function' ? window.renderMktCreateModal() : '';
+  } else if (type === 'mkt_detail') {
+    body = typeof window.renderMktDetailModal === 'function' ? window.renderMktDetailModal() : '';
+  } else if (type === 'mkt_my_listings') {
+    body = typeof window.renderMktMyListingsModal === 'function' ? window.renderMktMyListingsModal() : '';
+  } else if (type === 'mkt_report') {
+    body = typeof window.renderMktReportModal === 'function' ? window.renderMktReportModal() : '';
+  } else if (type === 'mkt_rules') {
+    body = typeof window.renderMktRulesModal === 'function' ? window.renderMktRulesModal() : '';
+  } else if (type === 'mkt_admin') {
+    body = typeof window.renderMktAdminModal === 'function' ? window.renderMktAdminModal() : '';
   } else if (type === 'exit_confirm') {
     return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
       <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="exit-dialog-title">

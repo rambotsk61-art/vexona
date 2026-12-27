@@ -29,6 +29,7 @@ import { getModCatalog } from './moderation/catalog.js';
 import { AvatarProfileService } from './avatar/service.js';
 import { SocialFeedService } from './social/service.js';
 import { DiscoverSocialService } from './discover/service.js';
+import { MarketplaceService } from './marketplace/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -94,6 +95,12 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     usersById,
     socialSvc,
     roomSvc,
+    pushNotification: (...args) => pushNotification(...args),
+    audit,
+  });
+  const marketplaceSvc = new MarketplaceService({
+    ledger,
+    socialSvc,
     pushNotification: (...args) => pushNotification(...args),
     audit,
   });
@@ -2465,6 +2472,121 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { ok: true, ...out });
       }
 
+      /* ─── GAME ACCOUNT LISTING MARKETPLACE (NO PRICE FIELD, LOBY GOLD FEE ONLY) ─── */
+      if (req.method === 'GET' && p === '/api/v1/marketplace/catalog') {
+        return sendJson(res, 200, marketplaceSvc.getCatalog());
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/marketplace/listings') {
+        const auth = authenticate(req);
+        const viewerId = auth.ok ? auth.user.id : null;
+        return sendJson(res, 200, marketplaceSvc.listListings(viewerId, {
+          q: url.searchParams.get('q') || '',
+          gameId: url.searchParams.get('gameId') || '',
+          hashtag: url.searchParams.get('hashtag') || '',
+          sort: url.searchParams.get('sort') || 'newest',
+          page: Number(url.searchParams.get('page') || 1),
+          limit: Number(url.searchParams.get('limit') || 20),
+        }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/marketplace/my-listings') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, marketplaceSvc.getMyListings(auth.user.id));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/marketplace/listings') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, 8 * 1024 * 1024);
+        const out = marketplaceSvc.createListing(auth.user.id, body);
+        return sendJson(res, out.idempotentReplay ? 200 : 201, { ok: true, ...out, balance: ledger.getBalance(`user:${auth.user.id}`) });
+      }
+
+      const mMktRepub = p.match(/^\/api\/v1\/marketplace\/listings\/([^/]+)\/republish$/);
+      if (req.method === 'POST' && mMktRepub) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        const out = marketplaceSvc.republishListing(auth.user.id, decodeURIComponent(mMktRepub[1]), body);
+        return sendJson(res, 200, { ok: true, ...out, balance: ledger.getBalance(`user:${auth.user.id}`) });
+      }
+
+      const mMktUnpub = p.match(/^\/api\/v1\/marketplace\/listings\/([^/]+)\/unpublish$/);
+      if (req.method === 'POST' && mMktUnpub) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { ok: true, listing: marketplaceSvc.unpublishListing(auth.user.id, decodeURIComponent(mMktUnpub[1])) });
+      }
+
+      const mMktReport = p.match(/^\/api\/v1\/marketplace\/listings\/([^/]+)\/report$/);
+      if (req.method === 'POST' && mMktReport) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        return sendJson(res, 201, { ok: true, report: marketplaceSvc.reportListing(auth.user.id, decodeURIComponent(mMktReport[1]), body) });
+      }
+
+      const mMktItem = p.match(/^\/api\/v1\/marketplace\/listings\/([^/]+)$/);
+      if (mMktItem) {
+        const lid = decodeURIComponent(mMktItem[1]);
+        if (req.method === 'GET') {
+          const auth = authenticate(req);
+          return sendJson(res, 200, { listing: marketplaceSvc.getListingDetail(auth.ok ? auth.user.id : null, lid) });
+        }
+        if (req.method === 'PUT' || req.method === 'PATCH') {
+          const auth = authenticate(req);
+          if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+          const body = await readJsonBody(req, 8 * 1024 * 1024);
+          return sendJson(res, 200, { ok: true, listing: marketplaceSvc.updateListing(auth.user.id, lid, body) });
+        }
+        if (req.method === 'DELETE') {
+          const auth = authenticate(req);
+          if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+          return sendJson(res, 200, marketplaceSvc.deleteListing(auth.user.id, lid));
+        }
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/admin/marketplace/stats') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        assertRole(auth.user, ['admin', 'moderator']);
+        return sendJson(res, 200, {
+          stats: marketplaceSvc.getAdminStats(),
+          reports: marketplaceSvc.reports,
+          packages: [...marketplaceSvc.packages.values()],
+          games: [...marketplaceSvc.games.values()],
+        });
+      }
+
+      const mMktMod = p.match(/^\/api\/v1\/admin\/marketplace\/listings\/([^/]+)\/moderate$/);
+      if (req.method === 'POST' && mMktMod) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        assertRole(auth.user, ['admin', 'moderator']);
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, marketplaceSvc.adminModerateListing(auth.user.id, decodeURIComponent(mMktMod[1]), body));
+      }
+
+      const mMktPkg = p.match(/^\/api\/v1\/admin\/marketplace\/packages\/([^/]+)$/);
+      if (req.method === 'PUT' && mMktPkg) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        assertRole(auth.user, ['admin']);
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, { ok: true, package: marketplaceSvc.adminUpdatePackage(decodeURIComponent(mMktPkg[1]), body) });
+      }
+
+      const mMktGame = p.match(/^\/api\/v1\/admin\/marketplace\/games\/([^/]+)$/);
+      if (req.method === 'PUT' && mMktGame) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        assertRole(auth.user, ['admin']);
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, { ok: true, game: marketplaceSvc.adminSetGamePolicy(decodeURIComponent(mMktGame[1]), body) });
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
@@ -2475,15 +2597,19 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, avatarSvc, socialSvc, discoverSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, avatarSvc, socialSvc, discoverSvc, marketplaceSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const { server, config, roomSvc } = createVexonaSecurityServer();
-  // Scheduled server-side 24h empty/unused room cleanup (runs even when apps are closed)
+  const { server, config, roomSvc, marketplaceSvc } = createVexonaSecurityServer();
+  // Scheduled server-side 24h empty/unused room cleanup & marketplace listing expiry sweep (runs even when apps are closed)
   const cleanupTimer = setInterval(() => {
     const out = roomSvc.runCleanup();
     if (out.closedCount > 0) console.log(`[RoomCleanup] Auto-closed ${out.closedCount} expired room(s).`);
+    const mktOut = marketplaceSvc.runExpirySweep();
+    if (mktOut.expiredCount > 0 || mktOut.warnedCount > 0) {
+      console.log(`[MarketplaceSweep] Expired=${mktOut.expiredCount}, Warned6h=${mktOut.warnedCount}`);
+    }
   }, 60 * 60 * 1000);
   cleanupTimer.unref();
 
