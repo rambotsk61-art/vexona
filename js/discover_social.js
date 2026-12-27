@@ -627,7 +627,7 @@ window.renderDiscoverSocialModal = function(type) {
         `).join('')}
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:9px;max-height:58vh;overflow-y:auto;padding-right:2px;">
+      <div style="display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;overflow-y:auto;padding-right:2px;padding-bottom:18px;">
         ${loading ? skeletonHtml : list.length ? list.map(({ user, compat, isFollowing }) => `
           <div class="list-card" style="flex-direction:column;align-items:stretch;gap:8px;padding:12px;border-color:rgba(148,163,184,0.18);">
             <div style="display:flex;align-items:center;gap:10px;">

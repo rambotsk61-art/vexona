@@ -1132,7 +1132,13 @@ window.renderActiveModal = function(modal) {
       <div class="field"><label>Oda Şifresi</label><input id="rp-input" type="password" placeholder="Şifre..." onkeydown="if(event.key==='Enter')window.verifyRoomPassword('${room.id}')" /></div>
       <button class="btn-primary" onclick="window.verifyRoomPassword('${room.id}')">Giriş Yap</button>
     `;
-  } else if (type === 'discover_users' || type === 'chat_invite' || type === 'meet_friend' || type === 'social_prefs') {
+  } else if (type === 'discover_users') {
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    const inner = typeof window.renderDiscoverSocialModal === 'function' ? window.renderDiscoverSocialModal(type) : '';
+    return `<div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Kullanıcıları Keşfet">
+      <div class="lb-fs-body" style="display:flex;flex-direction:column;gap:10px;height:100%;overflow:hidden;">${inner}</div>
+    </div>`;
+  } else if (type === 'chat_invite' || type === 'meet_friend' || type === 'social_prefs') {
     body = typeof window.renderDiscoverSocialModal === 'function' ? window.renderDiscoverSocialModal(type) : '';
   } else if (type === 'privacy_settings') {
     body = typeof window.renderPrivacySettingsBody === 'function' ? window.renderPrivacySettingsBody() : '';
