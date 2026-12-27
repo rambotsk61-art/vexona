@@ -472,7 +472,6 @@ window.renderStoreScreen = function() {
   <div class="screen-pad">
     <div class="section-header" style="margin-bottom:0;">
       <h1 class="section-title" style="font-size:18px;">🛍️ Mağaza</h1>
-      <span class="coin-pill">${window.VEXONA_ICONS.orb(14)} ${me.orbs.toLocaleString('tr-TR')}</span>
     </div>
 
     <button class="lucky-promo-card" onclick="window.openModal('lucky_wheel')">
