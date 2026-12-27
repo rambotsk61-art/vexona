@@ -1485,14 +1485,6 @@
   to { transform: translateY(0); }
 }
 
-.sheet-handle {
-  width: 38px;
-  height: 4px;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.22);
-  margin: 0 auto 2px;
-}
-
 .sheet-header {
   display: flex;
   align-items: center;

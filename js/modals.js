@@ -1165,7 +1165,7 @@ window.renderActiveModal = function(modal) {
 
   const mNoAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
   return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this)window.closeModal()">
-    <div class="modal-sheet${mNoAnim}"><div class="sheet-handle"></div>${nestedBackBar}${body}</div>
+    <div class="modal-sheet${mNoAnim}">${nestedBackBar}${body}</div>
   </div>`;
 };
 
