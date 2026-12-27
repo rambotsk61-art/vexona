@@ -208,6 +208,7 @@ window.openModal = (type, payload = null) => {
   window.renderOverlays();
 };
 window.closeModal = () => {
+  if (typeof window.stopStoryAutoProgress === 'function') window.stopStoryAutoProgress();
   window.ui.dmEmojiOpen = false;
   window.ui.dmGiftOpen = false;
   if (window.ui.modal?.type === 'exit_confirm') {

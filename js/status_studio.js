@@ -484,15 +484,134 @@ window.handleStatusBackNavigation = function() {
   return null;
 };
 
+/* ─── Story Auto-Progress Timer & Swipe-Down-to-Close Engine ─── */
+window.STORY_DURATION_MS = 5000;
+let _storyTimerId = null;
+let _storyClosingLock = false;
+let _storyNavLockMs = 0;
+const _swipeClose = { active: false, startX: 0, startY: 0, dy: 0, lockedAxis: null };
+
+window.stopStoryAutoProgress = function() {
+  if (_storyTimerId !== null) {
+    clearTimeout(_storyTimerId);
+    _storyTimerId = null;
+  }
+};
+
+window.startStoryAutoProgress = function(storyId, nextStoryId) {
+  window.stopStoryAutoProgress();
+  if (_storyClosingLock) return;
+  if (typeof setTimeout !== 'function') return;
+  _storyTimerId = setTimeout(() => {
+    _storyTimerId = null;
+    if (!window.ui?.modal || window.ui.modal.type !== 'story_viewer') return;
+    if (window.ui.modal.payload !== storyId) return;
+    // Pause automatically while typing DM reply or browsing emojis
+    if (window.ui.statusKeyboardOpen || window.ui.storyReplyEmojiOpen || window.ui.storyReplyDiscardConfirm) return;
+    if (nextStoryId) {
+      window.openStory(nextStoryId);
+    } else {
+      window.forceCloseStoryViewer();
+    }
+  }, window.STORY_DURATION_MS);
+};
+
+window.navigateStorySafe = function(targetStoryId, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  if (_storyClosingLock) return;
+  const now = Date.now();
+  if (now - _storyNavLockMs < 140) return;
+  _storyNavLockMs = now;
+  window.stopStoryAutoProgress();
+  if (targetStoryId) {
+    window.openStory(targetStoryId);
+  } else {
+    window.forceCloseStoryViewer();
+  }
+};
+
+window.onStoryStageTouchStart = function(ev) {
+  if (!ev.touches || ev.touches.length !== 1) return;
+  const t = ev.touches[0];
+  _swipeClose.active = true;
+  _swipeClose.startX = t.clientX;
+  _swipeClose.startY = t.clientY;
+  _swipeClose.dy = 0;
+  _swipeClose.lockedAxis = null;
+};
+
+window.onStoryStageTouchMove = function(ev) {
+  if (!_swipeClose.active || !ev.touches || ev.touches.length !== 1) return;
+  const t = ev.touches[0];
+  const dx = t.clientX - _swipeClose.startX;
+  const dy = t.clientY - _swipeClose.startY;
+  if (!_swipeClose.lockedAxis) {
+    if (Math.abs(dy) > 14 && dy > Math.abs(dx) * 1.35) {
+      _swipeClose.lockedAxis = 'y';
+    } else if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      _swipeClose.lockedAxis = 'x';
+      return;
+    } else {
+      return;
+    }
+  }
+  if (_swipeClose.lockedAxis !== 'y') return;
+  if (ev.preventDefault) ev.preventDefault();
+  _swipeClose.dy = Math.max(0, dy);
+  const root = document.getElementById('story-viewer-root');
+  if (root) {
+    const progress = Math.min(1, _swipeClose.dy / 260);
+    root.style.transition = 'none';
+    root.style.transform = `translateY(${_swipeClose.dy}px) scale(${(1 - progress * 0.08).toFixed(3)})`;
+    root.style.opacity = String((1 - progress * 0.45).toFixed(2));
+  }
+};
+
+window.onStoryStageTouchEnd = function() {
+  if (!_swipeClose.active) return;
+  const dy = _swipeClose.dy;
+  const axis = _swipeClose.lockedAxis;
+  _swipeClose.active = false;
+  _swipeClose.lockedAxis = null;
+  _swipeClose.dy = 0;
+  if (axis !== 'y') return;
+  const root = document.getElementById('story-viewer-root');
+  if (dy >= 110) {
+    if (root) {
+      root.style.transition = 'transform 0.18s ease, opacity 0.18s ease';
+      root.style.transform = 'translateY(100%) scale(0.92)';
+      root.style.opacity = '0';
+    }
+    window.forceCloseStoryViewer();
+  } else if (root) {
+    root.style.transition = 'transform 0.22s ease, opacity 0.22s ease';
+    root.style.transform = 'translateY(0px) scale(1)';
+    root.style.opacity = '1';
+  }
+};
+
 /* Force-close X button in Status Viewer: ALWAYS closes immediately from ANY story */
 window.forceCloseStoryViewer = function(ev) {
-  if (ev && ev.stopPropagation) ev.stopPropagation();
-  _ensureStatusUiFlags();
-  _hideActiveKeyboard();
-  window.ui.statusKeyboardOpen = false;
-  window.ui.storyReplyEmojiOpen = false;
-  window.ui.storyReplyDiscardConfirm = false;
-  window.closeModal();
+  if (ev) {
+    if (ev.stopPropagation) ev.stopPropagation();
+    if (ev.preventDefault) ev.preventDefault();
+  }
+  if (_storyClosingLock) return;
+  _storyClosingLock = true;
+  try {
+    window.stopStoryAutoProgress();
+    _ensureStatusUiFlags();
+    _hideActiveKeyboard();
+    _swipeClose.active = false;
+    _swipeClose.lockedAxis = null;
+    _swipeClose.dy = 0;
+    window.ui.statusKeyboardOpen = false;
+    window.ui.storyReplyEmojiOpen = false;
+    window.ui.storyReplyDiscardConfirm = false;
+    window.closeModal();
+  } finally {
+    setTimeout(() => { _storyClosingLock = false; }, 160);
+  }
 };
 
 window.continueStatusEditing = function() { _ensureStatusUiFlags(); window.ui.statusDiscardConfirm = false; window.renderOverlays(); };
@@ -957,52 +1076,60 @@ window.renderEnhancedStoryViewer = function(storyId) {
       </div>
     </div>` : '';
 
+  if (typeof window.startStoryAutoProgress === 'function') {
+    window.startStoryAutoProgress(st.id, nextStoryId);
+  }
+
   return `
-    <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Durum Görüntüleyici" style="background:${bgCss};display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px 16px;">
-      <!-- Top Progress Segments (THIS USER's active stories only!) + Always-Accessible X Button -->
-      <div style="display:flex;flex-direction:column;gap:10px;z-index:40;position:relative;">
+    <div id="story-viewer-root" class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Durum Görüntüleyici" style="background:${bgCss};display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px 16px;will-change:transform,opacity;">
+      <!-- Top Progress Segments (THIS USER's active stories only!) + Always-Accessible Isolated X Button -->
+      <div style="display:flex;flex-direction:column;gap:10px;z-index:80;position:relative;pointer-events:auto;">
         <div style="display:flex;gap:4px;">
-          ${grp.stories.map((item, i) => `<div style="flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,0.28);overflow:hidden;"><div style="height:100%;width:${i <= storyIdx ? '100%' : '0%'};background:#fff;"></div></div>`).join('')}
+          ${grp.stories.map((item, i) => `<div style="flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,0.28);overflow:hidden;"><div style="height:100%;width:${i <= storyIdx ? '100%' : '0%'};background:#fff;${i === storyIdx ? `transform-origin:left;animation:storyProgress ${window.STORY_DURATION_MS}ms linear forwards;` : ''}"></div></div>`).join('')}
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
+          <div class="list-card-left" style="cursor:pointer;" onclick="event.stopPropagation();window.stopStoryAutoProgress();window.openUserProfileModal('${u.id}')">
             ${window.renderUserAvatar(u, 38, true)}
             <div>
               <div style="font-weight:700;color:#fff;font-size:13.5px;">${window.esc(u.name)} <span style="font-size:10.5px;opacity:0.78;">(${storyIdx + 1}/${grp.totalCount})</span></div>
               <div style="font-size:11px;color:#e2e8f0;">${window.esc(st.time || 'Şimdi')}</div>
             </div>
           </div>
-          <div style="display:flex;gap:6px;align-items:center;z-index:60;">
-            ${isOwner ? `<span class="badge-pill" style="font-size:10.5px;">👁 ${viewerCount}</span><button class="icon-btn" title="Durumu Sil" onclick="window.deleteOwnStory('${st.id}')">🗑️</button>` : ''}
-            <button class="icon-btn" aria-label="Durumdan Çık" title="Kapat" style="width:36px;height:36px;font-size:18px;font-weight:800;z-index:60;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.32);" onclick="window.forceCloseStoryViewer(event)">✕</button>
+          <div style="display:flex;gap:6px;align-items:center;z-index:90;pointer-events:auto;">
+            ${isOwner ? `<span class="badge-pill" style="font-size:10.5px;">👁 ${viewerCount}</span><button type="button" class="icon-btn" title="Durumu Sil" onclick="event.stopPropagation();window.stopStoryAutoProgress();window.deleteOwnStory('${st.id}')">🗑️</button>` : ''}
+            <button type="button" class="icon-btn" aria-label="Durumdan Çık" title="Kapat" style="width:38px;height:38px;font-size:19px;font-weight:800;z-index:95;pointer-events:auto;background:rgba(15,23,42,0.78);border:1px solid rgba(255,255,255,0.38);" onpointerdown="event.stopPropagation()" ontouchstart="event.stopPropagation()" onclick="window.forceCloseStoryViewer(event)">✕</button>
           </div>
         </div>
       </div>
 
-      <!-- Center Photo/Text Canvas with Overlays & Tap Navigation (strictly BELOW header z-index!) -->
-      <div style="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:10px 0;border-radius:16px;z-index:10;">
-        ${st.img ? `<img src="${st.img}" alt="Durum fotoğrafı" style="max-width:100%;max-height:100%;object-fit:${st.crop === 'contain' ? 'contain' : 'cover'};transform:scale(${st.zoom || 1}) rotate(${st.rotate || 0}deg);border-radius:14px;" />` : ''}
+      <!-- Center Photo/Text Stage: Swipe-Down to Close + Balanced Left/Right Tap Zones -->
+      <div id="story-stage-area"
+        ontouchstart="window.onStoryStageTouchStart(event)"
+        ontouchmove="window.onStoryStageTouchMove(event)"
+        ontouchend="window.onStoryStageTouchEnd()"
+        style="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:10px 0;border-radius:16px;z-index:10;touch-action:none;">
+        ${st.img ? `<img src="${st.img}" alt="Durum fotoğrafı" style="max-width:100%;max-height:100%;object-fit:${st.crop === 'contain' ? 'contain' : 'cover'};transform:scale(${st.zoom || 1}) rotate(${st.rotate || 0}deg);border-radius:14px;pointer-events:none;" />` : ''}
         ${st.text ? `
-          <div style="position:${st.img ? 'absolute' : 'relative'};${st.img ? `left:${st.textX ?? 50}%;top:${st.textY ?? 50}%;transform:translate(-50%,-50%);` : ''}color:${st.textColor || '#fff'};font-size:${st.fontSize || 22}px;font-family:${font.family};font-weight:${font.weight};text-align:center;max-width:90%;padding:8px 14px;text-shadow:0 2px 12px rgba(0,0,0,0.75);line-height:1.35;">
+          <div style="position:${st.img ? 'absolute' : 'relative'};${st.img ? `left:${st.textX ?? 50}%;top:${st.textY ?? 50}%;transform:translate(-50%,-50%);` : ''}color:${st.textColor || '#fff'};font-size:${st.fontSize || 22}px;font-family:${font.family};font-weight:${font.weight};text-align:center;max-width:90%;padding:8px 14px;text-shadow:0 2px 12px rgba(0,0,0,0.75);line-height:1.35;pointer-events:none;">
             ${window.esc(st.text)}
           </div>` : ''}
         ${_renderOverlayItemsHtml(st.overlays || [], null, false)}
-        ${prevStoryId ? `<button aria-label="Önceki durum" onclick="window.openStory('${prevStoryId}')" style="position:absolute;left:0;top:0;bottom:0;width:24%;background:transparent;border:none;cursor:pointer;z-index:15;"></button>` : ''}
-        <button aria-label="Sonraki durum" onclick="${nextStoryId ? `window.openStory('${nextStoryId}')` : 'window.forceCloseStoryViewer(event)'}" style="position:absolute;right:0;top:0;bottom:0;width:24%;background:transparent;border:none;cursor:pointer;z-index:15;"></button>
+        <button type="button" aria-label="Önceki durum" onclick="window.navigateStorySafe(${prevStoryId ? `'${prevStoryId}'` : 'null'}, event)" style="position:absolute;left:0;top:0;bottom:0;width:46%;background:transparent;border:none;cursor:pointer;z-index:15;"></button>
+        <button type="button" aria-label="Sonraki durum" onclick="window.navigateStorySafe(${nextStoryId ? `'${nextStoryId}'` : 'null'}, event)" style="position:absolute;right:0;top:0;bottom:0;width:46%;background:transparent;border:none;cursor:pointer;z-index:15;"></button>
       </div>
 
-      <!-- Bottom: Quick Emoji Reactions (PRESERVED!) + Direct DM Reply -->
-      <div style="display:flex;flex-direction:column;gap:9px;z-index:40;">
+      <!-- Bottom: Quick Emoji Reactions (PRESERVED!) + Direct DM Reply — NO Önceki/Sonraki buttons! -->
+      <div style="display:flex;flex-direction:column;gap:9px;z-index:80;position:relative;pointer-events:auto;" ontouchstart="event.stopPropagation()" ontouchmove="event.stopPropagation()">
         <div style="display:flex;justify-content:center;gap:10px;">
-          ${window.STATUS_QUICK_EMOJIS.map(em => `<button class="story-rx-btn" onclick="window.sendStoryQuickReaction('${st.id}','${em}')">${em}</button>`).join('')}
+          ${window.STATUS_QUICK_EMOJIS.map(em => `<button type="button" class="story-rx-btn" onclick="event.stopPropagation();window.sendStoryQuickReaction('${st.id}','${em}')">${em}</button>`).join('')}
         </div>
         ${!isOwner ? `
           ${window.ui.storyReplyEmojiOpen ? `
             <div style="display:flex;justify-content:center;gap:8px;padding:6px;border-radius:12px;background:rgba(15,23,42,0.75);">
-              ${['😍','🙌','🥳','😎','🎮','⚽','✨','🤣'].map(em => `<button style="font-size:20px;background:none;border:none;cursor:pointer;" onclick="window.sendStoryDmReply('${st.id}','${em}')">${em}</button>`).join('')}
+              ${['😍','🙌','🥳','😎','🎮','⚽','✨','🤣'].map(em => `<button type="button" style="font-size:20px;background:none;border:none;cursor:pointer;" onclick="event.stopPropagation();window.sendStoryDmReply('${st.id}','${em}')">${em}</button>`).join('')}
             </div>` : ''}
           <div style="display:flex;gap:6px;align-items:center;">
-            <button class="icon-btn" title="Emoji Gönder" onclick="window.ui.storyReplyEmojiOpen=!window.ui.storyReplyEmojiOpen;window.renderOverlays();">😊</button>
+            <button type="button" class="icon-btn" title="Emoji Gönder" onclick="event.stopPropagation();window.ui.storyReplyEmojiOpen=!window.ui.storyReplyEmojiOpen;window.renderOverlays();">😊</button>
             <input id="story-dm-reply-input" type="text" maxlength="500" value="${window.SENTINEL.escAttr(savedDraft)}"
               placeholder="Mesaj yaz (DM'e gider)..."
               onfocus="window.onStatusInputFocus()"
@@ -1010,14 +1137,9 @@ window.renderEnhancedStoryViewer = function(storyId) {
               oninput="window.ui.storyReplyDrafts['${st.id}']=this.value;"
               onkeydown="if(event.key==='Enter')window.sendStoryDmReply('${st.id}')"
               style="flex:1;padding:10px 13px;border-radius:99px;background:rgba(15,23,42,0.78);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:12.5px;" />
-            <button class="btn-primary" style="padding:9px 14px;border-radius:99px;font-size:12px;" onclick="window.sendStoryDmReply('${st.id}')">Gönder</button>
+            <button type="button" class="btn-primary" style="padding:9px 14px;border-radius:99px;font-size:12px;" onclick="event.stopPropagation();window.sendStoryDmReply('${st.id}')">Gönder</button>
           </div>
         ` : `<div style="text-align:center;font-size:11.5px;color:#e2e8f0;opacity:0.85;">${viewerCount} kişi görüntüledi • ${storyIdx + 1}/${grp.totalCount}</div>`}
-
-        <div class="grid-2" style="gap:8px;">
-          <button class="btn-secondary" ${!prevStoryId ? 'disabled' : ''} onclick="window.openStory('${prevStoryId || st.id}')">← Önceki</button>
-          <button class="btn-primary" onclick="${nextStoryId ? `window.openStory('${nextStoryId}')` : 'window.forceCloseStoryViewer(event)'}">${nextStoryId ? 'Sonraki →' : 'Kapat'}</button>
-        </div>
       </div>
       ${replyDiscardHtml}
     </div>`;

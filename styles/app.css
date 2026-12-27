@@ -2046,9 +2046,10 @@
   align-items: center;
   justify-content: center;
 }
-.story-ring.fresh { background: linear-gradient(135deg, #22e6ff, #a78bfa, #f472b6); }
-.story-ring.seen { background: rgba(255, 255, 255, 0.22); }
+.story-ring.fresh { background: linear-gradient(135deg, #22e6ff 0%, #a855f7 52%, #ec4899 100%); box-shadow: 0 0 10px rgba(168, 85, 247, 0.45); }
+.story-ring.seen { background: rgba(148, 163, 184, 0.34); box-shadow: none; }
 .story-ring.add-ring { background: rgba(34, 230, 255, 0.25); border: 1px dashed var(--accent-cyan); }
+@keyframes storyProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .story-add-badge {
   position: absolute;
   bottom: 0;

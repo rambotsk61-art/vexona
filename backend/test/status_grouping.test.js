@@ -31,11 +31,14 @@ function loadStudio() {
       saveState: () => {},
       showToast: () => {},
       vibrateTap: () => {},
+      renderUserAvatar: () => '<img />',
       esc: s => String(s || ''),
       SENTINEL: { escAttr: s => String(s || '') },
       VEXONA_ICONS: { close: 'X' },
     },
     document: { activeElement: null, getElementById: id => elements[id] || null, querySelector: () => null },
+    setTimeout: (fn) => { void fn; return 1; },
+    clearTimeout: () => {},
     Date, Math, JSON, Number, String, Array, Object, Boolean, Set, Map,
   };
   sandbox.globalThis = sandbox;
@@ -146,3 +149,44 @@ test('Frontend studio: instant emoji objects, independent delete, pinch clamp, 1
   w.forceCloseStoryViewer();
   assert.equal(getClosed(), cBefore + 1);
 });
+
+test('Story Viewer UX: no Önceki/Sonraki buttons, swipe-down closes, short swipe snaps back, old seen preserved on new story', () => {
+  const { w, getClosed } = loadStudio();
+  const rootMock = { style: { transition: '', transform: '', opacity: '' } };
+  const origDoc = w;
+  void origDoc;
+  const now = Date.now();
+  w.state.stories.push(
+    { id: 'v1', userId: 'u_a', text: 'İlk', createdAtMs: now + 100, expiresAtMs: now + 999999, seen: true },
+    { id: 'v2', userId: 'u_a', text: 'Yeni', createdAtMs: now + 200, expiresAtMs: now + 999999, seen: false },
+  );
+
+  // Old seen story stays seen=true while new story makes ring fresh (hasUnseen=true)
+  const g1 = w.getGroupedStoryUsers().find(g => g.userId === 'u_a');
+  assert.equal(g1.hasUnseen, true);
+  assert.equal(g1.firstUnseenId, 'v2');
+  assert.equal(w.state.stories.find(s => s.id === 'v1').seen, true);
+
+  // Rendered HTML has NO "← Önceki" / "Sonraki →" buttons
+  w.ui.modal = { type: 'story_viewer', payload: 'v2' };
+  const html = w.renderEnhancedStoryViewer('v2');
+  assert.ok(!html.includes('← Önceki'));
+  assert.ok(!html.includes('Sonraki →'));
+  assert.ok(html.includes('id="story-viewer-root"'));
+  assert.ok(html.includes('forceCloseStoryViewer(event)'));
+
+  // Swipe-down test via touch events
+  w.onStoryStageTouchStart({ touches: [{ clientX: 200, clientY: 100 }] });
+  w.onStoryStageTouchMove({ touches: [{ clientX: 202, clientY: 170 }], preventDefault() {} });
+  w.onStoryStageTouchEnd();
+  assert.equal(getClosed(), 0); // 70px < 110px threshold -> NOT closed
+
+  // Note: forceCloseStoryViewer has 160ms lock; fresh swipe >= 110px closes immediately
+  w.stopStoryAutoProgress();
+  w.onStoryStageTouchStart({ touches: [{ clientX: 200, clientY: 100 }] });
+  w.onStoryStageTouchMove({ touches: [{ clientX: 205, clientY: 260 }], preventDefault() {} });
+  w.onStoryStageTouchEnd();
+  assert.equal(getClosed(), 1);
+  void rootMock;
+});
+
