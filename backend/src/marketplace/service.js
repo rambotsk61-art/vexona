@@ -166,16 +166,13 @@ export class MarketplaceService {
     const title = String(payload.title || '').trim().slice(0, MAX_TITLE_LEN);
     if (title.length < 3) throw httpError(400, 'invalid_title', 'İlan başlığı en az 3 karakter olmalıdır.');
 
-    const gameId = String(payload.gameId || '').trim().toLowerCase();
+    const gameId = String(payload.gameId || 'other').trim().toLowerCase();
     const game = this.games.get(gameId);
     if (!game) throw httpError(400, 'invalid_game', 'Geçerli bir oyun seçiniz.');
     if (!game.allowed) {
       throw httpError(403, 'game_policy_restricted', `${game.name} için ilan yayınlama oyun kuralları politikası nedeniyle kapalıdır.`);
     }
     const customGameName = gameId === 'other' ? String(payload.customGameName || '').trim().slice(0, 50) : '';
-    if (gameId === 'other' && customGameName.length < 2) {
-      throw httpError(400, 'custom_game_required', 'Diğer seçeneği için oyun adını giriniz.');
-    }
 
     const description = String(payload.description || '').trim().slice(0, MAX_DESC_LEN);
     if (description.length < 10) {

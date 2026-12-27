@@ -718,9 +718,6 @@ window.mktGoStep = function(step) {
   window.mktFlushDraftSave('step_change');
   if (step === 3 && !d.editId) {
     if (String(d.title || '').trim().length < 3) { window.showToast('İlan başlığı en az 3 karakter olmalı.'); return; }
-    const g = _mktGameInfo(d.gameId);
-    if (!g.allowed) { window.showToast(`${g.name} için ilan yayınlama politikamız gereği kapalıdır.`); return; }
-    if (d.gameId === 'other' && String(d.customGameName || '').trim().length < 2) { window.showToast('Diğer seçeneği için oyun adını yazınız.'); return; }
     if (String(d.desc || '').trim().length < 10) { window.showToast('Açıklama en az 10 karakter olmalı.'); return; }
   }
   d.step = step;
@@ -941,14 +938,6 @@ window.renderMktCreateModal = function() {
           <label>İlan Başlığı <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.title || '').length}/80</span></label>
           <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: PUBG Mobile Sezon 4 Koleksiyonluk Hesap" oninput="window.ui.mkt.draft.title=this.value;window.mktScheduleDraftSave()" />
         </div>
-        <div class="field">
-          <label>Oyun Seçimi</label>
-          <select id="mkt-game" onchange="window.mktSyncDraftInputs();window.mktFlushDraftSave('game_change');window.renderOverlays()">
-            ${games.map(g => `<option value="${g.id}" ${d.gameId === g.id ? 'selected' : ''} ${!g.allowed ? 'disabled' : ''}>${g.icon} ${window.esc(g.name)}${!g.allowed ? ' (Kapalı)' : ''}</option>`).join('')}
-          </select>
-        </div>
-        ${d.gameId === 'other' ? `
-          <div class="field"><label>Oyun Adı</label><input id="mkt-custom-game" type="text" maxlength="50" value="${window.esc(d.customGameName)}" placeholder="Oyun adını yazınız..." oninput="window.ui.mkt.draft.customGameName=this.value;window.mktScheduleDraftSave()" /></div>` : ''}
         <div class="field">
           <label>Hashtag'ler (boşlukla ayır)</label>
           <input id="mkt-hashtags" type="text" value="${window.esc(d.hashtagsText)}" placeholder="#PUBGMobile #NadirSkinler #TH16" oninput="window.ui.mkt.draft.hashtagsText=this.value;window.mktScheduleDraftSave()" />
