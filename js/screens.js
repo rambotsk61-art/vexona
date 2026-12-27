@@ -489,7 +489,6 @@ window.renderStoreScreen = function() {
           const vq = typeof window.quoteVipPlan === 'function' ? window.quoteVipPlan() : { displayPrice: '200,00 ₺' };
           return `<button class="btn-gold" style="width:100%;" onclick="window.activateVIP()">${me.vip ? 'VIP Üyeliğin Aktif ✓' : `VIP Ol — ${window.esc(vq.displayPrice)} / Ay`}</button>`;
         })()}
-        <div style="font-size:10.5px;color:var(--text-secondary);width:100%;text-align:center;">💳 Gerçek para ile ödeme (Google Play Billing / Kart) • Loby Gold harcanmaz</div>
       </div>
     `}
   </div>`;
