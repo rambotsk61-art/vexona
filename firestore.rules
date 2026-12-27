@@ -1,0 +1,172 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - users/{userId}: uid (string, immutable, == userId), name (string <= 40), profileId (string <= 24, immutable),
+//   username (string <= 32), gender (string <= 16), bio (string <= 240), statusQuote (string <= 80),
+//   role (string: 'user' on create, immutable by client), lobyGold (number >= 0, server-only changes),
+//   aura (number >= 0, server-only changes), level (number >= 1, server-only changes), vip (bool, server-only changes),
+//   lastNameChangeMs (number >= 0), updatedAt (string <= 40).
+// - listings/{listingId}: id (string <= 64), sellerId (string == request.auth.uid on create, immutable),
+//   title (string 3..80), categoryId (string in ['5vs5','futbol','battle_royale','koy','other']),
+//   categoryName (string <= 40), description (string 10..5000), hashtags (list <= 15), photos (list <= 10),
+//   coverIndex (number 0..9), status (string in ['active','expired','unpublished','hidden','removed']),
+//   packageId (string <= 32), publishedAtMs (number), expiresAtMs (number).
+//   Explicitly NO price field allowed.
+// - drafts/{draftId}: id (string <= 64), userId (string == request.auth.uid on create, immutable),
+//   version (number >= 1), title (string <= 80), categoryId (string <= 32), hashtagsText (string <= 500),
+//   description (string <= 5000), coverIndex (number 0..9), packageId (string <= 32),
+//   termsAccepted (bool), step (number 1..3), updatedAtMs (number).
+//
+// Access Matrix:
+// - users/{userId}: get: authenticated; list: denied (use discovery backend); create: owner with safe defaults; update: owner (non-privileged fields only); delete: owner.
+// - listings/{listingId}: get, list: authenticated when status == 'active' or sellerId == request.auth.uid; create: authenticated (sellerId == uid); update/delete: sellerId owner only (cannot restore moderated hidden/removed).
+// - drafts/{draftId}: get, list, create, update, delete: strictly userId == request.auth.uid.
+// - All other paths: default deny.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'name'])
+        && hasOnlyAllowedFields([
+          'uid', 'profileId', 'name', 'username', 'gender', 'bio',
+          'statusQuote', 'role', 'lobyGold', 'aura', 'level', 'vip',
+          'lastNameChangeMs', 'updatedAt'
+        ])
+        && isValidString(data.uid, 1, 128)
+        && isValidString(data.name, 1, 40)
+        && (!('profileId' in data) || (data.profileId is string && data.profileId.size() <= 24 && data.profileId.matches("^[A-Z0-9-]+$")))
+        && (!('username' in data) || isValidString(data.username, 0, 32))
+        && (!('gender' in data) || data.gender in ['male', 'female', ''])
+        && (!('bio' in data) || isValidString(data.bio, 0, 240))
+        && (!('statusQuote' in data) || isValidString(data.statusQuote, 0, 80))
+        && (!('role' in data) || data.role in ['user', 'mod', 'admin'])
+        && (!('lobyGold' in data) || (data.lobyGold is number && data.lobyGold >= 0))
+        && (!('aura' in data) || (data.aura is number && data.aura >= 0))
+        && (!('level' in data) || (data.level is number && data.level >= 1))
+        && (!('vip' in data) || data.vip is bool)
+        && (!('lastNameChangeMs' in data) || (data.lastNameChangeMs is number && data.lastNameChangeMs >= 0))
+        && (!('updatedAt' in data) || isValidString(data.updatedAt, 0, 40));
+    }
+
+    function isValidListing(data) {
+      return hasRequiredFields(['sellerId', 'title', 'categoryId', 'status'])
+        && hasOnlyAllowedFields([
+          'id', 'sellerId', 'title', 'categoryId', 'categoryName',
+          'description', 'hashtags', 'photos', 'coverIndex', 'status',
+          'packageId', 'publishedAtMs', 'expiresAtMs'
+        ])
+        && !('price' in data)
+        && isValidString(data.sellerId, 1, 128)
+        && isValidString(data.title, 3, 80)
+        && data.categoryId in ['5vs5', 'futbol', 'battle_royale', 'koy', 'other']
+        && (!('categoryName' in data) || isValidString(data.categoryName, 0, 40))
+        && (!('description' in data) || isValidString(data.description, 10, 5000))
+        && (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 15))
+        && (!('photos' in data) || (data.photos is list && data.photos.size() <= 10))
+        && (!('coverIndex' in data) || (data.coverIndex is number && data.coverIndex >= 0 && data.coverIndex < 10))
+        && data.status in ['active', 'expired', 'unpublished', 'hidden', 'removed']
+        && (!('packageId' in data) || isValidString(data.packageId, 1, 32))
+        && (!('publishedAtMs' in data) || data.publishedAtMs is number)
+        && (!('expiresAtMs' in data) || data.expiresAtMs is number);
+    }
+
+    function isValidDraft(data) {
+      return hasRequiredFields(['userId', 'version'])
+        && hasOnlyAllowedFields([
+          'id', 'userId', 'version', 'title', 'categoryId',
+          'hashtagsText', 'description', 'coverIndex', 'packageId',
+          'termsAccepted', 'step', 'updatedAtMs'
+        ])
+        && isValidString(data.userId, 1, 128)
+        && data.version is number && data.version >= 1
+        && (!('id' in data) || isValidString(data.id, 1, 64))
+        && (!('title' in data) || isValidString(data.title, 0, 80))
+        && (!('categoryId' in data) || isValidString(data.categoryId, 0, 32))
+        && (!('hashtagsText' in data) || isValidString(data.hashtagsText, 0, 500))
+        && (!('description' in data) || isValidString(data.description, 0, 5000))
+        && (!('coverIndex' in data) || (data.coverIndex is number && data.coverIndex >= 0 && data.coverIndex < 10))
+        && (!('packageId' in data) || isValidString(data.packageId, 0, 32))
+        && (!('termsAccepted' in data) || data.termsAccepted is bool)
+        && (!('step' in data) || (data.step is number && data.step >= 1 && data.step <= 3))
+        && (!('updatedAtMs' in data) || data.updatedAtMs is number);
+    }
+
+    match /users/{userId} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidUser(request.resource.data)
+        && request.resource.data.uid == userId
+        && request.resource.data.get('role', 'user') == 'user'
+        && request.resource.data.get('lobyGold', 0) == 0
+        && request.resource.data.get('vip', false) == false
+        && request.resource.data.get('aura', 0) == 0
+        && request.resource.data.get('level', 1) == 1;
+      allow update: if isOwner(userId)
+        && isValidUser(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'profileId', 'role', 'lobyGold', 'vip', 'aura', 'level']);
+      allow delete: if isOwner(userId);
+    }
+
+    match /listings/{listingId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.status == 'active' || resource.data.sellerId == request.auth.uid);
+      allow create: if isAuthenticated()
+        && isValidListing(request.resource.data)
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.status == 'active';
+      allow update: if isAuthenticated()
+        && isValidListing(request.resource.data)
+        && resource.data.sellerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['sellerId', 'id', 'publishedAtMs', 'expiresAtMs', 'packageId'])
+        && !(resource.data.status in ['hidden', 'removed'])
+        && request.resource.data.status in ['active', 'unpublished'];
+      allow delete: if isAuthenticated()
+        && resource.data.sellerId == request.auth.uid;
+    }
+
+    match /drafts/{draftId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && isValidDraft(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.version == 1;
+      allow update: if isAuthenticated()
+        && isValidDraft(request.resource.data)
+        && resource.data.userId == request.auth.uid
+        && areImmutableFieldsUnchanged(['userId', 'id'])
+        && request.resource.data.version >= resource.data.version;
+      allow delete: if isAuthenticated()
+        && resource.data.userId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "LOBIYOGO user profile owned by Firebase Auth uid.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "profileId": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9-]+$" },
+        "name": { "type": "string", "maxLength": 40 },
+        "username": { "type": "string", "maxLength": 32 },
+        "gender": { "type": "string", "maxLength": 16 },
+        "bio": { "type": "string", "maxLength": 240 },
+        "statusQuote": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "maxLength": 16 },
+        "lobyGold": { "type": "number" },
+        "aura": { "type": "number" },
+        "level": { "type": "number" },
+        "vip": { "type": "boolean" },
+        "lastNameChangeMs": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "name"]
+    },
+    "MarketplaceListing": {
+      "title": "Marketplace Listing",
+      "description": "Sahibinden-style game account classified listing (no sale price field).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 80 },
+        "categoryId": { "type": "string", "maxLength": 32 },
+        "categoryName": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "hashtags": { "type": "array" },
+        "photos": { "type": "array" },
+        "coverIndex": { "type": "number" },
+        "status": { "type": "string", "maxLength": 24 },
+        "packageId": { "type": "string", "maxLength": 32 },
+        "publishedAtMs": { "type": "number" },
+        "expiresAtMs": { "type": "number" }
+      },
+      "required": ["sellerId", "title", "categoryId", "status"]
+    },
+    "MarketplaceDraft": {
+      "title": "Marketplace Draft",
+      "description": "Private auto-saved listing draft owned by a single user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "version": { "type": "number" },
+        "title": { "type": "string", "maxLength": 80 },
+        "categoryId": { "type": "string", "maxLength": 32 },
+        "hashtagsText": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "coverIndex": { "type": "number" },
+        "packageId": { "type": "string", "maxLength": 32 },
+        "termsAccepted": { "type": "boolean" },
+        "step": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["userId", "version"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Per-user profile document; owner read/write, safe non-privileged self updates."
+    },
+    "/listings/{listingId}": {
+      "schema": "MarketplaceListing",
+      "description": "Marketplace classified listings; readable when active, writable only by sellerId."
+    },
+    "/drafts/{draftId}": {
+      "schema": "MarketplaceDraft",
+      "description": "Private listing drafts; readable/writable strictly by userId owner."
+    }
+  }
+}

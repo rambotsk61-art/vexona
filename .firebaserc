@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "jumping-parity-4tpdm",
+    "production": "jumping-parity-4tpdm"
+  }
+}

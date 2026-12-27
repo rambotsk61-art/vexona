@@ -1188,6 +1188,7 @@ window.renderAuthOverlay = function() {
         <span>18 yaşında veya büyüğüm; <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; UGC</a>, <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">Gizlilik Politikası</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> standartlarını kabul ediyorum.</span>
       </label>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.completeAuth()">Giriş Yap & Keşfet</button>
+      <button class="btn-secondary" style="width:100%;padding:11px;margin-top:4px;" onclick="window.LOBI_FIREBASE && window.LOBI_FIREBASE.signInWithGoogle()">🔐 Google ile Giriş Yap (Firebase)</button>
     </div>
   </div>`;
 };

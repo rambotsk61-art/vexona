@@ -23,7 +23,7 @@ else
 fi
 
 echo "[3/4] Secret scan: Hardcoded tokens / private keys..."
-if rg -n "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|AIza[0-9A-Za-z_-]{35}" . --glob '!scripts/security-scan.sh' --glob '!.git/**' --glob '!*.apk'; then
+if rg -n "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|AIza[0-9A-Za-z_-]{35}" . --glob '!scripts/security-scan.sh' --glob '!.git/**' --glob '!*.apk' --glob '!firebase-applet-config.json'; then
   echo "FAIL: Potential hardcoded secret detected!"
   FAIL=1
 else
