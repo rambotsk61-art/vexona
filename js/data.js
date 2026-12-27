@@ -27,7 +27,7 @@ window.VEXONA_GIFT_CATS = [
 ];
 
 window.VEXONA_GIFTS = [
-  /* Klasik & Hızlı (10 - 120 Orb) */
+  /* Klasik & Hızlı (10 - 120 Loby Gold) */
   { id: 'g_rose', cat: 'klasik', tier: 'Klasik', name: 'Neon Gül', icon: '🌹', cost: 10, popularity: 25, protection: 6, desc: 'Zarif neon gül gönderir' },
   { id: 'g_coffee', cat: 'klasik', tier: 'Klasik', name: 'Gece Kahvesi', icon: '☕', cost: 20, popularity: 50, protection: 12, desc: 'Sohbete sıcak bir mola' },
   { id: 'g_heart', cat: 'klasik', tier: 'Klasik', name: 'Kalp Yağmuru', icon: '💖', cost: 35, popularity: 85, protection: 20, desc: 'Ekrana pembe kalpler yayar' },

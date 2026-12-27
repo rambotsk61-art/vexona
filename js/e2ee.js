@@ -98,7 +98,7 @@ window.VEXONA_E2EE = (function() {
   async function runSelfTest() {
     const alice = await generateDeviceIdentity();
     const bob = await generateDeviceIdentity();
-    const sample = 'VEXONA E2EE doğrulama mesajı';
+    const sample = 'LOBIYOGO E2EE doğrulama mesajı';
     const env = await encryptMessage(sample, alice.privateKey, bob.publicKey, 'self-test');
     const decrypted = await decryptMessage(env, bob.privateKey, alice.publicKey);
     if (decrypted !== sample) throw new Error('E2EE çözümleme uyuşmazlığı');

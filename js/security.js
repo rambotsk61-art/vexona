@@ -233,7 +233,7 @@ window.SENTINEL = (function() {
         privacyHideOnline: false,
         sessions: [
           { id: 'sess_cur', device: 'Mevcut Tarayıcı (Web)', location: 'İstanbul, TR', lastActive: 'Şimdi', current: true, trusted: true },
-          { id: 'sess_mob', device: 'VEXONA Mobil (Demo)', location: 'Ankara, TR', lastActive: '2 saat önce', current: false, trusted: true }
+          { id: 'sess_mob', device: 'LOBIYOGO Mobil (Demo)', location: 'Ankara, TR', lastActive: '2 saat önce', current: false, trusted: true }
         ],
         events: [
           {

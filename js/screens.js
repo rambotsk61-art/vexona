@@ -399,67 +399,7 @@ window.renderFeedScreen = function() {
   </div>`;
 };
 
-/* Reusable Classified Board (Sahibinden-style Game Exchange) */
-window.renderExchangeBoard = function() {
-  const me = window.getMe();
-  const ef = window.ui.exchangeFilter || 'Tümü';
-  const exCats = ['Tümü', ...new Set((window.state.exchangeListings || []).map(x => x.category))];
-  const list = ef === 'Tümü' ? (window.state.exchangeListings || []) : (window.state.exchangeListings || []).filter(x => x.category === ef);
-
-  return `
-    <div style="display:flex;flex-direction:column;gap:11px;">
-      <div class="exchange-disclaimer">
-        📢 <b>Yalnızca İlan Panosu:</b> LOBIYOGO bu ilanlarda ödeme, escrow, transfer veya aracılık yapmaz. Beğendiğin hesabın sahibiyle <b>Arkadaş Ekle</b> / <b>DM'den Yaz</b> üzerinden kendi aranızda anlaşabilirsiniz.
-      </div>
-      <div class="pill-tabs" style="margin-bottom:0;">
-        ${exCats.map(c => `<button class="pill-tab ${ef === c ? 'active' : ''}" onclick="window.setExchangeFilter('${window.SENTINEL.escAttr(c)}')">${window.esc(c)}</button>`).join('')}
-      </div>
-      <button class="btn-primary" style="width:100%;padding:11px;" onclick="window.openModal('new_listing')">+ Yeni İlan Ver (En fazla 4 Fotoğraf)</button>
-      <div style="display:flex;flex-direction:column;gap:12px;">
-        ${list.map(ex => {
-          const seller = window.getUser(ex.sellerId);
-          const isMe = seller.id === me.id;
-          const isFriend = (me.followingIds || []).includes(seller.id);
-          const imgs = Array.isArray(ex.images) && ex.images.length
-            ? ex.images.slice(0, 4)
-            : (ex.img ? [ex.img] : []);
-          const safeImgs = imgs.filter(src => typeof src === 'string' && (/^assets\//.test(src) || /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(src)));
-          return `<article class="listing-card">
-            ${safeImgs.length ? `
-              <div class="listing-photo-grid ${safeImgs.length === 1 ? 'single' : 'multi'}">
-                ${safeImgs.map(src => `<img src="${src}" alt="${window.esc(ex.title)}" loading="lazy" />`).join('')}
-                <span class="room-live-tag" style="background:rgba(16,185,129,0.92);">📷 ${safeImgs.length}/4 Foto</span>
-                <span class="room-count-tag">${window.esc(ex.category)}</span>
-              </div>` : ''}
-            <div class="room-card-body" style="gap:8px;">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
-                <div class="room-title" style="font-size:14px;">${window.esc(ex.title)}</div>
-                <span style="font-family:var(--font-display);font-size:15.5px;font-weight:800;color:#fde68a;white-space:nowrap;">${window.esc(ex.price)}</span>
-              </div>
-              <div style="font-size:11.5px;color:var(--text-secondary);line-height:1.4;">${window.esc(ex.desc)}</div>
-              <div class="listing-seller-row">
-                <button class="list-card-left" style="background:transparent;padding:0;min-width:0;text-align:left;" onclick="window.openUserProfileModal('${seller.id}')">
-                  ${window.renderUserAvatar(seller, 32, true)}
-                  <div style="min-width:0;">
-                    <div style="font-size:12px;font-weight:700;color:#fff;">${window.esc(seller.name)}</div>
-                    <div style="font-size:10px;color:var(--accent-cyan);">ID: ${window.esc(seller.profileId || 'VX-100100')}</div>
-                  </div>
-                </button>
-                <div style="display:flex;gap:5px;flex-shrink:0;">
-                  <button class="btn-secondary" style="padding:5px 7px;font-size:11px;" onclick="window.toggleFavListing('${ex.id}')" title="Favori">${ex.fav ? '★' : '☆'}</button>
-                </div>
-              </div>
-              ${!isMe ? `
-                <div class="grid-2" style="gap:7px;">
-                  <button class="${isFriend ? 'btn-secondary' : 'btn-primary'}" style="padding:8px;font-size:11.5px;" onclick="window.toggleFollow('${seller.id}')">${isFriend ? '✓ Arkadaş' : '➕ Arkadaş Ekle'}</button>
-                  <button class="btn-gold" style="padding:8px;font-size:11.5px;" onclick="window.openDirectChat('${seller.id}')">💬 DM'den Yaz</button>
-                </div>` : `<div class="badge-pill emerald" style="align-self:flex-start;">Senin İlanın</div>`}
-            </div>
-          </article>`;
-        }).join('') || `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Bu kategoride henüz ilan yok.</span></div>`}
-      </div>
-    </div>`;
-};
+/* Legacy renderExchangeBoard moved to js/marketplace.js (renderMarketplaceBoard) */
 
 /* 4. STORE SCREEN */
 window.renderStoreScreen = function() {
