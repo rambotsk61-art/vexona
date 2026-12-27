@@ -2360,6 +2360,12 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, socialSvc.viewStatus({ viewerId: auth.user.id, statusId: decodeURIComponent(mStatusView[1]) }));
       }
 
+      if (req.method === 'GET' && p === '/api/v1/social/stories/grouped') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { groups: socialSvc.getGroupedStoriesFeed({ viewerId: auth.user.id }) });
+      }
+
       const mStoryReact = p.match(/^\/api\/v1\/social\/stories\/([^/]+)\/react$/);
       if (req.method === 'POST' && mStoryReact) {
         const auth = authenticate(req);

@@ -1,6 +1,11 @@
-/* LOBIYOGO — Gelişmiş Durum / Hikâye Stüdyosu (Fotoğraf & Yazı Tabanlı — Video Yok)
- * Geri Tuşu, Klavye, Emoji Paneli ve Kaydedilmemiş İlerleme Koruma Sistemi dahil.
+/* LOBIYOGO — Gelişmiş Durum (Story) & Profil Halkası Stüdyosu (Fotoğraf & Yazı Tabanlı — Video Yok)
+ * Kural: Bir kullanıcı = Bir profil fotoğrafı = Bir durum halkası = Birden fazla aktif durum (max 10).
+ * Bağımsız sürüklenebilir/iki parmakla ölçeklenebilir emoji & yazı nesneleri + X kapatma + geri tuşu/klavye koruması.
  */
+
+window.MAX_ACTIVE_STORIES_PER_USER = 10;
+window.STATUS_OBJ_MIN_SCALE = 0.5;
+window.STATUS_OBJ_MAX_SCALE = 2.6;
 
 window.STATUS_BG_PRESETS = [
   { id: 'violet', label: 'Mor Neon', css: 'linear-gradient(155deg,#7c3aed 0%,#1e1b4b 70%,#090d1f 100%)', color: '#7c3aed' },
@@ -22,21 +27,145 @@ window.STATUS_QUICK_EMOJIS = ['🔥', '💜', '😂', '👏', '❤️', '😮'];
 window.STATUS_COMPOSER_EMOJIS = ['🔥', '❤️', '😂', '✨', '🎮', '⚽', '😍', '🙌', '🥳', '😎', '🌙', '💫', '🎧', '🤝', '💯', '🤩'];
 window.STATUS_TTL_MS = 24 * 60 * 60 * 1000;
 
+/* ─── Core Grouping: 1 User = 1 Avatar = 1 Ring = Many Active Stories (Max 10) ─── */
+window.isStoryExpired = function(st) {
+  return Boolean(st && st.expiresAtMs && Date.now() >= st.expiresAtMs);
+};
+
+window.getActiveStoriesForUser = function(userId) {
+  const seenIds = new Set();
+  const list = [];
+  for (const st of (window.state?.stories || [])) {
+    if (!st || st.userId !== userId) continue;
+    if (window.isStoryExpired(st)) continue;
+    if (seenIds.has(st.id)) continue;
+    if (typeof window.canViewerSeeLocalItem === 'function') {
+      if (!window.canViewerSeeLocalItem(st.userId, st.visibility || 'followers', 'story')) continue;
+    } else if ((window.state?.blockedUsers || []).includes(st.userId)) {
+      continue;
+    }
+    seenIds.add(st.id);
+    list.push(st);
+  }
+  list.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+  return list;
+};
+
+window.getGroupedStoryUsers = function() {
+  const me = window.getMe ? window.getMe() : null;
+  const byUser = new Map();
+  const seenIds = new Set();
+  for (const st of (window.state?.stories || [])) {
+    if (!st || !st.userId || window.isStoryExpired(st)) continue;
+    if (seenIds.has(st.id)) continue;
+    if (typeof window.canViewerSeeLocalItem === 'function') {
+      if (!window.canViewerSeeLocalItem(st.userId, st.visibility || 'followers', 'story')) continue;
+    } else if ((window.state?.blockedUsers || []).includes(st.userId)) {
+      continue;
+    }
+    seenIds.add(st.id);
+    if (!byUser.has(st.userId)) byUser.set(st.userId, []);
+    byUser.get(st.userId).push(st);
+  }
+
+  const groups = [];
+  for (const [userId, rawItems] of byUser.entries()) {
+    const items = [...rawItems].sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+    const hasUnseen = items.some(s => !s.seen);
+    const firstUnseen = items.find(s => !s.seen) || items[0];
+    groups.push({
+      userId,
+      stories: items,
+      totalCount: items.length,
+      hasUnseen,
+      allSeen: !hasUnseen,
+      firstUnseenId: firstUnseen.id,
+      latestAtMs: items[items.length - 1].createdAtMs || 0,
+    });
+  }
+
+  groups.sort((a, b) => {
+    if (me && a.userId === me.id && b.userId !== me.id) return -1;
+    if (me && b.userId === me.id && a.userId !== me.id) return 1;
+    if (a.hasUnseen !== b.hasUnseen) return a.hasUnseen ? -1 : 1;
+    return b.latestAtMs - a.latestAtMs;
+  });
+  return groups;
+};
+
+/* ─── Profile Photo Tap Chooser ("Ne görüntülemek istiyorsunuz?") ─── */
+window.onProfileAvatarTap = function(userId) {
+  const active = window.getActiveStoriesForUser(userId);
+  if (active.length === 0) {
+    // No active stories -> open profile photo directly (no unnecessary chooser!)
+    window.ui.lightboxUserId = userId;
+    window.openModal('photo_lightbox');
+    return;
+  }
+  window.ui.avatarChoiceUserId = userId;
+  window.openModal('avatar_choice');
+};
+
+window.renderAvatarChoiceModal = function() {
+  const uid = window.ui.avatarChoiceUserId;
+  const u = window.getUser(uid);
+  const me = window.getMe();
+  const isMe = u && me && u.id === me.id;
+  const stories = u ? window.getActiveStoriesForUser(u.id) : [];
+  if (!u) return '';
+  const firstId = (stories.find(s => !s.seen) || stories[0])?.id || '';
+  return `
+    <div class="sheet-header">
+      <div class="sheet-title">Ne görüntülemek istiyorsunuz?</div>
+      <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;padding:6px 0;">
+      ${window.renderUserAvatar(u, 46, false)}
+      <div>
+        <div style="font-weight:700;font-size:14px;color:#fff;">${window.esc(u.name)}</div>
+        <div style="font-size:11.5px;color:#38bdf8;">${stories.length} aktif durum</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn-secondary" style="width:100%;padding:12px;font-size:13px;justify-content:center;" onclick="window.ui.lightboxUserId='${u.id}';window.openModal('photo_lightbox')">🖼️ Profil Fotoğrafını Görüntüle</button>
+      <button class="btn-primary" style="width:100%;padding:12px;font-size:13px;justify-content:center;" onclick="window.openStory('${firstId}')">✨ Durumlarını Görüntüle (${stories.length})</button>
+      ${isMe ? `
+        <button class="btn-gold" style="width:100%;padding:10px;font-size:12.5px;justify-content:center;" onclick="window.openNewStatusStudio('photo')">+ Yeni Durum Paylaş</button>
+      ` : ''}
+    </div>`;
+};
+
+window.renderPhotoLightboxModal = function() {
+  const uid = window.ui.lightboxUserId;
+  const u = window.getUser(uid);
+  if (!u) return '';
+  return `
+    <div class="lb-fullscreen" role="dialog" aria-modal="true" aria-label="Profil Fotoğrafı" style="background:rgba(2,6,23,0.96);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:16px;">
+      <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()" style="position:absolute;top:16px;right:16px;z-index:20;">${window.VEXONA_ICONS.close}</button>
+      ${window.renderUserAvatar(u, 220, true)}
+      <div style="text-align:center;">
+        <div style="font-size:18px;font-weight:800;color:#fff;">${window.esc(u.name)}</div>
+        <div style="font-size:12.5px;color:#38bdf8;">${window.esc(u.username || '')}</div>
+      </div>
+    </div>`;
+};
+
+/* ─── Draft & Independent Canvas Objects (Instant Emoji + Multi-Text + Drag + Pinch) ─── */
 function _defaultDraft(mode = 'photo') {
   return {
-    mode, // 'photo' | 'text'
+    mode,
     img: '',
-    crop: 'cover', // 'cover' | 'square' | 'contain'
+    crop: 'cover',
     zoom: 1,
     rotate: 0,
     text: '',
     textColor: '#ffffff',
     fontSize: 22,
     fontStyle: 'display',
-    textX: 50,
-    textY: 50,
+    textAlign: 'center',
     bgId: 'violet',
-    emojis: [], // applied individual emoji chips (removable one-by-one without touching text/photo)
+    overlays: [], // [{ id, type: 'emoji'|'text', content, x, y, scale, color, fontSize, fontStyle, align }]
+    selectedOverlayId: null,
   };
 }
 
@@ -48,8 +177,7 @@ function _ensureStatusUiFlags() {
   window.ui = window.ui || {};
   if (typeof window.ui.statusKeyboardOpen !== 'boolean') window.ui.statusKeyboardOpen = false;
   if (typeof window.ui.statusEmojiOpen !== 'boolean') window.ui.statusEmojiOpen = false;
-  if (!Array.isArray(window.ui.statusPendingEmojis)) window.ui.statusPendingEmojis = [];
-  if (typeof window.ui.statusEditSubpanel === 'undefined') window.ui.statusEditSubpanel = null; // null | 'photo_edit' | 'style'
+  if (typeof window.ui.statusEditSubpanel === 'undefined') window.ui.statusEditSubpanel = null;
   if (typeof window.ui.statusDiscardConfirm !== 'boolean') window.ui.statusDiscardConfirm = false;
   if (typeof window.ui.statusPublishing !== 'boolean') window.ui.statusPublishing = false;
   if (!window.ui.storyReplyDrafts || typeof window.ui.storyReplyDrafts !== 'object') window.ui.storyReplyDrafts = {};
@@ -64,7 +192,7 @@ window.ensureStatusDraft = function() {
     window.ui.statusUndo = [];
     window.ui.statusRedo = [];
   }
-  if (!Array.isArray(window.ui.statusDraft.emojis)) window.ui.statusDraft.emojis = [];
+  if (!Array.isArray(window.ui.statusDraft.overlays)) window.ui.statusDraft.overlays = [];
   return window.ui.statusDraft;
 };
 
@@ -98,7 +226,6 @@ window.resetStatusComposerState = function() {
   window.ui.statusRedo = [];
   window.ui.statusKeyboardOpen = false;
   window.ui.statusEmojiOpen = false;
-  window.ui.statusPendingEmojis = [];
   window.ui.statusEditSubpanel = null;
   window.ui.statusDiscardConfirm = false;
   window.ui.statusPublishing = false;
@@ -112,20 +239,16 @@ window.hasUnsavedStatusChanges = function() {
   const liveText = txtEl ? txtEl.value : (d.text || '');
   if (liveText.trim().length > 0) return true;
   if (d.img && d.img.length > 0) return true;
-  if ((d.emojis || []).length > 0) return true;
-  if ((window.ui.statusPendingEmojis || []).length > 0) return true;
+  if ((d.overlays || []).length > 0) return true;
   if (d.zoom !== 1 || d.rotate !== 0 || d.crop !== 'cover') return true;
-  if (d.textColor !== '#ffffff' || d.fontSize !== 22 || d.fontStyle !== 'display') return true;
-  if (d.bgId !== 'violet' || d.textX !== 50 || d.textY !== 50) return true;
+  if (d.bgId !== 'violet') return true;
   return false;
 };
 
 function _hideActiveKeyboard() {
   try {
     const ae = document.activeElement;
-    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
-      ae.blur();
-    }
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) ae.blur();
   } catch (e) {}
   try {
     if (window.VexonaNative && typeof window.VexonaNative.hideKeyboard === 'function') {
@@ -134,139 +257,247 @@ function _hideActiveKeyboard() {
   } catch (e) {}
 }
 
-window.onStatusInputFocus = function() {
-  _ensureStatusUiFlags();
-  window.ui.statusKeyboardOpen = true;
+window.onStatusInputFocus = function() { _ensureStatusUiFlags(); window.ui.statusKeyboardOpen = true; };
+window.onStatusInputBlur = function() { _ensureStatusUiFlags(); window.ui.statusKeyboardOpen = false; };
+
+/* ─── Instant Emoji & Independent Text Objects ─── */
+window.addEmojiOverlayInstant = function(em) {
+  window.pushStatusHistory();
+  const d = window.ensureStatusDraft();
+  const count = (d.overlays || []).length;
+  const offset = (count % 5) * 6 - 12;
+  const obj = {
+    id: 'ov_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    type: 'emoji',
+    content: em,
+    x: Math.max(15, Math.min(85, 50 + offset)),
+    y: Math.max(18, Math.min(82, 48 + (count % 3) * 7 - 7)),
+    scale: 1,
+    fontSize: 40,
+  };
+  d.overlays.push(obj);
+  d.selectedOverlayId = obj.id;
+  window.renderOverlays();
 };
 
-window.onStatusInputBlur = function() {
-  _ensureStatusUiFlags();
+window.addTextOverlayObject = function() {
+  const txtEl = document.getElementById('status-text-input');
+  const d = window.ensureStatusDraft();
+  const content = (txtEl ? txtEl.value : d.text || '').trim().slice(0, 120);
+  if (!content) {
+    window.showToast('Önce eklemek istediğin yazıyı yaz.');
+    return;
+  }
+  window.pushStatusHistory();
+  const count = (d.overlays || []).length;
+  const obj = {
+    id: 'ov_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    type: 'text',
+    content,
+    x: 50,
+    y: Math.max(18, Math.min(82, 30 + (count % 4) * 14)),
+    scale: 1,
+    color: d.textColor,
+    fontSize: d.fontSize,
+    fontStyle: d.fontStyle,
+    align: d.textAlign || 'center',
+  };
+  d.overlays.push(obj);
+  d.selectedOverlayId = obj.id;
+  d.text = '';
+  if (txtEl) txtEl.value = '';
+  _hideActiveKeyboard();
   window.ui.statusKeyboardOpen = false;
+  window.renderOverlays();
 };
 
-/**
- * Centralized Back Button Priority for Status Composer (`new_story`) & Status Viewer (`story_viewer`).
- * Returns 'handled' when consumed, or null if caller should run normal back navigation.
- */
+window.selectStatusOverlay = function(id, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const d = window.ensureStatusDraft();
+  d.selectedOverlayId = id;
+  window.renderOverlays();
+};
+
+window.deleteStatusOverlay = function(id, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  window.pushStatusHistory();
+  const d = window.ensureStatusDraft();
+  d.overlays = (d.overlays || []).filter(o => o.id !== id);
+  if (d.selectedOverlayId === id) d.selectedOverlayId = null;
+  window.renderOverlays();
+};
+
+window.scaleSelectedOverlay = function(delta) {
+  const d = window.ensureStatusDraft();
+  const obj = (d.overlays || []).find(o => o.id === d.selectedOverlayId);
+  if (!obj) return;
+  obj.scale = Math.max(window.STATUS_OBJ_MIN_SCALE, Math.min(window.STATUS_OBJ_MAX_SCALE, Number(((obj.scale || 1) + delta).toFixed(2))));
+  const el = document.querySelector(`[data-ov-id="${obj.id}"]`);
+  if (el) el.style.transform = `translate(-50%,-50%) scale(${obj.scale})`;
+};
+
+/* ─── Conflict-free Drag + Two-Finger Pinch Zoom ─── */
+const _gesture = { activeId: null, startDist: 0, startScale: 1, dragging: false };
+
+function _touchDist(t1, t2) {
+  const dx = t1.clientX - t2.clientX;
+  const dy = t1.clientY - t2.clientY;
+  return Math.hypot(dx, dy);
+}
+
+window.onOverlayTouchStart = function(id, ev) {
+  const d = window.ensureStatusDraft();
+  if (d.selectedOverlayId !== id) d.selectedOverlayId = id;
+  _gesture.activeId = id;
+  if (ev.touches && ev.touches.length === 2) {
+    _gesture.dragging = false;
+    _gesture.startDist = _touchDist(ev.touches[0], ev.touches[1]);
+    const obj = (d.overlays || []).find(o => o.id === id);
+    _gesture.startScale = obj?.scale || 1;
+  } else {
+    _gesture.dragging = true;
+    _gesture.startDist = 0;
+  }
+};
+
+window.onStatusCanvasTouchMove = function(ev) {
+  const d = window.ensureStatusDraft();
+  const box = document.getElementById('status-preview-box');
+  if (!box) return;
+  const id = _gesture.activeId || d.selectedOverlayId;
+  const obj = (d.overlays || []).find(o => o.id === id);
+  if (!obj) return;
+
+  if (ev.touches && ev.touches.length === 2 && _gesture.startDist > 0) {
+    if (ev.preventDefault) ev.preventDefault();
+    const curDist = _touchDist(ev.touches[0], ev.touches[1]);
+    const ratio = curDist / _gesture.startDist;
+    const clamped = Math.max(window.STATUS_OBJ_MIN_SCALE, Math.min(window.STATUS_OBJ_MAX_SCALE, _gesture.startScale * ratio));
+    obj.scale = Number(clamped.toFixed(2));
+    const el = document.querySelector(`[data-ov-id="${obj.id}"]`);
+    if (el) el.style.transform = `translate(-50%,-50%) scale(${obj.scale})`;
+    return;
+  }
+
+  if (_gesture.dragging && ev.touches && ev.touches.length === 1) {
+    if (ev.preventDefault) ev.preventDefault();
+    const rect = box.getBoundingClientRect();
+    obj.x = Math.max(8, Math.min(92, Math.round(((ev.touches[0].clientX - rect.left) / rect.width) * 100)));
+    obj.y = Math.max(10, Math.min(90, Math.round(((ev.touches[0].clientY - rect.top) / rect.height) * 100)));
+    const el = document.querySelector(`[data-ov-id="${obj.id}"]`);
+    if (el) { el.style.left = obj.x + '%'; el.style.top = obj.y + '%'; }
+  }
+};
+
+window.onStatusCanvasTouchEnd = function() {
+  _gesture.dragging = false;
+  _gesture.startDist = 0;
+};
+
+window.onStatusCanvasPointerMove = function(ev) {
+  if (ev.buttons !== 1) return;
+  const d = window.ensureStatusDraft();
+  const box = document.getElementById('status-preview-box');
+  if (!box || !d.selectedOverlayId) return;
+  const obj = (d.overlays || []).find(o => o.id === d.selectedOverlayId);
+  if (!obj) return;
+  const rect = box.getBoundingClientRect();
+  obj.x = Math.max(8, Math.min(92, Math.round(((ev.clientX - rect.left) / rect.width) * 100)));
+  obj.y = Math.max(10, Math.min(90, Math.round(((ev.clientY - rect.top) / rect.height) * 100)));
+  const el = document.querySelector(`[data-ov-id="${obj.id}"]`);
+  if (el) { el.style.left = obj.x + '%'; el.style.top = obj.y + '%'; }
+};
+
+/* ─── Back Button Priority (Keyboard -> Emoji Panel -> Subpanel -> Discard Dialog) ─── */
 window.handleStatusBackNavigation = function() {
   _ensureStatusUiFlags();
   const modal = window.ui?.modal;
   if (!modal) return null;
 
-  /* ── 1) STATUS COMPOSER (`new_story`) ── */
   if (modal.type === 'new_story') {
-    // Sync any live typed text first so it is never lost
     const txtEl = document.getElementById('status-text-input');
-    if (txtEl && window.ui.statusDraft) {
-      window.ui.statusDraft.text = txtEl.value;
-    }
-
-    // 1.1 Block accidental back during active publish
+    if (txtEl && window.ui.statusDraft) window.ui.statusDraft.text = txtEl.value;
     if (window.ui.statusPublishing) {
       window.showToast('Durumunuz paylaşılıyor, lütfen bekleyin...');
       return 'handled';
     }
-    // 1.2 If discard confirmation dialog is open, treat Back as "Düzenlemeye Devam Et"
     if (window.ui.statusDiscardConfirm) {
       window.ui.statusDiscardConfirm = false;
       window.renderOverlays();
       return 'handled';
     }
-    // 1.3 Close soft keyboard FIRST without losing text or leaving screen
     const ae = document.activeElement;
-    const inputFocused = ae && ae.id === 'status-text-input';
-    if (window.ui.statusKeyboardOpen || inputFocused) {
+    if (window.ui.statusKeyboardOpen || (ae && ae.id === 'status-text-input')) {
       _hideActiveKeyboard();
       window.ui.statusKeyboardOpen = false;
       return 'handled';
     }
-    // 1.4 If emoji panel has unapplied emojis OR is open -> clear pending & close panel first
     if (window.ui.statusEmojiOpen) {
-      if ((window.ui.statusPendingEmojis || []).length > 0) {
-        window.ui.statusPendingEmojis = [];
-      }
       window.ui.statusEmojiOpen = false;
       window.renderOverlays();
       return 'handled';
     }
-    // 1.5 Close any active edit sub-panel (crop/zoom/rotate OR style) before leaving
     if (window.ui.statusEditSubpanel) {
       window.ui.statusEditSubpanel = null;
       window.renderOverlays();
       return 'handled';
     }
-    // 1.6 If user has unsaved changes -> ALWAYS ask for confirmation!
     if (window.hasUnsavedStatusChanges()) {
       window.ui.statusDiscardConfirm = true;
       window.renderOverlays();
       return 'handled';
     }
-    // 1.7 Clean/untouched state -> close immediately with no unnecessary prompt
     window.resetStatusComposerState();
     window.closeModal();
     return 'handled';
   }
 
-  /* ── 2) STATUS VIEWER (`story_viewer`) ── */
   if (modal.type === 'story_viewer') {
     const storyId = modal.payload;
     const inp = document.getElementById('story-dm-reply-input');
-    if (inp && storyId) {
-      window.ui.storyReplyDrafts[storyId] = inp.value;
-    }
-
-    // 2.1 Discard-reply confirmation open -> keep editing draft
+    if (inp && storyId) window.ui.storyReplyDrafts[storyId] = inp.value;
     if (window.ui.storyReplyDiscardConfirm) {
       window.ui.storyReplyDiscardConfirm = false;
       window.renderOverlays();
       return 'handled';
     }
-    // 2.2 Keyboard open on DM reply input -> hide keyboard only, keep draft!
     const ae = document.activeElement;
-    const replyFocused = ae && ae.id === 'story-dm-reply-input';
-    if (window.ui.statusKeyboardOpen || replyFocused) {
+    if (window.ui.statusKeyboardOpen || (ae && ae.id === 'story-dm-reply-input')) {
       _hideActiveKeyboard();
       window.ui.statusKeyboardOpen = false;
       return 'handled';
     }
-    // 2.3 Emoji panel open inside viewer -> close panel only, keep draft!
     if (window.ui.storyReplyEmojiOpen) {
       window.ui.storyReplyEmojiOpen = false;
       window.renderOverlays();
       return 'handled';
     }
-    // 2.4 Unsent DM reply draft exists -> warn before losing draft
     const draftTxt = storyId ? String(window.ui.storyReplyDrafts[storyId] || '').trim() : '';
     if (draftTxt.length > 0) {
       window.ui.storyReplyDiscardConfirm = true;
       window.renderOverlays();
       return 'handled';
     }
-    // 2.5 Clean exit from status viewer
     window.closeModal();
     return 'handled';
   }
-
   return null;
 };
 
-window.continueStatusEditing = function() {
+/* Force-close X button in Status Viewer: ALWAYS closes immediately from ANY story */
+window.forceCloseStoryViewer = function(ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
   _ensureStatusUiFlags();
-  window.ui.statusDiscardConfirm = false;
-  window.renderOverlays();
-};
-
-window.discardStatusAndExit = function() {
-  window.resetStatusComposerState();
+  _hideActiveKeyboard();
+  window.ui.statusKeyboardOpen = false;
+  window.ui.storyReplyEmojiOpen = false;
+  window.ui.storyReplyDiscardConfirm = false;
   window.closeModal();
 };
 
-window.continueStoryReplyDraft = function() {
-  _ensureStatusUiFlags();
-  window.ui.storyReplyDiscardConfirm = false;
-  window.renderOverlays();
-};
-
+window.continueStatusEditing = function() { _ensureStatusUiFlags(); window.ui.statusDiscardConfirm = false; window.renderOverlays(); };
+window.discardStatusAndExit = function() { window.resetStatusComposerState(); window.closeModal(); };
+window.continueStoryReplyDraft = function() { _ensureStatusUiFlags(); window.ui.storyReplyDiscardConfirm = false; window.renderOverlays(); };
 window.discardStoryReplyAndExit = function(storyId) {
   _ensureStatusUiFlags();
   if (storyId) delete window.ui.storyReplyDrafts[storyId];
@@ -283,9 +514,20 @@ window.openNewStatusStudio = function(mode = 'photo') {
 
 window.updateStatusDraft = function(patch, skipHistory = false) {
   const txtEl = document.getElementById('status-text-input');
-  if (txtEl && window.ui.statusDraft) window.ui.statusDraft.text = txtEl.value;
+  const d = window.ensureStatusDraft();
+  if (txtEl) d.text = txtEl.value;
   if (!skipHistory) window.pushStatusHistory();
-  Object.assign(window.ensureStatusDraft(), patch);
+  Object.assign(d, patch);
+  // Also apply text style changes to currently selected text overlay!
+  if (d.selectedOverlayId) {
+    const sel = (d.overlays || []).find(o => o.id === d.selectedOverlayId && o.type === 'text');
+    if (sel) {
+      if (patch.textColor) sel.color = patch.textColor;
+      if (patch.fontSize) sel.fontSize = patch.fontSize;
+      if (patch.fontStyle) sel.fontStyle = patch.fontStyle;
+      if (patch.textAlign) sel.align = patch.textAlign;
+    }
+  }
   window.renderOverlays();
 };
 
@@ -295,8 +537,8 @@ window.toggleStatusEmojiPanel = function() {
   if (txtEl && window.ui.statusDraft) window.ui.statusDraft.text = txtEl.value;
   if (window.ui.statusKeyboardOpen) _hideActiveKeyboard();
   window.ui.statusKeyboardOpen = false;
+  window.ui.statusEditSubpanel = null;
   window.ui.statusEmojiOpen = !window.ui.statusEmojiOpen;
-  if (!window.ui.statusEmojiOpen) window.ui.statusPendingEmojis = [];
   window.renderOverlays();
 };
 
@@ -306,49 +548,6 @@ window.toggleStatusSubpanel = function(panelName) {
   if (txtEl && window.ui.statusDraft) window.ui.statusDraft.text = txtEl.value;
   window.ui.statusEmojiOpen = false;
   window.ui.statusEditSubpanel = window.ui.statusEditSubpanel === panelName ? null : panelName;
-  window.renderOverlays();
-};
-
-window.stageStatusEmoji = function(em) {
-  _ensureStatusUiFlags();
-  window.ui.statusPendingEmojis.push(em);
-  window.renderOverlays();
-};
-
-window.removePendingStatusEmoji = function(idx) {
-  _ensureStatusUiFlags();
-  window.ui.statusPendingEmojis.splice(idx, 1);
-  window.renderOverlays();
-};
-
-window.applyPendingStatusEmojis = function() {
-  _ensureStatusUiFlags();
-  if (!window.ui.statusPendingEmojis.length) {
-    window.ui.statusEmojiOpen = false;
-    window.renderOverlays();
-    return;
-  }
-  window.pushStatusHistory();
-  const d = window.ensureStatusDraft();
-  d.emojis = [...(d.emojis || []), ...window.ui.statusPendingEmojis];
-  window.ui.statusPendingEmojis = [];
-  window.ui.statusEmojiOpen = false;
-  window.renderOverlays();
-};
-
-window.removeAppliedStatusEmoji = function(idx) {
-  window.pushStatusHistory();
-  const d = window.ensureStatusDraft();
-  d.emojis = d.emojis || [];
-  d.emojis.splice(idx, 1);
-  window.renderOverlays();
-};
-
-window.appendStatusEmoji = function(em) {
-  window.pushStatusHistory();
-  const d = window.ensureStatusDraft();
-  d.emojis = d.emojis || [];
-  d.emojis.push(em);
   window.renderOverlays();
 };
 
@@ -376,64 +575,48 @@ window.handleStatusPhotoInput = function(input) {
   reader.readAsDataURL(file);
 };
 
-window.onStatusCanvasDrag = function(ev) {
-  const box = document.getElementById('status-preview-box');
-  if (!box) return;
-  const rect = box.getBoundingClientRect();
-  const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
-  const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
-  const x = Math.max(8, Math.min(92, Math.round(((clientX - rect.left) / rect.width) * 100)));
-  const y = Math.max(10, Math.min(90, Math.round(((clientY - rect.top) / rect.height) * 100)));
-  const d = window.ensureStatusDraft();
-  d.textX = x;
-  d.textY = y;
-  const lbl = document.getElementById('status-overlay-label');
-  if (lbl) {
-    lbl.style.left = x + '%';
-    lbl.style.top = y + '%';
-  }
-};
-
 window.submitEnhancedStatus = function() {
   _ensureStatusUiFlags();
-  // Prevent duplicate submission (double-tap or back during publish)
   if (window.ui.statusPublishing) return;
+
+  const me = window.getMe();
+  const ownActive = window.getActiveStoriesForUser(me.id);
+  if (ownActive.length >= window.MAX_ACTIVE_STORIES_PER_USER) {
+    window.showToast(`⚠️ Aynı anda en fazla ${window.MAX_ACTIVE_STORIES_PER_USER} aktif durum paylaşabilirsin.`);
+    return;
+  }
 
   const d = window.ensureStatusDraft();
   const txtEl = document.getElementById('status-text-input');
   const rawText = (txtEl ? txtEl.value : d.text || '').trim();
-  const emojiSuffix = (d.emojis || []).join('');
-  const text = [rawText, emojiSuffix].filter(Boolean).join(' ').slice(0, 180);
-  d.text = rawText;
+  const hasOverlays = (d.overlays || []).length > 0;
 
   if (d.mode === 'photo' && !d.img) {
     window.showToast('Lütfen galeriden veya kameradan bir fotoğraf seç.');
     return;
   }
-  if (d.mode === 'text' && !text) {
-    window.showToast('Lütfen durum metnini yaz.');
+  if (d.mode === 'text' && !rawText && !hasOverlays) {
+    window.showToast('Lütfen durum metni veya emoji ekle.');
     return;
   }
 
   window.ui.statusPublishing = true;
   _hideActiveKeyboard();
 
-  const me = window.getMe();
   const bg = window.STATUS_BG_PRESETS.find(b => b.id === d.bgId) || window.STATUS_BG_PRESETS[0];
   const now = Date.now();
   const story = {
-    id: 'st_' + now,
+    id: 'st_' + now + '_' + Math.random().toString(36).slice(2, 6),
     userId: me.id,
     mode: d.mode,
     img: d.mode === 'photo' ? d.img : '',
-    text,
+    text: rawText,
+    overlays: _cloneDraft(d.overlays || []),
     color: bg.color,
     bgCss: bg.css,
     textColor: d.textColor,
     fontSize: d.fontSize,
     fontStyle: d.fontStyle,
-    textX: d.textX,
-    textY: d.textY,
     crop: d.crop,
     zoom: d.zoom,
     rotate: d.rotate,
@@ -446,7 +629,10 @@ window.submitEnhancedStatus = function() {
   };
 
   window.state.stories = window.state.stories || [];
-  window.state.stories.unshift(story);
+  // Deduplicate guard
+  if (!window.state.stories.some(s => s.id === story.id)) {
+    window.state.stories.push(story);
+  }
   window.saveState?.();
   window.resetStatusComposerState();
   window.closeModal();
@@ -455,32 +641,35 @@ window.submitEnhancedStatus = function() {
 };
 
 window.deleteOwnStory = function(storyId) {
+  const me = window.getMe();
+  const target = (window.state.stories || []).find(s => s.id === storyId);
+  if (!target || target.userId !== me.id) return;
   window.state.stories = (window.state.stories || []).filter(s => s.id !== storyId);
   window.saveState?.();
-  window.closeModal();
+  const remaining = window.getActiveStoriesForUser(me.id);
+  if (remaining.length > 0) {
+    window.openStory(remaining[0].id);
+  } else {
+    window.closeModal();
+  }
   window.renderApp();
   window.showToast('🗑️ Durum silindi.');
 };
 
 window.isStoryStillActive = function(storyId) {
   const st = (window.state.stories || []).find(s => s.id === storyId);
-  if (!st) return null;
-  if (st.expiresAtMs && Date.now() >= st.expiresAtMs) return null;
+  if (!st || window.isStoryExpired(st)) return null;
   return st;
 };
 
 window.openStoryFromDmRef = function(storyId) {
   const st = window.isStoryStillActive(storyId);
-  if (!st) {
-    window.showToast('Bu durum artık mevcut değil');
-    return;
-  }
+  if (!st) { window.showToast('Bu durum artık mevcut değil'); return; }
   window.openStory(st.id);
 };
 
-/* ─── Quick Emoji Reaction (INDEPENDENT from DM reply!) ─── */
 window.sendStoryQuickReaction = function(storyId, emoji) {
-  const st = (window.state.stories || []).find(s => s.id === storyId);
+  const st = window.isStoryStillActive(storyId);
   if (!st) { window.showToast('Bu durum artık mevcut değil'); return; }
   const me = window.getMe();
   if (typeof window.isUserBlockedEitherWay === 'function' && window.isUserBlockedEitherWay(me.id, st.userId)) {
@@ -494,21 +683,16 @@ window.sendStoryQuickReaction = function(storyId, emoji) {
   window.showToast(`${emoji} hızlı tepkin gönderildi!`);
 };
 
-/* ─── Direct DM Reply from Status Viewer (uses EXISTING state.conversations!) ─── */
 window.sendStoryDmReply = function(storyId, forcedText = null) {
   _ensureStatusUiFlags();
-  const st = (window.state.stories || []).find(s => s.id === storyId);
+  const st = window.isStoryStillActive(storyId);
   if (!st) { window.showToast('Bu durum artık mevcut değil'); return; }
   const me = window.getMe();
-  if (st.userId === me.id) {
-    window.showToast('Kendi durumuna yanıt gönderemezsin.');
-    return;
-  }
+  if (st.userId === me.id) { window.showToast('Kendi durumuna yanıt gönderemezsin.'); return; }
   if (typeof window.isUserBlockedEitherWay === 'function' && window.isUserBlockedEitherWay(me.id, st.userId)) {
     window.showToast('⚠️ Engellenen kullanıcıya mesaj gönderilemez.');
     return;
   }
-
   const inp = document.getElementById('story-dm-reply-input');
   const txt = (forcedText !== null ? String(forcedText) : (inp?.value || window.ui.storyReplyDrafts[storyId] || '')).trim();
   if (!txt) return;
@@ -519,7 +703,6 @@ window.sendStoryDmReply = function(storyId, forcedText = null) {
     conv = { userId: st.userId, unread: 0, request: false, messages: [] };
     window.state.conversations.unshift(conv);
   }
-
   conv.messages.push({
     id: 'dm_sr_' + Date.now(),
     from: 'me',
@@ -548,7 +731,6 @@ window.sendStoryDmReply = function(storyId, forcedText = null) {
   window.renderOverlays();
 };
 
-/* ─── DM Reply Card Renderer (used inside direct_chat) ─── */
 window.renderStoryReplyBubble = function(m) {
   const sr = m.storyReply || {};
   const alive = Boolean(window.isStoryStillActive(sr.storyId));
@@ -569,15 +751,33 @@ window.renderStoryReplyBubble = function(m) {
     </div>`;
 };
 
+function _renderOverlayItemsHtml(overlays, selectedId, editable) {
+  return (overlays || []).map(ov => {
+    const sel = editable && ov.id === selectedId;
+    const scale = ov.scale || 1;
+    const font = window.STATUS_FONT_STYLES.find(f => f.id === ov.fontStyle) || window.STATUS_FONT_STYLES[1];
+    const borderStyle = sel ? 'border:1.5px dashed #38bdf8;background:rgba(15,23,42,0.35);border-radius:10px;' : '';
+    const inner = ov.type === 'emoji'
+      ? `<span style="font-size:${ov.fontSize || 40}px;line-height:1;display:block;">${window.esc(ov.content)}</span>`
+      : `<div style="color:${ov.color || '#fff'};font-size:${ov.fontSize || 22}px;font-family:${font.family};font-weight:${font.weight};text-align:${ov.align || 'center'};text-shadow:0 2px 10px rgba(0,0,0,0.75);white-space:pre-wrap;max-width:220px;">${window.esc(ov.content)}</div>`;
+    return `
+      <div data-ov-id="${ov.id}"
+        ${editable ? `onclick="window.selectStatusOverlay('${ov.id}',event)" ontouchstart="window.onOverlayTouchStart('${ov.id}',event)"` : ''}
+        style="position:absolute;left:${ov.x}%;top:${ov.y}%;transform:translate(-50%,-50%) scale(${scale});padding:4px 8px;${borderStyle}user-select:none;touch-action:none;cursor:${editable ? 'grab' : 'default'};z-index:${sel ? 12 : 6};">
+        ${inner}
+        ${sel ? `<button onclick="window.deleteStatusOverlay('${ov.id}',event)" aria-label="Sil" style="position:absolute;top:-10px;right:-10px;width:22px;height:22px;border-radius:50%;background:#f43f5e;color:#fff;border:1.5px solid #fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;">×</button>` : ''}
+      </div>`;
+  }).join('');
+}
+
 /* ─── Composer Modal Renderer ─── */
 window.renderNewStatusStudioModal = function() {
   _ensureStatusUiFlags();
   const d = window.ensureStatusDraft();
   const bg = window.STATUS_BG_PRESETS.find(b => b.id === d.bgId) || window.STATUS_BG_PRESETS[0];
-  const font = window.STATUS_FONT_STYLES.find(f => f.id === d.fontStyle) || window.STATUS_FONT_STYLES[1];
   const canUndo = (window.ui.statusUndo || []).length > 0;
   const canRedo = (window.ui.statusRedo || []).length > 0;
-  const previewText = [d.text || '', (d.emojis || []).join('')].filter(Boolean).join(' ');
+  const selObj = (d.overlays || []).find(o => o.id === d.selectedOverlayId);
 
   const discardDialogHtml = window.ui.statusDiscardConfirm ? `
     <div style="position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;padding:18px;">
@@ -598,30 +798,39 @@ window.renderNewStatusStudioModal = function() {
       <div style="display:flex;gap:5px;">
         <button class="btn-secondary" ${!canUndo ? 'disabled' : ''} style="padding:5px 8px;font-size:12px;" title="Geri Al" onclick="window.undoStatusEdit()">↶</button>
         <button class="btn-secondary" ${!canRedo ? 'disabled' : ''} style="padding:5px 8px;font-size:12px;" title="Yinele" onclick="window.redoStatusEdit()">↷</button>
-        <button class="icon-btn" aria-label="Geri / Kapat" onclick="window.handleStatusBackNavigation()">${window.VEXONA_ICONS.close}</button>
+        <button class="icon-btn" aria-label="Kapat" onclick="window.handleStatusBackNavigation()">${window.VEXONA_ICONS.close}</button>
       </div>
     </div>
 
     <div class="pill-tabs" style="margin:0;">
-      <button class="pill-tab ${d.mode === 'photo' ? 'active' : ''}" onclick="window.updateStatusDraft({mode:'photo'})">🖼️ Fotoğraflı Durum</button>
-      <button class="pill-tab ${d.mode === 'text' ? 'active' : ''}" onclick="window.updateStatusDraft({mode:'text'})">📝 Yazılı Durum</button>
+      <button class="pill-tab ${d.mode === 'photo' ? 'active' : ''}" onclick="window.updateStatusDraft({mode:'photo'})">🖼️ Fotoğraflı</button>
+      <button class="pill-tab ${d.mode === 'text' ? 'active' : ''}" onclick="window.updateStatusDraft({mode:'text'})">📝 Yazılı</button>
     </div>
 
-    <!-- Live Preview Canvas (Photo or Text) -->
+    <!-- Interactive Canvas (Drag + Two-Finger Pinch Zoom) -->
     <div id="status-preview-box"
-      ontouchmove="window.onStatusCanvasDrag(event)"
-      onpointermove="if(event.buttons===1)window.onStatusCanvasDrag(event)"
+      onclick="if(event.target===this||event.target.tagName==='IMG'){window.ensureStatusDraft().selectedOverlayId=null;window.renderOverlays();}"
+      ontouchmove="window.onStatusCanvasTouchMove(event)"
+      ontouchend="window.onStatusCanvasTouchEnd()"
+      onpointermove="window.onStatusCanvasPointerMove(event)"
       style="position:relative;width:100%;height:${d.crop === 'square' ? '240px' : '270px'};border-radius:16px;overflow:hidden;border:1px solid rgba(148,163,184,0.28);background:${bg.css};display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none;">
       ${d.mode === 'photo' && d.img ? `
-        <img src="${d.img}" alt="Durum önizleme" style="width:100%;height:100%;object-fit:${d.crop === 'contain' ? 'contain' : 'cover'};transform:scale(${d.zoom}) rotate(${d.rotate}deg);transition:transform 0.12s ease;pointer-events:none;" />
+        <img src="${d.img}" alt="Durum önizleme" style="width:100%;height:100%;object-fit:${d.crop === 'contain' ? 'contain' : 'cover'};transform:scale(${d.zoom}) rotate(${d.rotate}deg);transition:transform 0.12s ease;" />
       ` : d.mode === 'photo' ? `
-        <div style="text-align:center;color:#e2e8f0;font-size:12px;padding:16px;">Galeriden fotoğraf seç veya kamera ile çek<br/><span style="opacity:0.7;font-size:10.5px;">(Yalnızca fotoğraf — video yok)</span></div>
+        <div style="text-align:center;color:#e2e8f0;font-size:12px;padding:16px;">Galeriden fotoğraf seç veya kamera ile çek<br/><span style="opacity:0.7;font-size:10.5px;">(Emoji & yazıları sürükle / iki parmakla büyüt-küçült)</span></div>
       ` : ''}
-      ${previewText ? `
-        <div id="status-overlay-label" style="position:absolute;left:${d.textX}%;top:${d.textY}%;transform:translate(-50%,-50%);color:${d.textColor};font-size:${d.fontSize}px;font-family:${font.family};font-weight:${font.weight};text-align:center;max-width:86%;padding:4px 10px;text-shadow:0 2px 10px rgba(0,0,0,0.72);cursor:grab;pointer-events:none;">
-          ${window.esc(previewText)}
-        </div>` : ''}
+      ${_renderOverlayItemsHtml(d.overlays, d.selectedOverlayId, true)}
     </div>
+
+    ${selObj ? `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;border-radius:10px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);font-size:11px;">
+        <span>Seçili: ${selObj.type === 'emoji' ? selObj.content : 'Yazı'} (${Math.round((selObj.scale || 1) * 100)}%)</span>
+        <div style="display:flex;gap:5px;">
+          <button class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="window.scaleSelectedOverlay(-0.15)">−</button>
+          <button class="btn-secondary" style="padding:3px 8px;font-size:12px;" onclick="window.scaleSelectedOverlay(0.15)">+</button>
+          <button class="btn-danger" style="padding:3px 8px;font-size:11px;" onclick="window.deleteStatusOverlay('${selObj.id}')">Sil</button>
+        </div>
+      </div>` : ''}
 
     ${d.mode === 'photo' ? `
       <div class="grid-2" style="gap:6px;">
@@ -643,11 +852,11 @@ window.renderNewStatusStudioModal = function() {
       </div>
     `}
 
-    <!-- Quick Tool Bar: Sub-panels & Emoji Panel -->
+    <!-- Instant Tool Bar -->
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      ${d.mode === 'photo' && d.img ? `<button class="${window.ui.statusEditSubpanel === 'photo_edit' ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:11px;" onclick="window.toggleStatusSubpanel('photo_edit')">✂️ Kırp / Döndür</button>` : ''}
+      ${d.mode === 'photo' && d.img ? `<button class="${window.ui.statusEditSubpanel === 'photo_edit' ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:11px;" onclick="window.toggleStatusSubpanel('photo_edit')">✂️ Kırp/Döndür</button>` : ''}
       <button class="${window.ui.statusEditSubpanel === 'style' ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:11px;" onclick="window.toggleStatusSubpanel('style')">Aa Yazı Stili</button>
-      <button class="${window.ui.statusEmojiOpen ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:11px;" onclick="window.toggleStatusEmojiPanel()">😊 Emoji Seç</button>
+      <button class="${window.ui.statusEmojiOpen ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:11px;" onclick="window.toggleStatusEmojiPanel()">😊 Emoji</button>
     </div>
 
     ${window.ui.statusEditSubpanel === 'photo_edit' && d.mode === 'photo' && d.img ? `
@@ -671,42 +880,32 @@ window.renderNewStatusStudioModal = function() {
       <div style="padding:9px;border-radius:12px;background:rgba(15,23,42,0.8);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:7px;">
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           ${window.STATUS_TEXT_COLORS.map(c => `<button onclick="window.updateStatusDraft({textColor:'${c}'})" style="width:20px;height:20px;border-radius:50%;background:${c};border:2px solid ${d.textColor === c ? '#38bdf8' : 'rgba(255,255,255,0.3)'};cursor:pointer;"></button>`).join('')}
-          <input type="range" min="14" max="34" value="${d.fontSize}" style="width:82px;margin-left:auto;" title="Yazı boyutu" oninput="window.updateStatusDraft({fontSize:Number(this.value)},true)" />
+          <input type="range" min="14" max="34" value="${d.fontSize}" style="width:82px;margin-left:auto;" oninput="window.updateStatusDraft({fontSize:Number(this.value)},true)" />
         </div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;">
           ${window.STATUS_FONT_STYLES.map(f => `<button class="${d.fontStyle === f.id ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 8px;font-size:10.5px;" onclick="window.updateStatusDraft({fontStyle:'${f.id}'})">${f.label}</button>`).join('')}
+          <button class="${d.textAlign === 'left' ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 7px;font-size:10.5px;" onclick="window.updateStatusDraft({textAlign:'left'})">⫷</button>
+          <button class="${d.textAlign === 'center' ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 7px;font-size:10.5px;" onclick="window.updateStatusDraft({textAlign:'center'})">☰</button>
+          <button class="${d.textAlign === 'right' ? 'btn-primary' : 'btn-secondary'}" style="padding:4px 7px;font-size:10.5px;" onclick="window.updateStatusDraft({textAlign:'right'})">⫸</button>
         </div>
       </div>` : ''}
 
+    <!-- Instant Emoji Panel: tapping an emoji IMMEDIATELY places it on the photo! -->
     ${window.ui.statusEmojiOpen ? `
-      <div style="padding:9px;border-radius:12px;background:rgba(15,23,42,0.92);border:1px solid rgba(56,189,248,0.35);display:flex;flex-direction:column;gap:8px;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
-          ${window.STATUS_COMPOSER_EMOJIS.map(em => `<button class="reaction-pill" style="font-size:18px;padding:4px 7px;" onclick="window.stageStatusEmoji('${em}')">${em}</button>`).join('')}
-        </div>
-        ${(window.ui.statusPendingEmojis || []).length ? `
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-            <span style="font-size:10.5px;color:#94a3b8;">Seçili:</span>
-            ${window.ui.statusPendingEmojis.map((em, i) => `
-              <button style="background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.35);border-radius:99px;padding:2px 7px;font-size:13px;color:#fff;" onclick="window.removePendingStatusEmoji(${i})" title="Kaldır">${em} ×</button>
-            `).join('')}
-            <button class="btn-primary" style="margin-left:auto;padding:4px 10px;font-size:11px;" onclick="window.applyPendingStatusEmojis()">Ekle</button>
-          </div>` : ''}
+      <div style="padding:9px;border-radius:12px;background:rgba(15,23,42,0.92);border:1px solid rgba(56,189,248,0.35);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+        ${window.STATUS_COMPOSER_EMOJIS.map(em => `<button class="reaction-pill" style="font-size:22px;padding:4px 8px;" onclick="window.addEmojiOverlayInstant('${em}')">${em}</button>`).join('')}
       </div>` : ''}
 
-    ${(d.emojis || []).length ? `
-      <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-        <span style="font-size:10.5px;color:var(--text-muted);">Ekli emojiler:</span>
-        ${d.emojis.map((em, i) => `
-          <button style="background:rgba(168,85,247,0.18);border:1px solid rgba(168,85,247,0.38);border-radius:99px;padding:2px 7px;font-size:12.5px;color:#fff;" onclick="window.removeAppliedStatusEmoji(${i})" title="Bu emojiyi sil">${em} ×</button>
-        `).join('')}
-      </div>` : ''}
-
-    <input id="status-text-input" type="text" maxlength="180" value="${window.SENTINEL.escAttr(d.text || '')}"
-      placeholder="Fotoğraf veya durum yazısı ekle... (yazıyı sürükleyerek taşı)"
-      onfocus="window.onStatusInputFocus()"
-      onblur="window.onStatusInputBlur()"
-      oninput="window.ensureStatusDraft().text=this.value;const l=document.getElementById('status-overlay-label');const ems=(window.ensureStatusDraft().emojis||[]).join('');if(l)l.textContent=[this.value,ems].filter(Boolean).join(' ');"
-      style="width:100%;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle);color:#fff;font-size:12px;" />
+    <!-- Add Independent Text Object -->
+    <div style="display:flex;gap:6px;">
+      <input id="status-text-input" type="text" maxlength="120" value="${window.SENTINEL.escAttr(d.text || '')}"
+        placeholder="Fotoğraf üzerine yazı yaz..."
+        onfocus="window.onStatusInputFocus()"
+        onblur="window.onStatusInputBlur()"
+        onkeydown="if(event.key==='Enter')window.addTextOverlayObject()"
+        style="flex:1;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle);color:#fff;font-size:12px;" />
+      <button class="btn-primary" style="padding:8px 12px;font-size:11.5px;white-space:nowrap;" onclick="window.addTextOverlayObject()">+ Yazı</button>
+    </div>
 
     <button class="btn-gold" ${window.ui.statusPublishing ? 'disabled' : ''} style="width:100%;padding:12px;font-size:13.5px;" onclick="window.submitEnhancedStatus()">
       ${window.ui.statusPublishing ? 'Paylaşılıyor...' : '🚀 Durumu Paylaş'}
@@ -715,13 +914,18 @@ window.renderNewStatusStudioModal = function() {
   `;
 };
 
-/* ─── Full-Screen Status Viewer (Quick Emoji + Direct DM Reply + Draft Guard!) ─── */
+/* ─── Full-Screen Grouped Status Viewer (Always-On X Button + Per-User Segments!) ─── */
 window.renderEnhancedStoryViewer = function(storyId) {
   _ensureStatusUiFlags();
-  const stories = window.state.stories || [];
-  const idx = Math.max(0, stories.findIndex(s => s.id === storyId));
-  const st = stories[idx];
-  if (!st) return '';
+  const groups = window.getGroupedStoryUsers();
+  let groupIdx = groups.findIndex(g => g.stories.some(s => s.id === storyId));
+  if (groupIdx < 0) groupIdx = 0;
+  const grp = groups[groupIdx];
+  if (!grp) return '';
+  let storyIdx = grp.stories.findIndex(s => s.id === storyId);
+  if (storyIdx < 0) storyIdx = 0;
+  const st = grp.stories[storyIdx];
+
   const me = window.getMe();
   st.seen = true;
   if (st.userId !== me.id) {
@@ -729,9 +933,14 @@ window.renderEnhancedStoryViewer = function(storyId) {
     if (!st.viewers.includes(me.id)) st.viewers.push(me.id);
   }
   const u = window.getUser(st.userId);
-  const prev = stories[idx - 1];
-  const next = stories[idx + 1];
   const isOwner = st.userId === me.id;
+  const prevStoryId = storyIdx > 0
+    ? grp.stories[storyIdx - 1].id
+    : (groupIdx > 0 ? groups[groupIdx - 1].stories[groups[groupIdx - 1].stories.length - 1].id : null);
+  const nextStoryId = storyIdx < grp.stories.length - 1
+    ? grp.stories[storyIdx + 1].id
+    : (groupIdx < groups.length - 1 ? groups[groupIdx + 1].firstUnseenId : null);
+
   const bgCss = st.bgCss || `linear-gradient(160deg, ${window.esc(st.color || '#7c3aed')} 0%, #090d1f 78%)`;
   const font = window.STATUS_FONT_STYLES.find(f => f.id === st.fontStyle) || window.STATUS_FONT_STYLES[1];
   const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
@@ -750,43 +959,43 @@ window.renderEnhancedStoryViewer = function(storyId) {
 
   return `
     <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Durum Görüntüleyici" style="background:${bgCss};display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px 16px;">
-      <!-- Top Progress + Owner Bar -->
-      <div style="display:flex;flex-direction:column;gap:10px;z-index:2;">
+      <!-- Top Progress Segments (THIS USER's active stories only!) + Always-Accessible X Button -->
+      <div style="display:flex;flex-direction:column;gap:10px;z-index:40;position:relative;">
         <div style="display:flex;gap:4px;">
-          ${stories.map((item, i) => `<div style="flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,0.26);overflow:hidden;"><div style="height:100%;width:${i <= idx ? '100%' : '0%'};background:#fff;"></div></div>`).join('')}
+          ${grp.stories.map((item, i) => `<div style="flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,0.28);overflow:hidden;"><div style="height:100%;width:${i <= storyIdx ? '100%' : '0%'};background:#fff;"></div></div>`).join('')}
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
             ${window.renderUserAvatar(u, 38, true)}
             <div>
-              <div style="font-weight:700;color:#fff;font-size:13.5px;">${window.esc(u.name)}</div>
+              <div style="font-weight:700;color:#fff;font-size:13.5px;">${window.esc(u.name)} <span style="font-size:10.5px;opacity:0.78;">(${storyIdx + 1}/${grp.totalCount})</span></div>
               <div style="font-size:11px;color:#e2e8f0;">${window.esc(st.time || 'Şimdi')}</div>
             </div>
           </div>
-          <div style="display:flex;gap:6px;">
+          <div style="display:flex;gap:6px;align-items:center;z-index:60;">
             ${isOwner ? `<span class="badge-pill" style="font-size:10.5px;">👁 ${viewerCount}</span><button class="icon-btn" title="Durumu Sil" onclick="window.deleteOwnStory('${st.id}')">🗑️</button>` : ''}
-            <button class="icon-btn" aria-label="Kapat" onclick="window.handleStatusBackNavigation()">${window.VEXONA_ICONS.close}</button>
+            <button class="icon-btn" aria-label="Durumdan Çık" title="Kapat" style="width:36px;height:36px;font-size:18px;font-weight:800;z-index:60;background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.32);" onclick="window.forceCloseStoryViewer(event)">✕</button>
           </div>
         </div>
       </div>
 
-      <!-- Center Photo / Text Area with Tap Prev/Next -->
-      <div style="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:10px 0;border-radius:16px;">
+      <!-- Center Photo/Text Canvas with Overlays & Tap Navigation (strictly BELOW header z-index!) -->
+      <div style="position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;margin:10px 0;border-radius:16px;z-index:10;">
         ${st.img ? `<img src="${st.img}" alt="Durum fotoğrafı" style="max-width:100%;max-height:100%;object-fit:${st.crop === 'contain' ? 'contain' : 'cover'};transform:scale(${st.zoom || 1}) rotate(${st.rotate || 0}deg);border-radius:14px;" />` : ''}
         ${st.text ? `
           <div style="position:${st.img ? 'absolute' : 'relative'};${st.img ? `left:${st.textX ?? 50}%;top:${st.textY ?? 50}%;transform:translate(-50%,-50%);` : ''}color:${st.textColor || '#fff'};font-size:${st.fontSize || 22}px;font-family:${font.family};font-weight:${font.weight};text-align:center;max-width:90%;padding:8px 14px;text-shadow:0 2px 12px rgba(0,0,0,0.75);line-height:1.35;">
             ${window.esc(st.text)}
           </div>` : ''}
-        ${prev ? `<button aria-label="Önceki durum" onclick="window.openStory('${prev.id}')" style="position:absolute;left:0;top:0;bottom:0;width:24%;background:transparent;border:none;cursor:pointer;"></button>` : ''}
-        ${next ? `<button aria-label="Sonraki durum" onclick="window.openStory('${next.id}')" style="position:absolute;right:0;top:0;bottom:0;width:24%;background:transparent;border:none;cursor:pointer;"></button>` : ''}
+        ${_renderOverlayItemsHtml(st.overlays || [], null, false)}
+        ${prevStoryId ? `<button aria-label="Önceki durum" onclick="window.openStory('${prevStoryId}')" style="position:absolute;left:0;top:0;bottom:0;width:24%;background:transparent;border:none;cursor:pointer;z-index:15;"></button>` : ''}
+        <button aria-label="Sonraki durum" onclick="${nextStoryId ? `window.openStory('${nextStoryId}')` : 'window.forceCloseStoryViewer(event)'}" style="position:absolute;right:0;top:0;bottom:0;width:24%;background:transparent;border:none;cursor:pointer;z-index:15;"></button>
       </div>
 
       <!-- Bottom: Quick Emoji Reactions (PRESERVED!) + Direct DM Reply -->
-      <div style="display:flex;flex-direction:column;gap:9px;z-index:2;">
+      <div style="display:flex;flex-direction:column;gap:9px;z-index:40;">
         <div style="display:flex;justify-content:center;gap:10px;">
           ${window.STATUS_QUICK_EMOJIS.map(em => `<button class="story-rx-btn" onclick="window.sendStoryQuickReaction('${st.id}','${em}')">${em}</button>`).join('')}
         </div>
-
         ${!isOwner ? `
           ${window.ui.storyReplyEmojiOpen ? `
             <div style="display:flex;justify-content:center;gap:8px;padding:6px;border-radius:12px;background:rgba(15,23,42,0.75);">
@@ -803,11 +1012,11 @@ window.renderEnhancedStoryViewer = function(storyId) {
               style="flex:1;padding:10px 13px;border-radius:99px;background:rgba(15,23,42,0.78);border:1px solid rgba(255,255,255,0.28);color:#fff;font-size:12.5px;" />
             <button class="btn-primary" style="padding:9px 14px;border-radius:99px;font-size:12px;" onclick="window.sendStoryDmReply('${st.id}')">Gönder</button>
           </div>
-        ` : `<div style="text-align:center;font-size:11.5px;color:#e2e8f0;opacity:0.85;">${viewerCount} kişi görüntüledi</div>`}
+        ` : `<div style="text-align:center;font-size:11.5px;color:#e2e8f0;opacity:0.85;">${viewerCount} kişi görüntüledi • ${storyIdx + 1}/${grp.totalCount}</div>`}
 
         <div class="grid-2" style="gap:8px;">
-          <button class="btn-secondary" ${!prev ? 'disabled' : ''} onclick="window.openStory('${prev ? prev.id : st.id}')">← Önceki</button>
-          <button class="btn-primary" ${!next ? 'onclick="window.handleStatusBackNavigation()"' : `onclick="window.openStory('${next.id}')"`}>${next ? 'Sonraki →' : 'Kapat'}</button>
+          <button class="btn-secondary" ${!prevStoryId ? 'disabled' : ''} onclick="window.openStory('${prevStoryId || st.id}')">← Önceki</button>
+          <button class="btn-primary" onclick="${nextStoryId ? `window.openStory('${nextStoryId}')` : 'window.forceCloseStoryViewer(event)'}">${nextStoryId ? 'Sonraki →' : 'Kapat'}</button>
         </div>
       </div>
       ${replyDiscardHtml}

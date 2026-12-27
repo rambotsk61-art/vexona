@@ -1057,6 +1057,10 @@ window.renderActiveModal = function(modal) {
     return '';
   } else if (type === 'new_story') {
     body = typeof window.renderNewStatusStudioModal === 'function' ? window.renderNewStatusStudioModal() : '';
+  } else if (type === 'avatar_choice') {
+    body = typeof window.renderAvatarChoiceModal === 'function' ? window.renderAvatarChoiceModal() : '';
+  } else if (type === 'photo_lightbox') {
+    return typeof window.renderPhotoLightboxModal === 'function' ? window.renderPhotoLightboxModal() : '';
   } else if (type === 'seat_actions') {
     const { roomId, seatIdx } = payload || {};
     const room = window.state.rooms.find(r => r.id === roomId);

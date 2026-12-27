@@ -391,6 +391,10 @@ export class SocialFeedService {
     if (mediaUrl && SocialFeedService.isVideoMediaRef(mediaUrl)) {
       throw httpError(400, 'video_not_supported', 'Durum sistemi yalnızca fotoğraf ve yazı destekler.');
     }
+    const activeOwn = [...this.stories.values()].filter(s => s.user_id === userId && (s.highlighted || nowMs < s.expires_at_ms));
+    if (activeOwn.length >= 10) {
+      throw httpError(409, 'max_active_stories_reached', 'Aynı anda en fazla 10 aktif durum paylaşabilirsiniz.');
+    }
     const story = {
       story_id: crypto.randomUUID(),
       user_id: userId,
@@ -406,6 +410,41 @@ export class SocialFeedService {
     this.stories.set(story.story_id, story);
     this.storyViewers.set(story.story_id, new Set());
     return story;
+  }
+
+  getGroupedStoriesFeed({ viewerId, nowMs = Date.now() }) {
+    const visible = this.getStoriesFeed({ viewerId, nowMs });
+    const byUser = new Map();
+    for (const s of visible) {
+      if (!byUser.has(s.user_id)) byUser.set(s.user_id, []);
+      byUser.get(s.user_id).push(s);
+    }
+    const groups = [];
+    for (const [userId, items] of byUser.entries()) {
+      // Oldest -> newest inside a user's story reel
+      const sorted = [...items].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+      const seenFlags = sorted.map(st => {
+        if (userId === viewerId) return true;
+        return Boolean(this.storyViewers.get(st.story_id)?.has(viewerId));
+      });
+      const hasUnseen = seenFlags.some(f => !f);
+      groups.push({
+        userId,
+        stories: sorted,
+        totalCount: sorted.length,
+        hasUnseen,
+        allSeen: !hasUnseen,
+        latestAt: sorted[sorted.length - 1].created_at,
+      });
+    }
+    // Own group first, then unseen before seen, then newest
+    groups.sort((a, b) => {
+      if (a.userId === viewerId && b.userId !== viewerId) return -1;
+      if (b.userId === viewerId && a.userId !== viewerId) return 1;
+      if (a.hasUnseen !== b.hasUnseen) return a.hasUnseen ? -1 : 1;
+      return Date.parse(b.latestAt) - Date.parse(a.latestAt);
+    });
+    return groups;
   }
 
   getStoriesFeed({ viewerId, nowMs = Date.now() }) {
