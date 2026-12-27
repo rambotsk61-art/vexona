@@ -141,6 +141,23 @@ window.LOBI_GLOBAL_PACKS = [
   { id: 'lobi_10000', coins: 10000, bonus: 2500, tryMinor: 189999, usdMinor: 5249, tag: 'Mega', regional: { TR: 189999, DE: 4829, US: 5249, GB: 4146, JP: 7978 } }
 ];
 
+window.LOBI_VIP_PLAN = {
+  id: 'vip_monthly',
+  label: 'LOBIYOGO VIP PASS (Aylık)',
+  tryMinor: 20000, // 200,00 TRY real money
+};
+
+window.quoteVipPlan = function() {
+  const prefs = window.getGlobalPrefs ? window.getGlobalPrefs() : { country: 'TR', currency: 'TRY' };
+  const cur = window.getCurrencyInfo ? window.getCurrencyInfo(prefs.currency) : { code: 'TRY', symbol: '₺', minorUnits: 2 };
+  const tryRate = (window.LOBI_FX_USD && window.LOBI_FX_USD.TRY) || 36.2;
+  const rate = (window.LOBI_FX_USD && window.LOBI_FX_USD[cur.code]) || tryRate;
+  const convertedMajor = (window.LOBI_VIP_PLAN.tryMinor / 100) * (rate / tryRate);
+  const subtotalMinor = Math.round(convertedMajor * (10 ** cur.minorUnits));
+  const displayPrice = window.formatMoneyMinor ? window.formatMoneyMinor(subtotalMinor, cur.code) : '200,00 ₺';
+  return { ...window.LOBI_VIP_PLAN, currency: cur.code, subtotalMinor, displayPrice };
+};
+
 window.LOBI_DICT = {
   tr: {
     welcome: 'Hoş geldiniz', nav_discover: 'Keşfet', nav_messages: 'Mesajlar', nav_feed: 'Akış', nav_store: 'Mağaza', nav_profile: 'Profilim',

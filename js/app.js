@@ -951,13 +951,27 @@ window.equipStoreItem = function(itemId) {
 window.activateVIP = function() {
   const me = window.getMe();
   if (me.vip) { window.showToast('VIP üyeliğin zaten aktif!'); return; }
-  if (me.orbs < 1000) { window.showToast('VIP için 1.000 Loby Gold gerekli!'); return; }
-  me.orbs -= 1000;
+  const vq = typeof window.quoteVipPlan === 'function' ? window.quoteVipPlan() : { currency: 'TRY', subtotalMinor: 20000, displayPrice: '200,00 ₺' };
+  const ok = typeof window.confirm === 'function'
+    ? window.confirm(`LOBIYOGO VIP PASS (Aylık) — ${vq.displayPrice}\n\nGerçek para ile ödeme (Google Play Billing / Kart) onaylansın mı?\n(Loby Gold bakiyenizden kesinti yapılmaz.)`)
+    : true;
+  if (!ok) return;
   me.vip = true;
   me.frame = 'gold';
-  window.addTx('LOBIYOGO VIP PASS', -1000, 'spend');
+  if (!Array.isArray(window.state.paymentHistory)) window.state.paymentHistory = [];
+  window.state.paymentHistory.unshift({
+    id: 'vip_' + Date.now(),
+    packId: 'vip_monthly',
+    coins: 0,
+    totalDisplay: vq.displayPrice,
+    currency: vq.currency,
+    method: 'Google Play Billing / Kart',
+    status: 'paid',
+    ts: new Date().toLocaleString('tr-TR'),
+  });
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.renderApp();
-  window.showToast('👑 Tebrikler! VIP üye oldun.');
+  window.showToast(`👑 Tebrikler! VIP üye oldun (${vq.displayPrice}).`);
 };
 
 /* Social Actions */

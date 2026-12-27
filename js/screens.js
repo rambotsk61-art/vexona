@@ -485,7 +485,11 @@ window.renderStoreScreen = function() {
           • Her gün ekstra +100 Loby Gold ve %20 hediye puan bonusu<br/>
           • Özel avatar efektlerine sınırsız erişim
         </div>
-        <button class="btn-gold" style="width:100%;" onclick="window.activateVIP()">${me.vip ? 'VIP Üyeliğin Aktif ✓' : 'VIP Ol — 1.000 Loby Gold'}</button>
+        ${(() => {
+          const vq = typeof window.quoteVipPlan === 'function' ? window.quoteVipPlan() : { displayPrice: '200,00 ₺' };
+          return `<button class="btn-gold" style="width:100%;" onclick="window.activateVIP()">${me.vip ? 'VIP Üyeliğin Aktif ✓' : `VIP Ol — ${window.esc(vq.displayPrice)} / Ay`}</button>`;
+        })()}
+        <div style="font-size:10.5px;color:var(--text-secondary);width:100%;text-align:center;">💳 Gerçek para ile ödeme (Google Play Billing / Kart) • Loby Gold harcanmaz</div>
       </div>
     `}
   </div>`;
