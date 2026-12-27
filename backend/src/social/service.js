@@ -388,6 +388,9 @@ export class SocialFeedService {
   createStory({ userId, mediaUrl = '', content = '', visibility = 'followers', allowedUserIds = [], nowMs = Date.now() }) {
     if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
     if (!VISIBILITY_LEVELS.has(visibility)) throw httpError(400, 'invalid_visibility', 'Geçersiz gizlilik ayarı.');
+    if (mediaUrl && SocialFeedService.isVideoMediaRef(mediaUrl)) {
+      throw httpError(400, 'video_not_supported', 'Durum sistemi yalnızca fotoğraf ve yazı destekler.');
+    }
     const story = {
       story_id: crypto.randomUUID(),
       user_id: userId,
@@ -763,6 +766,87 @@ export class SocialFeedService {
       status: st,
       viewers: st.user_id === viewerId ? [...this.statusViewers.get(statusId)] : undefined,
     };
+  }
+
+  deleteStory({ userId, storyId }) {
+    const s = this.stories.get(storyId);
+    if (!s) throw httpError(404, 'story_not_found', 'Durum bulunamadı.');
+    if (s.user_id !== userId) throw httpError(403, 'forbidden', 'Başka kullanıcının durumunu silemezsiniz.');
+    this.stories.delete(storyId);
+    this.storyViewers.delete(storyId);
+    return { ok: true };
+  }
+
+  reactToStory({ viewerId, storyId, emoji, nowMs = Date.now() }) {
+    const s = this.stories.get(storyId);
+    if (!s) throw httpError(404, 'story_not_found', 'Bu durum artık mevcut değil.');
+    if (!s.highlighted && nowMs >= s.expires_at_ms) {
+      throw httpError(410, 'story_expired', 'Bu durum artık mevcut değil.');
+    }
+    if (this.isBlockedEitherWay(viewerId, s.user_id)) {
+      throw httpError(403, 'blocked', 'Engellenen kullanıcının durumuna tepki verilemez.');
+    }
+    if (!this.canViewContent({
+      viewerId,
+      ownerId: s.user_id,
+      itemVisibility: s.visibility,
+      contentType: 'story',
+      allowedUserIds: s.allowed_user_ids,
+      expiresAtMs: s.highlighted ? null : s.expires_at_ms,
+      nowMs,
+    })) {
+      throw httpError(403, 'forbidden', 'Bu duruma tepki verme izniniz yok.');
+    }
+    const cleanEmoji = String(emoji || '').trim().slice(0, 8);
+    if (!cleanEmoji) throw httpError(400, 'invalid_emoji', 'Geçersiz emoji.');
+    if (s.user_id !== viewerId) {
+      this._notify(s.user_id, 'STORY_REACTION', `Durumunuza ${cleanEmoji} tepkisi verildi.`, storyId, nowMs);
+    }
+    return { ok: true, storyId, emoji: cleanEmoji, ownerId: s.user_id };
+  }
+
+  replyToStory({ viewerId, storyId, text, nowMs = Date.now() }) {
+    const s = this.stories.get(storyId);
+    if (!s) throw httpError(404, 'story_not_found', 'Bu durum artık mevcut değil.');
+    if (!s.highlighted && nowMs >= s.expires_at_ms) {
+      throw httpError(410, 'story_expired', 'Bu durum artık mevcut değil.');
+    }
+    if (this.isBlockedEitherWay(viewerId, s.user_id)) {
+      throw httpError(403, 'blocked', 'Engellenen kullanıcıya mesaj gönderilemez.');
+    }
+    if (!this.canViewContent({
+      viewerId,
+      ownerId: s.user_id,
+      itemVisibility: s.visibility,
+      contentType: 'story',
+      allowedUserIds: s.allowed_user_ids,
+      expiresAtMs: s.highlighted ? null : s.expires_at_ms,
+      nowMs,
+    })) {
+      throw httpError(403, 'forbidden', 'Bu duruma yanıt verme izniniz yok.');
+    }
+    const cleanText = String(text || '').trim().slice(0, 1000);
+    if (!cleanText) throw httpError(400, 'empty_reply', 'Mesaj boş olamaz.');
+    const dmMessage = {
+      id: `dm_sr_${crypto.randomUUID()}`,
+      type: 'story_reply',
+      fromUserId: viewerId,
+      toUserId: s.user_id,
+      text: cleanText,
+      createdAt: new Date(nowMs).toISOString(),
+      storyReply: {
+        storyId: s.story_id,
+        ownerId: s.user_id,
+        isPhoto: Boolean(s.media_url),
+        img: s.media_url || '',
+        textSnippet: String(s.content || '').slice(0, 120),
+        expiresAtMs: s.expires_at_ms,
+      },
+    };
+    if (s.user_id !== viewerId) {
+      this._notify(s.user_id, 'STORY_DM_REPLY', 'Durumunuza yeni bir mesaj yanıtı geldi.', storyId, nowMs);
+    }
+    return { ok: true, message: dmMessage };
   }
 
   getNotifications(userId) {

@@ -2360,6 +2360,29 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, socialSvc.viewStatus({ viewerId: auth.user.id, statusId: decodeURIComponent(mStatusView[1]) }));
       }
 
+      const mStoryReact = p.match(/^\/api\/v1\/social\/stories\/([^/]+)\/react$/);
+      if (req.method === 'POST' && mStoryReact) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, socialSvc.reactToStory({ viewerId: auth.user.id, storyId: decodeURIComponent(mStoryReact[1]), emoji: body.emoji }));
+      }
+
+      const mStoryReply = p.match(/^\/api\/v1\/social\/stories\/([^/]+)\/reply$/);
+      if (req.method === 'POST' && mStoryReply) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        return sendJson(res, 201, socialSvc.replyToStory({ viewerId: auth.user.id, storyId: decodeURIComponent(mStoryReply[1]), text: body.text }));
+      }
+
+      const mStoryDel = p.match(/^\/api\/v1\/social\/stories\/([^/]+)$/);
+      if (req.method === 'DELETE' && mStoryDel) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, socialSvc.deleteStory({ userId: auth.user.id, storyId: decodeURIComponent(mStoryDel[1]) }));
+      }
+
       /* ─── DISCOVER, SOCIAL COMPATIBILITY, CHAT INVITE & MEET FRIEND ─── */
       if (req.method === 'GET' && p === '/api/v1/discover/games') {
         const auth = authenticate(req);

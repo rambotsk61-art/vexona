@@ -460,6 +460,8 @@ window.renderActiveModal = function(modal) {
                   <div class="dm-gift-sub">${window.esc(m.text || '')}</div>
                 </div>
               </div>`;
+          } else if (m.type === 'story_reply' && typeof window.renderStoryReplyBubble === 'function') {
+            content = window.renderStoryReplyBubble(m);
           } else {
             content = window.esc(m.text);
           }
@@ -1049,45 +1051,12 @@ window.renderActiveModal = function(modal) {
       </button>
     `;
   } else if (type === 'story_viewer') {
-    const stories = window.state.stories || [];
-    const idx = Math.max(0, stories.findIndex(s => s.id === payload));
-    const st = stories[idx];
-    if (!st) return '';
-    st.seen = true;
-    const u = window.getUser(st.userId);
-    const prev = stories[idx - 1];
-    const next = stories[idx + 1];
-    return `<div class="story-viewer-backdrop" onclick="if(event.target===this)window.closeModal()">
-      <div class="story-viewer-card" style="background:linear-gradient(160deg, ${window.esc(st.color || '#7c3aed')} 0%, #090d1f 75%);">
-        <div class="story-progress-bar"><div class="story-progress-fill"></div></div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
-          <div class="list-card-left">${window.renderUserAvatar(u, 38, true)}<div><div style="font-weight:700;color:#fff;font-size:13.5px;">${window.esc(u.name)}</div><div style="font-size:11px;color:#e2e8f0;">${window.esc(st.time || 'Şimdi')}</div></div></div>
-          <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
-        </div>
-        <div class="story-viewer-quote">${window.esc(st.text)}</div>
-        <div style="display:flex;justify-content:center;gap:10px;">
-          ${['🔥','💜','😂','👏'].map(em => `<button class="story-rx-btn" onclick="window.showToast('${em} tepkin gönderildi!')">${em}</button>`).join('')}
-        </div>
-        <div class="grid-2" style="width:100%;">
-          <button class="btn-secondary" ${!prev ? 'disabled' : ''} onclick="window.openStory('${prev ? prev.id : st.id}')">← Önceki</button>
-          <button class="btn-primary" ${!next ? 'onclick="window.closeModal()"' : `onclick="window.openStory('${next.id}')"`}>${next ? 'Sonraki →' : 'Kapat'}</button>
-        </div>
-      </div>
-    </div>`;
+    if (typeof window.renderEnhancedStoryViewer === 'function') {
+      return window.renderEnhancedStoryViewer(payload);
+    }
+    return '';
   } else if (type === 'new_story') {
-    body = `
-      <div class="sheet-header"><div class="sheet-title">✨ Durum / Hikâye Paylaş</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div class="field"><label>Durum Mesajın</label><textarea id="st-text" rows="3" maxlength="120" placeholder="Ne yapıyorsun? Toplulukla paylaş..."></textarea></div>
-      <div class="field"><label>Arka Plan Rengi</label>
-        <select id="st-color">
-          <option value="#7c3aed">💜 Mor Neon</option>
-          <option value="#0284c7">💙 Siber Mavi</option>
-          <option value="#db2777">💗 Plazma Pembe</option>
-          <option value="#059669">💚 Zümrüt</option>
-        </select>
-      </div>
-      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitNewStory()">Hikâyeyi Paylaş</button>
-    `;
+    body = typeof window.renderNewStatusStudioModal === 'function' ? window.renderNewStatusStudioModal() : '';
   } else if (type === 'seat_actions') {
     const { roomId, seatIdx } = payload || {};
     const room = window.state.rooms.find(r => r.id === roomId);
