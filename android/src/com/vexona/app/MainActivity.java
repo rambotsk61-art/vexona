@@ -175,6 +175,20 @@ public class MainActivity extends Activity {
             public void exitApp() {
                 runOnUiThread(MainActivity.this::finish);
             }
+
+            @JavascriptInterface
+            public void hideKeyboard() {
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        android.view.inputmethod.InputMethodManager imm =
+                                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                        if (imm != null) {
+                            imm.hideSoftInputFromWindow(webView.getWindowToken(), 0);
+                        }
+                        webView.clearFocus();
+                    }
+                });
+            }
         }, "VexonaNative");
         setContentView(root);
 

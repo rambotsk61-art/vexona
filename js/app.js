@@ -257,6 +257,13 @@ window.handleBackNavigation = function() {
     window.renderOverlays();
     return 'handled';
   }
+  // 2.5 Dedicated back-button, keyboard, emoji & unsaved-progress guard for Status Composer/Viewer
+  if (window.ui.modal && (window.ui.modal.type === 'new_story' || window.ui.modal.type === 'story_viewer')) {
+    if (typeof window.handleStatusBackNavigation === 'function') {
+      const res = window.handleStatusBackNavigation();
+      if (res === 'handled') return 'handled';
+    }
+  }
   // 3. If a modal/panel/detail sheet is open, return to its valid parent modal or close it
   if (window.ui.modal) {
     window.closeModal();
