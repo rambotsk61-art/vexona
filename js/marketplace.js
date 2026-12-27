@@ -220,7 +220,7 @@ window.renderMarketplaceBoard = function() {
   });
 
   if (mu.sort === 'most_viewed') filtered.sort((a, b) => (b.views || 0) - (a.views || 0));
-  else if (mu.sort === 'featured') filtered.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || (b.publishedAtMs || 0) - (a.publishedAtMs || 0));
+  else if (mu.sort === 'oldest') filtered.sort((a, b) => (a.publishedAtMs || 0) - (b.publishedAtMs || 0));
   else filtered.sort((a, b) => (b.publishedAtMs || 0) - (a.publishedAtMs || 0));
 
   const featured = allActive.filter(l => l.featured).slice(0, 4);
@@ -281,13 +281,12 @@ window.renderMarketplaceBoard = function() {
         <button class="btn-secondary" style="padding:10px;font-size:12px;" onclick="window.openModal('mkt_my_listings')">📋 İlanlarım (${myCount})</button>
       </div>
 
-      <!-- Search + Sort (STRICTLY NO PRICE FILTER) -->
+      <!-- Sort Filter (STRICTLY NO PRICE FILTER) -->
       <div style="display:flex;gap:6px;">
-        <input id="mkt-search-input" type="search" value="${window.esc(mu.q)}" placeholder="Oyun, başlık, #etiket veya açıklama ara..." oninput="window.mktSetSearch(this.value)" style="flex:1;padding:8px 11px;border-radius:11px;border:1px solid rgba(255,255,255,0.12);background:rgba(15,23,42,0.85);color:#fff;font-size:12px;" />
-        <select onchange="window.mktSetSort(this.value)" style="padding:8px;border-radius:11px;border:1px solid rgba(255,255,255,0.12);background:rgba(15,23,42,0.9);color:#fff;font-size:11px;">
+        <select onchange="window.mktSetSort(this.value)" style="width:100%;padding:9px 11px;border-radius:11px;border:1px solid rgba(255,255,255,0.12);background:rgba(15,23,42,0.9);color:#fff;font-size:12px;">
           <option value="newest" ${mu.sort === 'newest' ? 'selected' : ''}>En Yeni</option>
-          <option value="most_viewed" ${mu.sort === 'most_viewed' ? 'selected' : ''}>En Çok Bakılan</option>
-          <option value="featured" ${mu.sort === 'featured' ? 'selected' : ''}>Öne Çıkan</option>
+          <option value="oldest" ${mu.sort === 'oldest' ? 'selected' : ''}>En Eski</option>
+          <option value="most_viewed" ${mu.sort === 'most_viewed' ? 'selected' : ''}>En Popüler</option>
         </select>
       </div>
 
