@@ -1132,6 +1132,8 @@ window.renderActiveModal = function(modal) {
       <div class="field"><label>Oda Şifresi</label><input id="rp-input" type="password" placeholder="Şifre..." onkeydown="if(event.key==='Enter')window.verifyRoomPassword('${room.id}')" /></div>
       <button class="btn-primary" onclick="window.verifyRoomPassword('${room.id}')">Giriş Yap</button>
     `;
+  } else if (type === 'discover_users' || type === 'chat_invite' || type === 'meet_friend' || type === 'social_prefs') {
+    body = typeof window.renderDiscoverSocialModal === 'function' ? window.renderDiscoverSocialModal(type) : '';
   } else if (type === 'privacy_settings') {
     body = typeof window.renderPrivacySettingsBody === 'function' ? window.renderPrivacySettingsBody() : '';
   } else if (type === 'avatar_studio') {

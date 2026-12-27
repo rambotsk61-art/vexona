@@ -857,10 +857,61 @@ SELECT user_id, balance::BIGINT, NOW()
 FROM gold_accounts
 ON CONFLICT (user_id) DO NOTHING;
 
+/* 19. SOCIAL USER DISCOVER, COMPATIBILITY, CHAT INVITES & MEET FRIEND */
+CREATE TABLE IF NOT EXISTS social_games (
+  game_id     VARCHAR(32) PRIMARY KEY,
+  name        VARCHAR(64) NOT NULL,
+  icon        VARCHAR(16) NOT NULL,
+  category_id VARCHAR(32) NOT NULL REFERENCES room_categories(category_id),
+  color_hex   VARCHAR(16) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_game_preferences (
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id     VARCHAR(32) NOT NULL REFERENCES social_games(game_id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, game_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_game_prefs_game ON user_game_preferences (game_id, user_id);
+
+CREATE TABLE IF NOT EXISTS user_interests (
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  interest_id VARCHAR(32) NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, interest_id)
+);
+
+CREATE TABLE IF NOT EXISTS social_chat_invites (
+  invite_id     UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  invite_type   VARCHAR(24) NOT NULL CHECK (invite_type IN ('discover_invite','meet_friend')),
+  from_user_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id       VARCHAR(32) NOT NULL REFERENCES social_games(game_id),
+  room_id       UUID NOT NULL REFERENCES chat_rooms(room_id) ON DELETE CASCADE,
+  message       TEXT NOT NULL,
+  status        VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','rejected','expired')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at    TIMESTAMPTZ NOT NULL,
+  responded_at  TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_social_invites_to_status ON social_chat_invites (to_user_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_social_invites_from_time ON social_chat_invites (from_user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS social_compatibility_cache (
+  viewer_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  score_percent  SMALLINT CHECK (score_percent BETWEEN 0 AND 100),
+  common_games   JSONB NOT NULL DEFAULT '[]'::jsonb,
+  common_rooms   JSONB NOT NULL DEFAULT '[]'::jsonb,
+  mutual_count   INT NOT NULL DEFAULT 0,
+  reason_text    VARCHAR(200) NOT NULL DEFAULT '',
+  computed_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (viewer_user_id, target_user_id)
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts TO vexona_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events, lobby_gold_transactions TO vexona_app; -- Append-only (no UPDATE/DELETE)
-
-
-

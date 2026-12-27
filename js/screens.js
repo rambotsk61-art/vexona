@@ -248,10 +248,7 @@ window.renderMessagesScreen = function() {
       <span class="badge-pill emerald">${window.state.users.filter(u => u.online).length} Çevrimiçi</span>
     </div>
 
-    <div style="display:flex;gap:6px;margin:2px 0;">
-      <input id="uid-search-input" type="text" maxlength="16" placeholder="ID ile kullanıcı ara (örn: VX-100102)" style="flex:1;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.8);border:1px solid var(--border-subtle);color:#fff;font-size:11.5px;text-transform:uppercase;" />
-      <button class="btn-secondary" style="padding:7px 12px;font-size:11px;white-space:nowrap;" onclick="window.searchUserByIdUI()">🔍 Bul</button>
-    </div>
+    ${typeof window.renderDiscoverMessagesBar === 'function' ? window.renderDiscoverMessagesBar() : ''}
 
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${filter === 'chats' ? 'active' : ''}" onclick="window.setMessagesFilter('chats')">Sohbetler</button>

@@ -28,6 +28,7 @@ import { ModerationService } from './moderation/service.js';
 import { getModCatalog } from './moderation/catalog.js';
 import { AvatarProfileService } from './avatar/service.js';
 import { SocialFeedService } from './social/service.js';
+import { DiscoverSocialService } from './discover/service.js';
 import {
   SlidingWindowRateLimiter,
   applySecurityHeaders,
@@ -89,6 +90,13 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
 
   // In-memory store simulating parameterized PostgreSQL tables (see backend/sql/schema.sql)
   const usersById = new Map();
+  const discoverSvc = new DiscoverSocialService({
+    usersById,
+    socialSvc,
+    roomSvc,
+    pushNotification: (...args) => pushNotification(...args),
+    audit,
+  });
   const usersByEmail = new Map();
   const sessions = new Map(); // sid -> { sid, userId, familyId, refreshHash, ipHash, userAgentHash, createdAt, revoked, mfaVerified }
   const refreshIndex = new Map(); // refreshHash -> sid
@@ -2245,6 +2253,82 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, socialSvc.getAdminStats());
       }
 
+      /* ─── DISCOVER, SOCIAL COMPATIBILITY, CHAT INVITE & MEET FRIEND ─── */
+      if (req.method === 'GET' && p === '/api/v1/discover/games') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, discoverSvc.getCatalog());
+      }
+
+      if (req.method === 'PUT' && p === '/api/v1/discover/preferences') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        const prefs = discoverSvc.setPreferences(auth.user.id, {
+          games: body.games,
+          interests: body.interests,
+          roomIds: body.roomIds,
+        });
+        return sendJson(res, 200, { ok: true, preferences: prefs });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/discover/users') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const query = url.searchParams.get('q') || '';
+        const category = url.searchParams.get('category') || 'recommended';
+        const page = Number(url.searchParams.get('page') || 1);
+        const limit = Number(url.searchParams.get('limit') || 20);
+        return sendJson(res, 200, discoverSvc.discoverUsers(auth.user.id, { query, category, page, limit }));
+      }
+
+      const mCompat = p.match(/^\/api\/v1\/discover\/compatibility\/([^/]+)$/);
+      if (req.method === 'GET' && mCompat) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const targetId = decodeURIComponent(mCompat[1]);
+        if (!usersById.has(targetId)) return sendJson(res, 404, { error: 'user_not_found' });
+        if (discoverSvc._isBlockedEitherWay(auth.user.id, targetId)) return sendJson(res, 403, { error: 'blocked_user' });
+        return sendJson(res, 200, discoverSvc.computeCompatibility(auth.user.id, targetId));
+      }
+
+      const mMeet = p.match(/^\/api\/v1\/discover\/meet\/([^/]+)$/);
+      if (req.method === 'GET' && mMeet) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const friendId = decodeURIComponent(mMeet[1]);
+        return sendJson(res, 200, discoverSvc.getMeetFriendSuggestions(auth.user.id, friendId));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/discover/invites') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        const invite = discoverSvc.createInvite(auth.user.id, {
+          toUserId: String(body.toUserId || ''),
+          gameId: String(body.gameId || ''),
+          roomId: String(body.roomId || ''),
+          type: body.type === 'meet_friend' ? 'meet_friend' : 'discover_invite',
+        });
+        return sendJson(res, 201, { ok: true, invite });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/discover/invites') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const box = url.searchParams.get('box') || 'all';
+        return sendJson(res, 200, { invites: discoverSvc.listInvites(auth.user.id, box) });
+      }
+
+      const mInvResp = p.match(/^\/api\/v1\/discover\/invites\/([^/]+)\/respond$/);
+      if (req.method === 'POST' && mInvResp) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        const out = discoverSvc.respondInvite(auth.user.id, decodeURIComponent(mInvResp[1]), body.action);
+        return sendJson(res, 200, { ok: true, ...out });
+      }
+
       return sendJson(res, 404, { error: 'not_found' });
     } catch (err) {
       const status = err.status || 500;
@@ -2255,7 +2339,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     }
   });
 
-  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, avatarSvc, socialSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
+  return { server, config, audit, ledger, globalSvc, giftWorld, league, roomSvc, moderation, avatarSvc, socialSvc, discoverSvc, usersById, seedVoiceRoom, verificationTokens, resetTokens, passkeys, securityNotifications };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
