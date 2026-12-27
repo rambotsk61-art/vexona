@@ -338,7 +338,14 @@ window.completeAuth = function() {
     return;
   }
   const name = (document.getElementById('auth-name')?.value || '').trim();
+  const gender = (document.getElementById('auth-gender')?.value || '').trim();
   const me = window.getMe();
+  if (gender === 'male' || gender === 'female') {
+    me.gender = gender;
+  } else if (!me.gender) {
+    window.showToast('Lütfen cinsiyetini seçiniz.');
+    return;
+  }
   if (name) {
     me.name = name;
     me.username = '@' + name.toLowerCase().replace(/[^a-z0-9_]/g, '');
@@ -1180,8 +1187,6 @@ window.saveProfileEdit = function() {
   const user = (document.getElementById('ep-user')?.value || '').trim().slice(0, 24);
   const bio = (document.getElementById('ep-bio')?.value || '').trim().slice(0, 160);
   const quote = (document.getElementById('ep-quote')?.value || '').trim().slice(0, 60);
-  const track = (document.getElementById('ep-track')?.value || '').trim();
-  const gender = (document.getElementById('ep-gender')?.value || '').trim();
   if (bio) {
     const check = window.SENTINEL.analyzeContentRisk(bio);
     if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
@@ -1190,12 +1195,30 @@ window.saveProfileEdit = function() {
     const qcheck = window.SENTINEL.analyzeContentRisk(quote);
     if (!qcheck.allowed) { window.showToast('⛔ ' + qcheck.reasons[0]); return; }
   }
-  if (name) me.name = name;
+  if (name && name !== me.name) {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const elapsed = Date.now() - (me.lastNameChangeMs || 0);
+    const freeReady = !me.lastNameChangeMs || elapsed >= 30 * DAY_MS;
+    if (!freeReady) {
+      const daysLeft = Math.ceil((30 * DAY_MS - elapsed) / DAY_MS);
+      if ((me.orbs || 0) < 1000) {
+        window.showToast(`Görünen adı değiştirmek için 1.000 Loby Gold gerekli (veya ${daysLeft} gün bekle).`);
+        return;
+      }
+      const ok = typeof window.confirm === 'function'
+        ? window.confirm(`Aylık ücretsiz isim değiştirme hakkın ${daysLeft} gün sonra yenilenecek.\n\n1.000 Loby Gold harcayarak hemen değiştirmek istiyor musun?`)
+        : true;
+      if (!ok) return;
+      me.orbs -= 1000;
+      if (typeof window.addTx === 'function') window.addTx('Görünen Ad Değişikliği', -1000, 'spend');
+    }
+    me.name = name;
+    me.lastNameChangeMs = Date.now();
+  }
   if (user) me.username = user.startsWith('@') ? user : '@' + user.replace(/[^a-zA-Z0-9_]/g, '');
   if (bio) me.bio = bio;
-  if (gender === 'male' || gender === 'female' || gender === '') me.gender = gender;
   me.statusQuote = quote;
-  if (track) me.profileTrack = track;
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.addLog('Profil bilgileri güncellendi: ' + me.name);
   window.vibrateTap(14);
   window.closeModal();

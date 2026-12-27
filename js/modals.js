@@ -994,39 +994,40 @@ window.renderActiveModal = function(modal) {
     `;
   } else if (type === 'edit_profile') {
     const me = window.getMe();
-    body = `
-      <div class="sheet-header"><div class="sheet-title">✏️ Profili Düzenle</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div class="list-card" style="justify-content:space-between;align-items:center;">
-        <div class="list-card-left">
-          ${window.renderUserAvatar(me, 46, true)}
-          <div>
-            <div class="list-card-title" style="font-size:12.5px;">Profil Fotoğrafı</div>
-            <div class="list-card-sub">Telefon galerinden seç • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const elapsed = Date.now() - (me.lastNameChangeMs || 0);
+    const freeReady = !me.lastNameChangeMs || elapsed >= 30 * DAY_MS;
+    const daysLeft = freeReady ? 0 : Math.ceil((30 * DAY_MS - elapsed) / DAY_MS);
+    const nameHint = freeReady
+      ? `<span style="color:#34d399;font-size:10.5px;font-weight:700;">Ayda 1 ücretsiz hak: Hazır ✓</span>`
+      : `<span style="color:#fde68a;font-size:10.5px;font-weight:700;">Sonraki ücretsiz: ${daysLeft} gün • Hemen: ${window.VEXONA_ICONS.orb(12)} 1.000 Loby Gold</span>`;
+    return `<div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Profili Düzenle">
+      <div class="lb-fs-body" style="display:flex;flex-direction:column;gap:12px;height:100%;overflow-y:auto;padding:14px 16px 28px;">
+        <div class="sheet-header"><div class="sheet-title">✏️ Profili Düzenle</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+        <div class="list-card" style="justify-content:space-between;align-items:center;">
+          <div class="list-card-left">
+            ${window.renderUserAvatar(me, 48, true)}
+            <div>
+              <div class="list-card-title" style="font-size:12.5px;">Profil Fotoğrafı</div>
+              <div class="list-card-sub">Telefon galerinden seç • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <label class="btn-primary" style="padding:5px 9px;font-size:11px;cursor:pointer;white-space:nowrap;">📷 Seç<input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" /></label>
+            ${me.photoUrl ? `<button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.removeProfilePhoto()">Avatar</button>` : ''}
           </div>
         </div>
-        <div style="display:flex;gap:6px;">
-          <label class="btn-primary" style="padding:5px 9px;font-size:11px;cursor:pointer;white-space:nowrap;">📷 Seç<input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" /></label>
-          ${me.photoUrl ? `<button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.removeProfilePhoto()">Avatar</button>` : ''}
+        <div class="field">
+          <label style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><span>Görünen Ad</span>${nameHint}</label>
+          <input id="ep-name" type="text" maxlength="32" value="${window.esc(me.name)}" />
         </div>
+        <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" maxlength="24" value="${window.esc(me.username)}" /></div>
+        <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="3" maxlength="160">${window.esc(me.bio)}</textarea></div>
+        <div class="field"><label>Durum Sözü</label><input id="ep-quote" type="text" maxlength="60" placeholder="Kısa ruh halin..." value="${window.esc(me.statusQuote || '')}" /></div>
+        <button class="btn-primary" style="width:100%;padding:13px;margin-top:4px;" onclick="window.saveProfileEdit()">Değişiklikleri Kaydet</button>
       </div>
-      <div class="field"><label>Görünen Ad</label><input id="ep-name" type="text" value="${window.esc(me.name)}" /></div>
-      <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" value="${window.esc(me.username)}" /></div>
-      <div class="field"><label>Cinsiyet</label>
-        <select id="ep-gender">
-          <option value="male" ${me.gender==='male'?'selected':''}>♂ Erkek (Mavi)</option>
-          <option value="female" ${me.gender==='female'?'selected':''}>♀ Kadın (Pembe)</option>
-          <option value="" ${!me.gender?'selected':''}>Belirtilmedi</option>
-        </select>
-      </div>
-      <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="2">${window.esc(me.bio)}</textarea></div>
-      <div class="field"><label>Durum Sözü</label><input id="ep-quote" type="text" maxlength="60" placeholder="Kısa ruh halin..." value="${window.esc(me.statusQuote || '')}" /></div>
-      <div class="field"><label>Profil Müziği (Demo)</label>
-        <select id="ep-track">
-          ${(window.VEXONA_PROFILE_TRACKS || []).map(t => `<option value="${t.id}" ${(me.profileTrack || 'lofi_night') === t.id ? 'selected' : ''}>${t.icon} ${window.esc(t.name)} — ${window.esc(t.artist)}</option>`).join('')}
-        </select>
-      </div>
-      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.saveProfileEdit()">Değişiklikleri Kaydet</button>
-    `;
+    </div>`;
   } else if (type === 'lucky_wheel') {
     const today = new Date().toISOString().slice(0, 10);
     const wheelReady = window.state.luckyWheelLastDate !== today;
@@ -1174,6 +1175,12 @@ window.renderAuthOverlay = function() {
     <div class="auth-card">
       <div style="font-family:var(--font-display);font-size:17px;font-weight:700;">Hesabına Giriş Yap / Kayıt Ol</div>
       <div class="field"><label>Kullanıcı Adı</label><input id="auth-name" type="text" value="KuzeyNova" /></div>
+      <div class="field"><label>Cinsiyet</label>
+        <select id="auth-gender">
+          <option value="male">♂ Erkek (Mavi)</option>
+          <option value="female">♀ Kadın (Pembe)</option>
+        </select>
+      </div>
       <div class="field"><label>E-posta veya Telefon</label><input id="auth-email" type="email" value="kuzey@vexona.app" /></div>
       <div class="field"><label>Şifre</label><input id="auth-pass" type="password" placeholder="En az 10 karakter, büyük/küçük, rakam, sembol" oninput="window.checkAuthPassword(this.value)" /></div>
       <div id="auth-pw-hint" style="font-size:11px;color:var(--text-secondary);">Güçlü parola politikası aktif (Argon2id üretim hedefi).</div>
