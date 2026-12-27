@@ -248,6 +248,11 @@ window.renderMessagesScreen = function() {
       <span class="badge-pill emerald">${window.state.users.filter(u => u.online).length} Çevrimiçi</span>
     </div>
 
+    <div style="display:flex;gap:6px;margin:2px 0;">
+      <input id="uid-search-input" type="text" maxlength="16" placeholder="ID ile kullanıcı ara (örn: VX-100102)" style="flex:1;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.8);border:1px solid var(--border-subtle);color:#fff;font-size:11.5px;text-transform:uppercase;" />
+      <button class="btn-secondary" style="padding:7px 12px;font-size:11px;white-space:nowrap;" onclick="window.searchUserByIdUI()">🔍 Bul</button>
+    </div>
+
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${filter === 'chats' ? 'active' : ''}" onclick="window.setMessagesFilter('chats')">Sohbetler</button>
       <button class="pill-tab ${filter === 'requests' ? 'active' : ''}" onclick="window.setMessagesFilter('requests')">İstekler (${window.state.conversations.filter(c => c.request).length})</button>
@@ -599,11 +604,6 @@ window.renderProfileScreen = function() {
         <div class="stat-box"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
         <div class="stat-box"><div class="stat-val" style="color:#fde68a;">🪙 ${window.formatNum(typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : (me.orbs || 0))}</div><div class="stat-lbl">Lobby Gold</div></div>
         <div class="stat-box"><div class="stat-val">${window.formatNum(me.giftsReceived || 0)}</div><div class="stat-lbl">Hediye</div></div>
-      </div>
-
-      <div style="display:flex;gap:6px;margin-top:6px;">
-        <input id="uid-search-input" type="text" maxlength="16" placeholder="ID ile kullanıcı ara (örn: VX-100102)" style="flex:1;padding:7px 10px;border-radius:10px;background:rgba(15,23,42,0.8);border:1px solid var(--border-subtle);color:#fff;font-size:11.5px;text-transform:uppercase;" />
-        <button class="btn-secondary" style="padding:7px 12px;font-size:11px;white-space:nowrap;" onclick="window.searchUserByIdUI()">🔍 Bul</button>
       </div>
 
       <!-- Separate Popularity & Protection Score Meters -->
