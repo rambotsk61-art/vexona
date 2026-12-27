@@ -366,7 +366,7 @@ window.confirmGlobalCheckout = function(packId, method) {
   window.vibrateTap?.(20);
   window.closeModal();
   window.renderApp();
-  window.showToast(`✅ ${totalCoins.toLocaleString('tr-TR')} Lobby Gold eklendi (${q.displayTotal})`);
+  window.showToast(`✅ ${totalCoins.toLocaleString('tr-TR')} Loby Gold eklendi (${q.displayTotal})`);
 };
 
 window.adminToggleGlobalLang = function(code) {

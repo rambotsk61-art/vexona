@@ -140,7 +140,7 @@ window.studioBuyItem = function(itemId) {
   }
   const bal = typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : (window.getMe()?.orbs || 0);
   if (bal < item.price) {
-    window.showToast(`⚠️ Yeterli Lobby Gold yok! Gerekli: ${item.price} Lobby Gold`);
+    window.showToast(`⚠️ Yeterli Loby Gold yok! Gerekli: ${item.price} Loby Gold`);
     return;
   }
   if (typeof window.recordGoldTx === 'function' && !window.recordGoldTx('avatar_purchase', -item.price, item.id)) return;
@@ -211,7 +211,7 @@ window.renderAvatarStudioModalBody = function() {
     <div class="sheet-header">
       <div class="sheet-title">🎭 Avatar & Kıyafet Stüdyosu</div>
       <div style="display:flex;align-items:center;gap:6px;">
-        <span class="badge-pill amber">🪙 ${gold.toLocaleString('tr-TR')} Lobby Gold</span>
+        <span class="badge-pill amber">${window.VEXONA_ICONS.orb(13)} ${gold.toLocaleString('tr-TR')} Loby Gold</span>
         <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
       </div>
     </div>
@@ -232,7 +232,7 @@ window.renderAvatarStudioModalBody = function() {
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;max-height:38vh;overflow-y:auto;">
       ${items.map(item => {
         const owned = window.studioCanUse(item);
-        const badge = owned ? '<span style="color:#6ee7b7;">ÜCRETSİZ / SAHİPSİN</span>' : item.access === 'gold' ? `<span style="color:#fbbf24;">🪙 ${item.price} LOBBY GOLD</span>` : `<span style="color:#a5b4fc;">🔒 SV.${item.level} GEREKLİ</span>`;
+        const badge = owned ? '<span style="color:#6ee7b7;">ÜCRETSİZ / SAHİPSİN</span>' : item.access === 'gold' ? `<span style="color:#fbbf24;">${window.VEXONA_ICONS.orb(13)} ${item.price} LOBY GOLD</span>` : `<span style="color:#a5b4fc;">🔒 SV.${item.level} GEREKLİ</span>`;
         return `<div class="list-card" style="flex-direction:column;align-items:center;gap:4px;padding:8px;cursor:pointer;" onclick="window.studioPreviewItem('${item.id}')">
           ${window.renderStudioItemThumb(item)}
           <div style="font-size:11.5px;font-weight:700;color:#fff;text-align:center;">${window.esc(item.name)}</div>

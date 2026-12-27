@@ -61,7 +61,7 @@ window.ensureGoldState = function() {
   if (!me) return;
   if (typeof me.orbs !== 'number') me.orbs = 0;
 
-  // One-time idempotent 1:1 migration: legacy state.gold -> unified Lobby Gold (me.orbs)
+  // One-time idempotent 1:1 migration: legacy state.gold -> unified Loby Gold (me.orbs)
   if (!window.state.lobbyGoldUnified) {
     const legacyGold = (typeof window.state.gold === 'number' && window.state.gold > 0) ? window.state.gold : 0;
     if (legacyGold > 0) {
@@ -82,7 +82,7 @@ window.ensureGoldState = function() {
     window.state.lobbyGoldUnified = true;
   }
 
-  // Ensure VX-100101's one-time +100,000 Lobby Gold grant is preserved once
+  // Ensure VX-100101's one-time +100,000 Loby Gold grant is preserved once
   const grantId = 'grant_vx100101_100k_gold_v1';
   if (me.profileId === 'VX-100101' && !window.state.appliedGoldGrants.includes(grantId)) {
     const prev = me.orbs;
@@ -141,16 +141,16 @@ window.buyRoomBackground = function(bgId, roomId = '') {
   }
   const bal = window.getGoldBalance();
   if (bal < bg.priceGold) {
-    window.showToast(`⚠️ Yeterli Lobby Gold yok! Gerekli: ${bg.priceGold} Lobby Gold (Mevcut: ${bal})`);
+    window.showToast(`⚠️ Yeterli Loby Gold yok! Gerekli: ${bg.priceGold} Loby Gold (Mevcut: ${bal})`);
     return;
   }
   if (!window.recordGoldTx('background_purchase', -bg.priceGold, bg.id)) return;
   window.state.ownedRoomBgs.push(bg.id);
-  window.addLog(`Arka plan satın alındı: ${bg.name} (-${bg.priceGold} Lobby Gold)`);
+  window.addLog(`Arka plan satın alındı: ${bg.name} (-${bg.priceGold} Loby Gold)`);
   window.saveVexonaState();
   window.renderApp();
   window.renderOverlays();
-  window.showToast(`✅ ${bg.name} envanterine eklendi! (-${bg.priceGold} Lobby Gold)`);
+  window.showToast(`✅ ${bg.name} envanterine eklendi! (-${bg.priceGold} Loby Gold)`);
 };
 
 window.applyRoomBackground = function(roomId, bgId) {
@@ -278,7 +278,7 @@ window.renderRoomBgStoreBody = function(roomId) {
     <div class="sheet-header">
       <div class="sheet-title">🎨 Oda Tasarım Mağazası</div>
       <div style="display:flex;align-items:center;gap:6px;">
-        <span class="badge-pill amber">🪙 ${window.getGoldBalance().toLocaleString('tr-TR')} Lobby Gold</span>
+        <span class="badge-pill amber">${window.VEXONA_ICONS.orb(13)} ${window.getGoldBalance().toLocaleString('tr-TR')} Loby Gold</span>
         <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
       </div>
     </div>
@@ -297,7 +297,7 @@ window.renderRoomBgStoreBody = function(roomId) {
           </div>
           <div style="padding:8px;display:flex;flex-direction:column;gap:5px;">
             <div style="font-size:12px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(bg.name)}</div>
-            <div style="font-size:11px;color:#fbbf24;font-weight:700;">${isOwned ? '✅ Envanterinde' : `🪙 ${bg.priceGold} Lobby Gold`}</div>
+            <div style="font-size:11px;color:#fbbf24;font-weight:700;">${isOwned ? '✅ Envanterinde' : `${window.VEXONA_ICONS.orb(13)} ${bg.priceGold} Loby Gold`}</div>
             ${isOwned
               ? `<button class="${isActive ? 'btn-secondary' : 'btn-primary'}" style="padding:6px;font-size:11px;" onclick="window.applyRoomBackground('${roomId}','${bg.id}')">${isActive ? 'Kullanılıyor' : 'Kullan'}</button>`
               : `<button class="btn-gold" style="padding:6px;font-size:11px;" onclick="window.buyRoomBackground('${bg.id}','${roomId}')">Satın Al</button>`

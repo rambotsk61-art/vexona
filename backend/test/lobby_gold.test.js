@@ -34,7 +34,7 @@ async function registerAndLogin(base, email, displayName = 'Player', password = 
   return { userId: reg.json.userId, token: login.json.accessToken };
 }
 
-test('Unified Lobby Gold: 1:1 legacy migration, Google Play Billing, duplicate/canceled rejection & single balance across all sinks', async () => {
+test('Unified Loby Gold: 1:1 legacy migration, Google Play Billing, duplicate/canceled rejection & single balance across all sinks', async () => {
   const t = await startTestServer();
   try {
     const user = await registerAndLogin(t.base, 'lg_user@example.com', 'LobbyPlayer');
@@ -56,10 +56,10 @@ test('Unified Lobby Gold: 1:1 legacy migration, Google Play Billing, duplicate/c
       refId: 'seed_gold',
     });
 
-    // Migrate 1:1 -> MUST equal exactly 500 Lobby Gold, and running twice MUST NOT double-count!
+    // Migrate 1:1 -> MUST equal exactly 500 Loby Gold, and running twice MUST NOT double-count!
     const mig1 = await reqJson(t.base, 'POST', '/api/v1/wallet/migrate-lobby-gold', { token: user.token });
     assert.equal(mig1.status, 200);
-    assert.equal(mig1.json.currency, 'Lobby Gold');
+    assert.equal(mig1.json.currency, 'Loby Gold');
     assert.equal(mig1.json.migratedAmount, 300);
     assert.equal(mig1.json.lobbyGoldBalance, 500);
 
@@ -67,13 +67,13 @@ test('Unified Lobby Gold: 1:1 legacy migration, Google Play Billing, duplicate/c
     assert.equal(mig2.json.migratedAmount, 0);
     assert.equal(mig2.json.lobbyGoldBalance, 500);
 
-    // 2. Google Play Billing catalog returns Lobby Gold packs
+    // 2. Google Play Billing catalog returns Loby Gold packs
     const cat = await reqJson(t.base, 'GET', '/api/v1/play/billing/catalog');
     assert.equal(cat.status, 200);
-    assert.equal(cat.json.currency, 'Lobby Gold');
+    assert.equal(cat.json.currency, 'Loby Gold');
     assert.ok(cat.json.packs.length >= 4);
 
-    // 3. Canceled/failed Google Play purchase MUST NOT add Lobby Gold
+    // 3. Canceled/failed Google Play purchase MUST NOT add Loby Gold
     const canceled = await reqJson(t.base, 'POST', '/api/v1/play/billing/verify', {
       token: user.token,
       body: { purchaseToken: 'canceled_tok_1234567890', productId: 'pack_starter' },
@@ -81,13 +81,13 @@ test('Unified Lobby Gold: 1:1 legacy migration, Google Play Billing, duplicate/c
     assert.equal(canceled.status, 400);
     assert.equal((await reqJson(t.base, 'GET', '/api/v1/wallet/lobby-gold', { token: user.token })).json.lobbyGoldBalance, 500);
 
-    // 4. Verified Google Play purchase credits +500 Lobby Gold -> 1000
+    // 4. Verified Google Play purchase credits +500 Loby Gold -> 1000
     const buyPlay = await reqJson(t.base, 'POST', '/api/v1/play/billing/verify', {
       token: user.token,
       body: { purchaseToken: 'valid_lobby_gold_tok_001', productId: 'pack_starter' },
     });
     assert.equal(buyPlay.status, 201);
-    assert.equal(buyPlay.json.currency, 'Lobby Gold');
+    assert.equal(buyPlay.json.currency, 'Loby Gold');
     assert.equal(buyPlay.json.creditedLobbyGold, 500);
     assert.equal(buyPlay.json.lobbyGoldBalance, 1000);
 
@@ -98,11 +98,11 @@ test('Unified Lobby Gold: 1:1 legacy migration, Google Play Billing, duplicate/c
     });
     assert.equal(dupPlay.status, 409);
 
-    // 6. ALL sinks spend from the EXACT SAME single Lobby Gold balance (1000):
+    // 6. ALL sinks spend from the EXACT SAME single Loby Gold balance (1000):
     //    - Create room (-10) -> 990
     const rm = await reqJson(t.base, 'POST', '/api/v1/rooms', {
       token: user.token,
-      body: { categoryId: 'okey', roomName: 'Lobby Gold Okey' },
+      body: { categoryId: 'okey', roomName: 'Loby Gold Okey' },
     });
     assert.equal(rm.status, 201);
     assert.equal(rm.json.goldBalance, 990);

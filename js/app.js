@@ -17,7 +17,7 @@ window.renderTopbar = function() {
       </button>
     </div>
     <div class="topbar-right">
-      <button class="coin-pill" onclick="window.openOrbStore()" title="Lobby Gold Bakiyesi & Yükle">
+      <button class="coin-pill" onclick="window.openOrbStore()" title="Loby Gold Bakiyesi & Yükle">
         ${window.VEXONA_ICONS.orb(14)}
         <span>${me.orbs.toLocaleString('tr-TR')}</span>
         <span class="coin-plus">+</span>
@@ -386,7 +386,7 @@ window.claimDailyReward = function() {
   window.progressQuest('q1');
   window.vibrateTap(25);
   window.renderApp();
-  window.showToast(`🎁 Gün ${day}/7: +${bonus} Lobby Gold hesabına eklendi!`);
+  window.showToast(`🎁 Gün ${day}/7: +${bonus} Loby Gold hesabına eklendi!`);
 };
 
 window.claimQuest = function(qid) {
@@ -396,7 +396,7 @@ window.claimQuest = function(qid) {
   window.getMe().orbs += q.reward;
   window.addTx('Görev: ' + q.title, +q.reward, 'reward');
   window.renderApp();
-  window.showToast(`+${q.reward} Lobby Gold kazandın!`);
+  window.showToast(`+${q.reward} Loby Gold kazandın!`);
 };
 
 /* Voice Rooms & Real-Time Matching (Strict Category Isolation) */
@@ -437,7 +437,7 @@ window.submitCreateRoom = async function() {
   if (typeof window.ensureGoldState === 'function') window.ensureGoldState();
   const goldBal = typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : 0;
   if (goldBal < fee) {
-    window.showToast(`⚠️ Oda açmak için ${fee} Lobby Gold gerekli. Mevcut bakiyen: ${goldBal} Lobby Gold.`);
+    window.showToast(`⚠️ Oda açmak için ${fee} Loby Gold gerekli. Mevcut bakiyen: ${goldBal} Loby Gold.`);
     return;
   }
 
@@ -447,7 +447,7 @@ window.submitCreateRoom = async function() {
   const nowMs = Date.now();
   const roomId = 'rm_' + nowMs;
   if (typeof window.recordGoldTx === 'function' && !window.recordGoldTx('room_creation_fee', -fee, roomId)) {
-    window.showToast(`⚠️ Yeterli Lobby Gold bulunamadı.`);
+    window.showToast(`⚠️ Yeterli Loby Gold bulunamadı.`);
     return;
   }
   const seats = Array.from({ length: maxUsers }, (_, i) => i === 0 ? { userId: me.id, micOn: true, speaking: false, muted: false } : null);
@@ -459,7 +459,7 @@ window.submitCreateRoom = async function() {
     textMutedUsers: [], miniChatBlockedUsers: [], lockedSeats: [],
     createdAt: nowMs, lastActivityAt: nowMs, emptySince: null, everUsed: false,
     rules, seats,
-    messages: [{ id: 'ms_' + nowMs, type: 'system', text: `Oda kuruldu! Oda ID: ${roomCode} (-${fee} Lobby Gold)` }]
+    messages: [{ id: 'ms_' + nowMs, type: 'system', text: `Oda kuruldu! Oda ID: ${roomCode} (-${fee} Loby Gold)` }]
   };
   window.state.rooms.unshift(room);
   window.addLog(`Yeni oda açıldı: ${name}`);
@@ -750,7 +750,7 @@ window.buyOrbPack = function(packId) {
   window.getMe().orbs += pk.orbs;
   window.addTx(pk.name + ' Satın Alındı', +pk.orbs, 'reward');
   window.renderApp();
-  window.showToast(`+${pk.orbs.toLocaleString('tr-TR')} Lobby Gold yüklendi!`);
+  window.showToast(`+${pk.orbs.toLocaleString('tr-TR')} Loby Gold yüklendi!`);
 };
 
 window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
@@ -759,7 +759,7 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   const target = window.getUser(targetId);
   if (!gift) return;
   if (me.orbs < gift.cost) {
-    window.showToast('Yetersiz Lobby Gold! Mağazadan yükleyebilirsin.');
+    window.showToast('Yetersiz Loby Gold! Mağazadan yükleyebilirsin.');
     return;
   }
   me.orbs -= gift.cost;
@@ -790,7 +790,7 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
       giftIcon: gift.icon,
       giftName: gift.name,
       cost: gift.cost,
-      text: `${gift.cost} Lobby Gold • ${target.name} kişisine gönderildi`,
+      text: `${gift.cost} Loby Gold • ${target.name} kişisine gönderildi`,
       time: window.nowTime()
     });
     window.ui.dmGiftOpen = false;
@@ -910,7 +910,7 @@ window.sendDirectEmoji = function(targetId, emoji) {
 window.supportUserProtection = function(targetId) {
   const me = window.getMe();
   const target = window.getUser(targetId);
-  if (me.orbs < 50) { window.showToast('Yetersiz Lobby Gold!'); return; }
+  if (me.orbs < 50) { window.showToast('Yetersiz Loby Gold!'); return; }
   me.orbs -= 50;
   target.protection = (target.protection || 0) + 250;
   window.addTx(`${target.name} Koruma Desteği`, -50, 'spend');
@@ -922,7 +922,7 @@ window.buyStoreItem = function(itemId) {
   const it = window.VEXONA_STORE_ITEMS.find(x => x.id === itemId);
   const me = window.getMe();
   if (!it) return;
-  if (me.orbs < it.cost) { window.showToast('Yetersiz Lobby Gold bakiyesi!'); return; }
+  if (me.orbs < it.cost) { window.showToast('Yetersiz Loby Gold bakiyesi!'); return; }
   me.orbs -= it.cost;
   me.inventory = me.inventory || [];
   if (!me.inventory.includes(it.id)) me.inventory.push(it.id);
@@ -944,7 +944,7 @@ window.equipStoreItem = function(itemId) {
 window.activateVIP = function() {
   const me = window.getMe();
   if (me.vip) { window.showToast('VIP üyeliğin zaten aktif!'); return; }
-  if (me.orbs < 1000) { window.showToast('VIP için 1.000 Lobby Gold gerekli!'); return; }
+  if (me.orbs < 1000) { window.showToast('VIP için 1.000 Loby Gold gerekli!'); return; }
   me.orbs -= 1000;
   me.vip = true;
   me.frame = 'gold';
@@ -1134,8 +1134,8 @@ window.adminAddGift = function() {
   const check = window.SENTINEL.analyzeContentRisk(name);
   if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
   window.VEXONA_GIFTS.push({ id: 'g_' + Date.now(), name, icon, cost, popularity: cost * 2, protection: Math.round(cost * 0.5), desc: 'Yönetici tarafından eklendi' });
-  window.addLog(`Mağazaya yeni hediye eklendi: ${name} (${cost} Lobby Gold)`);
-  window.SENTINEL.logSecurityEvent('ADMIN_GIFT_ADDED', 'DÜŞÜK', `Yeni hediye eklendi (${cost} Lobby Gold)`);
+  window.addLog(`Mağazaya yeni hediye eklendi: ${name} (${cost} Loby Gold)`);
+  window.SENTINEL.logSecurityEvent('ADMIN_GIFT_ADDED', 'DÜŞÜK', `Yeni hediye eklendi (${cost} Loby Gold)`);
   window.renderApp();
   window.showToast(`🎁 ${name} mağazaya eklendi!`);
 };
@@ -1147,7 +1147,7 @@ window.adminAddQuest = function() {
   if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
   window.state.quests.unshift({ id: 'q_' + Date.now(), title, reward, progress: 0, target: 1, claimed: false, icon: '🌟' });
   window.addLog(`Yeni etkinlik/görev yayınlandı: ${title}`);
-  window.SENTINEL.logSecurityEvent('ADMIN_EVENT_ADDED', 'DÜŞÜK', `Yeni etkinlik yayınlandı (${reward} Lobby Gold)`);
+  window.SENTINEL.logSecurityEvent('ADMIN_EVENT_ADDED', 'DÜŞÜK', `Yeni etkinlik yayınlandı (${reward} Loby Gold)`);
   window.renderOverlays();
   window.saveVexonaState();
   window.showToast(`🌟 Etkinlik yayınlandı: ${title}`);

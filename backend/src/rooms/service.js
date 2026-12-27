@@ -58,7 +58,7 @@ export class RoomService {
     }
   }
 
-  /* ---- Unified Single Currency: Lobby Gold (atomic, server-validated, non-negative) ---- */
+  /* ---- Unified Single Currency: Loby Gold (atomic, server-validated, non-negative) ---- */
 
   getGoldBalance(userId) {
     if (!userId) return 0;
@@ -88,7 +88,7 @@ export class RoomService {
       id: crypto.randomUUID(),
       user_id: userId,
       tx_type: 'currency_migration_lobby_gold',
-      currency: 'Lobby Gold',
+      currency: 'Loby Gold',
       amount: legacyBal,
       prev_balance: next - legacyBal,
       new_balance: next,
@@ -101,7 +101,7 @@ export class RoomService {
   creditGold(userId, amount, refId = 'grant', txType = 'lobby_gold_credit', nowMs = Date.now()) {
     const amt = Number(amount);
     if (!userId || !Number.isInteger(amt) || amt <= 0) {
-      throw httpError(400, 'invalid_lobby_gold_amount', 'Geçersiz Lobby Gold miktarı.');
+      throw httpError(400, 'invalid_lobby_gold_amount', 'Geçersiz Loby Gold miktarı.');
     }
     const prev = this.getGoldBalance(userId);
     let next;
@@ -122,7 +122,7 @@ export class RoomService {
       id: crypto.randomUUID(),
       user_id: userId,
       tx_type: txType,
-      currency: 'Lobby Gold',
+      currency: 'Loby Gold',
       amount: amt,
       prev_balance: prev,
       new_balance: next,
@@ -137,10 +137,10 @@ export class RoomService {
     const amt = Number(amount);
     const prev = this.getGoldBalance(userId);
     if (!Number.isInteger(amt) || amt <= 0) {
-      throw httpError(400, 'invalid_lobby_gold_amount', 'Geçersiz Lobby Gold miktarı.');
+      throw httpError(400, 'invalid_lobby_gold_amount', 'Geçersiz Loby Gold miktarı.');
     }
     if (prev < amt) {
-      throw httpError(402, 'insufficient_lobby_gold', `Yeterli Lobby Gold yok. Gerekli: ${amt} Lobby Gold, mevcut: ${prev} Lobby Gold.`);
+      throw httpError(402, 'insufficient_lobby_gold', `Yeterli Loby Gold yok. Gerekli: ${amt} Loby Gold, mevcut: ${prev} Loby Gold.`);
     }
     let next;
     if (this.ledger) {
@@ -160,7 +160,7 @@ export class RoomService {
       id: crypto.randomUUID(),
       user_id: userId,
       tx_type: txType,
-      currency: 'Lobby Gold',
+      currency: 'Loby Gold',
       amount: -amt,
       prev_balance: prev,
       new_balance: next,

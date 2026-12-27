@@ -313,10 +313,10 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="field" id="cr-pass-wrap" style="display:none;"><label>Oda Şifresi</label><input id="cr-password" type="text" placeholder="Örn: 1234" /></div>
       <div class="list-card" style="justify-content:space-between;padding:8px 11px;border-color:rgba(251,191,36,0.4);background:rgba(251,191,36,0.08);">
-        <span style="font-size:12px;color:#fde68a;font-weight:700;">🪙 Oda Açma Ücreti: ${window.ROOM_CREATION_FEE_GOLD || 10} Lobby Gold</span>
+        <span style="font-size:12px;color:#fde68a;font-weight:700;">${window.VEXONA_ICONS.orb(13)} Oda Açma Ücreti: ${window.ROOM_CREATION_FEE_GOLD || 10} Loby Gold</span>
         <span class="badge-pill amber">Bakiye: ${typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : 0}</span>
       </div>
-      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitCreateRoom()">Odayı Oluştur (-${window.ROOM_CREATION_FEE_GOLD || 10} Lobby Gold)</button>
+      <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitCreateRoom()">Odayı Oluştur (-${window.ROOM_CREATION_FEE_GOLD || 10} Loby Gold)</button>
     `;
   } else if (type === 'room_admin') {
     const room = window.state.rooms.find(r => r.id === payload);
@@ -331,7 +331,7 @@ window.renderActiveModal = function(modal) {
       <div class="sheet-header">
         <div class="sheet-title">👑 Oda Sahibi Paneli</div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <span class="badge-pill amber">🪙 ${goldBal}</span>
+          <span class="badge-pill amber">${window.VEXONA_ICONS.orb(13)} ${goldBal}</span>
           <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
         </div>
       </div>
@@ -412,7 +412,7 @@ window.renderActiveModal = function(modal) {
           </button>
         `).join('')}
       </div>
-      <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;">Bakiyen: <b style="color:#fde68a;">${me.orbs.toLocaleString('tr-TR')} Lobby Gold</b></div>
+      <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;">Bakiyen: <b style="color:#fde68a;">${me.orbs.toLocaleString('tr-TR')} Loby Gold</b></div>
     `;
   } else if (type === 'direct_chat') {
     const conv = window.state.conversations.find(c => c.userId === payload);
@@ -545,7 +545,7 @@ window.renderActiveModal = function(modal) {
           <button class="btn-secondary" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
           <button class="btn-gold" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${u.id}')">Hediye</button>
         </div>
-        <button class="btn-secondary" style="width:100%;" onclick="window.supportUserProtection('${u.id}')">🛡️ Koruma Puanı Gönder (+50 Lobby Gold)</button>
+        <button class="btn-secondary" style="width:100%;" onclick="window.supportUserProtection('${u.id}')">🛡️ Koruma Puanı Gönder (+50 Loby Gold)</button>
       ` : ''}
     `;
   } else if (type === 'new_post') {
@@ -590,7 +590,7 @@ window.renderActiveModal = function(modal) {
           ${window.state.quests.map(q => {
             const done = q.progress >= q.target;
             return `<div class="list-card">
-              <div class="list-card-left"><span style="font-size:24px;">${q.icon}</span><div><div class="list-card-title" style="font-size:13.5px;">${window.esc(q.title)}</div><div class="list-card-sub" style="color:#fde68a;">Ödül: +${q.reward} Lobby Gold • ${q.progress}/${q.target}</div></div></div>
+              <div class="list-card-left"><span style="font-size:24px;">${q.icon}</span><div><div class="list-card-title" style="font-size:13.5px;">${window.esc(q.title)}</div><div class="list-card-sub" style="color:#fde68a;">Ödül: +${q.reward} Loby Gold • ${q.progress}/${q.target}</div></div></div>
               ${q.claimed ? `<span class="badge-pill emerald">Alındı</span>` : done ? `<button class="btn-gold" style="padding:6px 12px;font-size:11.5px;" onclick="window.claimQuest('${q.id}')">Al</button>` : `<span class="badge-pill">Devam</span>`}
             </div>`;
           }).join('')}
@@ -807,7 +807,7 @@ window.renderActiveModal = function(modal) {
         ${window.state.auditLogs.slice(0, 5).map(l => `<div class="list-card" style="padding:8px 10px;"><span style="font-size:11.5px;color:var(--text-secondary);">[${l.time}] ${window.esc(l.text)}</span></div>`).join('')}
       ` : at === 'users' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
-          ${window.state.users.map(u => `<div class="list-card"><div class="list-card-left">${window.renderUserAvatar(u, 32, false)}<div><div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • ${u.orbs ?? 0} Lobby Gold</div></div></div><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.showToast('${window.SENTINEL.escAttr(u.name)} hesabı denetlendi')">İncele</button></div>`).join('')}
+          ${window.state.users.map(u => `<div class="list-card"><div class="list-card-left">${window.renderUserAvatar(u, 32, false)}<div><div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • ${u.orbs ?? 0} Loby Gold</div></div></div><button class="btn-secondary" style="padding:4px 9px;font-size:11px;" onclick="window.showToast('${window.SENTINEL.escAttr(u.name)} hesabı denetlendi')">İncele</button></div>`).join('')}
         </div>
       ` : at === 'reports' ? `
         <button class="btn-primary" style="width:100%;padding:10px;margin-bottom:8px;" onclick="window.openModal('moderation_center')">🛡️ Şikâyet ve Moderasyon Merkezi (13 Bölüm)</button>
@@ -822,7 +822,7 @@ window.renderActiveModal = function(modal) {
           <div class="kpi-card"><div class="kpi-num">${(window.LOBI_GIFTS_CATALOG || []).length}</div><div class="kpi-lbl">Hediye</div></div>
           <div class="kpi-card"><div class="kpi-num">16</div><div class="kpi-lbl">Kategori</div></div>
           <div class="kpi-card"><div class="kpi-num">${gh.length}</div><div class="kpi-lbl">Gönderim</div></div>
-          <div class="kpi-card"><div class="kpi-num">${totalSpent.toLocaleString('tr-TR')}</div><div class="kpi-lbl">Lobby Gold Hacmi</div></div>
+          <div class="kpi-card"><div class="kpi-num">${totalSpent.toLocaleString('tr-TR')}</div><div class="kpi-lbl">Loby Gold Hacmi</div></div>
         </div>
         <div class="field"><label>Yeni Hediye Adı</label><input id="adm-gw-name" type="text" placeholder="Örn: Bayram Yıldızı" /></div>
         <div class="grid-2">
@@ -831,11 +831,11 @@ window.renderActiveModal = function(modal) {
           </div>
           <div class="field"><label>İkon</label><input id="adm-gw-icon" type="text" value="💎" /></div>
         </div>
-        <div class="field"><label>Fiyat (1 – 100.000 Lobby Gold)</label><input id="adm-gw-cost" type="number" min="1" max="100000" value="300" /></div>
+        <div class="field"><label>Fiyat (1 – 100.000 Loby Gold)</label><input id="adm-gw-cost" type="number" min="1" max="100000" value="300" /></div>
         <button class="btn-primary" onclick="window.adminAddGiftWorld()">🎁 Hediye Kataloğuna Ekle</button>`;
       })() : at === 'events' ? `
         <div class="field"><label>Yeni Görev / Etkinlik Başlığı</label><input id="adm-q-title" type="text" placeholder="Örn: Hafta Sonu Turnuvasına Katıl" /></div>
-        <div class="field"><label>Ödül (Lobby Gold)</label><input id="adm-q-reward" type="number" value="400" /></div>
+        <div class="field"><label>Ödül (Loby Gold)</label><input id="adm-q-reward" type="number" value="400" /></div>
         <button class="btn-gold" onclick="window.adminAddQuest()">Etkinlik / Görev Yayınla</button>
       ` : at === 'global' ? (() => {
         const langs = window.LOBI_LANGUAGES || [];
@@ -908,9 +908,9 @@ window.renderActiveModal = function(modal) {
     const selectedMethod = window.ui.checkoutMethod || q.methods[0];
     const hist = (window.state.paymentHistory || []).slice(0, 4);
     body = `
-      <div class="sheet-header"><div class="sheet-title">💳 Google Play — Lobby Gold</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">💳 Google Play — Loby Gold</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="list-card" style="flex-direction:column;align-items:stretch;gap:6px;padding:12px;">
-        <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>${q.pack.coins.toLocaleString('tr-TR')} Lobby Gold ${q.pack.bonus ? `(+${q.pack.bonus} Bonus)` : ''}</strong><span>${window.esc(q.displaySubtotal)}</span></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>${q.pack.coins.toLocaleString('tr-TR')} Loby Gold ${q.pack.bonus ? `(+${q.pack.bonus} Bonus)` : ''}</strong><span>${window.esc(q.displaySubtotal)}</span></div>
         <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);"><span>Vergi (%${Math.round(q.taxRate * 100)})</span><span>${window.esc(q.displayTax)}</span></div>
         <div style="display:flex;justify-content:space-between;font-size:14.5px;font-weight:800;color:#fde68a;border-top:1px solid var(--border-subtle);padding-top:6px;"><span>Toplam (${window.esc(q.currency)})</span><span>${window.esc(q.displayTotal)}</span></div>
       </div>
@@ -920,7 +920,7 @@ window.renderActiveModal = function(modal) {
       </div>
       <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Güvenli Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
       <p style="font-size:10.5px;color:var(--text-muted);text-align:center;">Kart bilgisi saklanmaz. Üretimde imzalı webhook + idempotency + çift taraflı ledger doğrulaması zorunludur.</p>
-      ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Lobby Gold</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
+      ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Loby Gold</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
     `;
   } else if (type === 'gw_confirm') {
     const cfg = window.ui.gwConfirm || { giftId: 'gw_single_heart', recipientId: '', qty: 1 };
@@ -952,13 +952,13 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="list-card" style="padding:10px 12px;">
         <span style="font-size:12.5px;color:var(--text-secondary);">Toplam Maliyet</span>
-        <strong style="font-size:15px;color:#fde68a;">${total.toLocaleString('tr-TR')} Lobby Gold</strong>
+        <strong style="font-size:15px;color:#fde68a;">${total.toLocaleString('tr-TR')} Loby Gold</strong>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--text-secondary);">
-        <span>Bakiye: ${(me.orbs||0).toLocaleString('tr-TR')} Lobby Gold</span>
+        <span>Bakiye: ${(me.orbs||0).toLocaleString('tr-TR')} Loby Gold</span>
         <span>Animasyon: <button style="color:#22e6ff;font-weight:700;" onclick="window.setGiftAnimMode('${mode==='full'?'reduced':mode==='reduced'?'off':'full'}')">${mode==='full'?'Tam':mode==='reduced'?'Azaltılmış':'Kapalı'}</button></span>
       </div>
-      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGiftWorldSend()">${(me.orbs||0) < total ? 'Yetersiz Lobby Gold — Mağazaya Git' : `Onayla ve Gönder (${total.toLocaleString('tr-TR')} Lobby Gold)`}</button>
+      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGiftWorldSend()">${(me.orbs||0) < total ? 'Yetersiz Loby Gold — Mağazaya Git' : `Onayla ve Gönder (${total.toLocaleString('tr-TR')} Loby Gold)`}</button>
       <p style="font-size:10px;color:var(--text-muted);text-align:center;">Hediyeler eğlence amaçlı sanal içeriktir; gerçek para kazancı veya nakde çevirme vaadi içermez.</p>
     `;
   } else if (type === 'couple_hub') {
@@ -986,7 +986,7 @@ window.renderActiveModal = function(modal) {
           <select id="cpl-target">${others.map(u => `<option value="${u.id}">${window.esc(u.name)}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Özel Yüzük Koleksiyonu (10 Yüzük)</label>
-          <select id="cpl-ring">${rings.map(r => `<option value="${r.id}">${r.icon} ${window.esc(r.name)} — ${r.cost.toLocaleString('tr-TR')} Lobby Gold</option>`).join('')}</select>
+          <select id="cpl-ring">${rings.map(r => `<option value="${r.id}">${r.icon} ${window.esc(r.name)} — ${r.cost.toLocaleString('tr-TR')} Loby Gold</option>`).join('')}</select>
         </div>
         <button class="btn-primary" style="width:100%;padding:11px;" onclick="window.sendCoupleProposalUI(document.getElementById('cpl-target').value,document.getElementById('cpl-ring').value)">💍 Romantik Teklif Gönder</button>
       `}
@@ -1035,13 +1035,13 @@ window.renderActiveModal = function(modal) {
     const stops = prizes.map((p, i) => `${p.color} ${i * sliceDeg}deg ${(i + 1) * sliceDeg}deg`).join(', ');
     body = `
       <div class="sheet-header"><div class="sheet-title">🎡 Günlük Şans Çarkı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <p style="font-size:12px;color:var(--text-secondary);text-align:center;">Her gün 1 ücretsiz dönüşle +500 Lobby Gold\'a kadar kazanabilirsin! (İstemci simülasyonu)</p>
+      <p style="font-size:12px;color:var(--text-secondary);text-align:center;">Her gün 1 ücretsiz dönüşle +500 Loby Gold\'a kadar kazanabilirsin! (İstemci simülasyonu)</p>
       <div class="wheel-stage">
         <div class="wheel-pointer">▼</div>
         <div class="wheel-disc" id="lucky-wheel-disc" style="background:conic-gradient(${stops});transform:rotate(${angle}deg);">
           ${prizes.map((p, i) => {
             const rot = i * sliceDeg + sliceDeg / 2;
-            return `<span class="wheel-lbl" style="transform:rotate(${rot}deg) translateY(-76px);">${window.esc(p.label.replace(' Lobby Gold',''))}</span>`;
+            return `<span class="wheel-lbl" style="transform:rotate(${rot}deg) translateY(-76px);">${window.esc(p.label.replace(' Loby Gold',''))}</span>`;
           }).join('')}
           <div class="wheel-center">★</div>
         </div>
@@ -1089,7 +1089,7 @@ window.renderActiveModal = function(modal) {
       <button class="btn-gold" style="width:100%;" onclick="window.openModal('quests')">🎯 Günlük Görevleri Aç</button>
       <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Cüzdan & Ödül Hareketleri</div>
       <div style="display:flex;flex-direction:column;gap:7px;">
-        ${unreadTx.map(tx => `<div class="list-card" style="padding:9px 11px;"><div><div class="list-card-title" style="font-size:12px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div><span style="font-weight:700;color:${tx.amount>=0?'#6ee7b7':'#fda4af'};">${tx.amount>=0?'+':''}${tx.amount} Lobby Gold</span></div>`).join('')}
+        ${unreadTx.map(tx => `<div class="list-card" style="padding:9px 11px;"><div><div class="list-card-title" style="font-size:12px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div><span style="font-weight:700;color:${tx.amount>=0?'#6ee7b7':'#fda4af'};">${tx.amount>=0?'+':''}${tx.amount} Loby Gold</span></div>`).join('')}
       </div>
       <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Topluluk & Sistem Bildirimleri</div>
       <div style="display:flex;flex-direction:column;gap:7px;">
