@@ -86,9 +86,9 @@ window.renderDiscoverScreen = function() {
         const activeCount = (window.state.rooms || []).filter(r => window.isRoomOccupied ? window.isRoomOccupied(r) : (r.seats || []).some(Boolean)).length;
         const emptyCount = Math.max(0, (window.state.rooms || []).length - activeCount);
         return `
-      <div class="section-header" style="gap:6px;flex-wrap:wrap;">
+      <div class="section-header" style="flex-direction:column;align-items:stretch;gap:7px;">
         <h2 class="section-title" style="font-size:18.5px;font-weight:800;letter-spacing:-0.01em;">🎙️ Sohbet Odaları</h2>
-        <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
           <button class="badge-pill cyan" style="cursor:pointer;border:1px solid rgba(34,211,238,0.45);padding:4px 9px;" onclick="window.openModal('my_rooms')" title="Odalarını yönet">${activeCount} Aktif • ${emptyCount} Boş</button>
           <button class="section-link" style="white-space:nowrap;" onclick="window.openModal('create_room')">+ Oda Aç (${myOpenCount}/4)</button>
         </div>
