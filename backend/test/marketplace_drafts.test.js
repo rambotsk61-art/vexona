@@ -158,3 +158,76 @@ test('Drafts frontend: per-user persistence, offline flag, resume prompt, Taslak
   ctx.window.mktConfirmDeleteDraft();
   assert.equal(ctx.window.mktLoadDrafts().length, 0);
 });
+
+test('Listing back guard: first back hides keyboard only, second back asks discard confirm', () => {
+  const code = fs.readFileSync(new URL('../../js/marketplace.js', import.meta.url), 'utf8');
+  const store = new Map();
+  let hideCalls = 0;
+  let blurCalls = 0;
+  let closeCalls = 0;
+  const activeInput = { tagName: 'INPUT', id: 'mkt-title', blur: () => { blurCalls++; } };
+  const ctx = {
+    localStorage: {
+      getItem: k => store.has(k) ? store.get(k) : null,
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k),
+    },
+    navigator: { onLine: true },
+    window: {
+      VEXONA_ICONS: { orb: () => '', close: '×' },
+      VexonaNative: { hideKeyboard: () => { hideCalls++; } },
+      SENTINEL: { escAttr: s => String(s || '') },
+      esc: s => String(s || ''),
+      getMe: () => ({ id: 'u_me', orbs: 1000, name: 'Kuzey' }),
+      getUser: id => ({ id, name: 'Satıcı' }),
+      renderUserAvatar: () => '',
+      saveVexonaState: () => {},
+      showToast: () => {},
+      openModal: () => {},
+      closeModal: () => { closeCalls++; },
+      renderOverlays: () => {},
+      renderApp: () => {},
+      addEventListener: () => {},
+      state: { exchangeListings: [], transactions: [], notifications: [] },
+      ui: {},
+    },
+    document: { getElementById: () => null, addEventListener: () => {}, activeElement: activeInput },
+    setTimeout, clearTimeout, Date, Math, Set, Array, Object, String, Number, Boolean, parseInt, console,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx);
+
+  ctx.window.mktOpenCreate();
+  ctx.window.ui.mkt.draft.title = 'Yazılan Başlık';
+  ctx.window.ui.mkt.keyboardOpen = true;
+
+  // First back press: ONLY closes keyboard, stays open
+  assert.equal(ctx.window.mktHandleBackNavigation(), 'handled');
+  assert.equal(hideCalls, 1);
+  assert.equal(blurCalls, 1);
+  assert.equal(closeCalls, 0);
+  assert.equal(ctx.window.ui.mkt.discardConfirm, undefined);
+  assert.equal(ctx.window.ui.mkt.draft.title, 'Yazılan Başlık');
+
+  // Second back press: shows discard confirmation dialog
+  ctx.document.activeElement = null;
+  assert.equal(ctx.window.mktHandleBackNavigation(), 'handled');
+  assert.equal(closeCalls, 0);
+  assert.equal(ctx.window.ui.mkt.discardConfirm, true);
+  const dlgHtml = ctx.window.renderMktCreateModal();
+  assert.ok(dlgHtml.includes('Çıkmak istiyor musun? İlerlemen silinecek.'));
+  assert.ok(dlgHtml.includes('Vazgeç'));
+  assert.ok(dlgHtml.includes('Çık ve Sil'));
+
+  // Cancel keeps progress intact
+  ctx.window.mktCancelDiscard();
+  assert.equal(ctx.window.ui.mkt.discardConfirm, false);
+  assert.equal(closeCalls, 0);
+  assert.equal(ctx.window.ui.mkt.draft.title, 'Yazılan Başlık');
+
+  // Confirm discards progress and closes modal
+  ctx.window.mktConfirmDiscardAndExit();
+  assert.equal(closeCalls, 1);
+  assert.equal(ctx.window.ui.mkt.draft, null);
+  assert.equal(ctx.window.mktLoadDrafts().length, 0);
+});

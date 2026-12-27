@@ -265,6 +265,13 @@ window.handleBackNavigation = function() {
       if (res === 'handled') return 'handled';
     }
   }
+  // 2.6 Dedicated back-button, keyboard-first & discard-progress guard for Marketplace listing composer
+  if (window.ui.modal && window.ui.modal.type === 'mkt_create') {
+    if (typeof window.mktHandleBackNavigation === 'function') {
+      const res = window.mktHandleBackNavigation();
+      if (res === 'handled') return 'handled';
+    }
+  }
   // 3. If a modal/panel/detail sheet is open, return to its valid parent modal or close it
   if (window.ui.modal) {
     window.closeModal();

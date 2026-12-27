@@ -625,11 +625,87 @@ window.mktStartNewFreshDraft = function() {
   window.renderOverlays();
 };
 
-window.mktCloseCreateModal = function() {
+window.mktHideKeyboard = function() {
+  try {
+    const ae = typeof document !== 'undefined' ? document.activeElement : null;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) ae.blur();
+  } catch (_) {}
+  try {
+    if (window.VexonaNative && typeof window.VexonaNative.hideKeyboard === 'function') {
+      window.VexonaNative.hideKeyboard();
+    }
+  } catch (_) {}
+};
+
+window.mktHandleBackNavigation = function() {
+  const mu = _mktUi();
   window.mktSyncDraftInputs();
-  window.mktFlushDraftSave('close_modal');
-  _mktUi().resumePrompt = false;
+  const d = mu.draft;
+
+  if (mu.resumePrompt) {
+    mu.resumePrompt = false;
+    window.closeModal();
+    return 'handled';
+  }
+  if (mu.discardConfirm) {
+    mu.discardConfirm = false;
+    if (typeof window.renderOverlays === 'function') window.renderOverlays();
+    return 'handled';
+  }
+  if (d && d.confirming) {
+    d.confirming = false;
+    if (typeof window.renderOverlays === 'function') window.renderOverlays();
+    return 'handled';
+  }
+
+  // 1) Keyboard open -> close keyboard ONLY, stay in listing screen
+  const ae = typeof document !== 'undefined' ? document.activeElement : null;
+  const isMktInputFocused = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') &&
+    String(ae.id || '').startsWith('mkt-');
+  if (mu.keyboardOpen || isMktInputFocused) {
+    window.mktHideKeyboard();
+    mu.keyboardOpen = false;
+    return 'handled';
+  }
+
+  // 2) Unsaved progress -> ask confirmation before exiting
+  if (d && !d.editId && _mktIsDraftMeaningful(d)) {
+    window.mktFlushDraftSave('before_discard_prompt');
+    mu.discardConfirm = true;
+    if (typeof window.renderOverlays === 'function') window.renderOverlays();
+    return 'handled';
+  }
+
+  mu.discardConfirm = false;
+  mu.resumePrompt = false;
   window.closeModal();
+  return 'handled';
+};
+
+window.mktCancelDiscard = function() {
+  _mktUi().discardConfirm = false;
+  if (typeof window.renderOverlays === 'function') window.renderOverlays();
+};
+
+window.mktConfirmDiscardAndExit = function() {
+  const mu = _mktUi();
+  if (_mktSaveTimer) {
+    clearTimeout(_mktSaveTimer);
+    _mktSaveTimer = null;
+  }
+  if (mu.draft && mu.draft.id) {
+    window.mktDeleteDraftById(mu.draft.id);
+  }
+  mu.draft = null;
+  mu.discardConfirm = false;
+  mu.resumePrompt = false;
+  mu.keyboardOpen = false;
+  window.mktHideKeyboard();
+  window.closeModal();
+};
+
+window.mktCloseCreateModal = function() {
+  return window.mktHandleBackNavigation();
 };
 
 window.mktHandlePhotoFiles = function(input) {
@@ -865,6 +941,20 @@ window.renderMktCreateModal = function() {
       </div>`;
   }
 
+  if (mu.discardConfirm) {
+    return `
+      <div class="sheet-header"><div class="sheet-title">⚠️ Çıkış Onayı</div><button class="icon-btn" onclick="window.mktCancelDiscard()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="list-card" style="padding:14px;background:rgba(244,63,94,0.1);border-color:rgba(244,63,94,0.35);font-size:13.5px;font-weight:700;color:#fff;line-height:1.45;">
+          Çıkmak istiyor musun? İlerlemen silinecek.
+        </div>
+        <div class="grid-2" style="gap:8px;">
+          <button class="btn-secondary" style="padding:11px;" onclick="window.mktCancelDiscard()">Vazgeç</button>
+          <button class="btn-danger" style="padding:11px;" onclick="window.mktConfirmDiscardAndExit()">Çık ve Sil</button>
+        </div>
+      </div>`;
+  }
+
   if (!mu.draft) window.mktResetDraft();
   const d = mu.draft;
   const me = window.getMe();
@@ -936,15 +1026,15 @@ window.renderMktCreateModal = function() {
       <div style="display:flex;flex-direction:column;gap:9px;">
         <div class="field">
           <label>İlan Başlığı <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.title || '').length}/80</span></label>
-          <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: PUBG Mobile Sezon 4 Koleksiyonluk Hesap" oninput="window.ui.mkt.draft.title=this.value;window.mktScheduleDraftSave()" />
+          <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: PUBG Mobile Sezon 4 Koleksiyonluk Hesap" onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.title=this.value;window.mktScheduleDraftSave()" />
         </div>
         <div class="field">
           <label>Hashtag'ler (boşlukla ayır)</label>
-          <input id="mkt-hashtags" type="text" value="${window.esc(d.hashtagsText)}" placeholder="#PUBGMobile #NadirSkinler #TH16" oninput="window.ui.mkt.draft.hashtagsText=this.value;window.mktScheduleDraftSave()" />
+          <input id="mkt-hashtags" type="text" value="${window.esc(d.hashtagsText)}" placeholder="#PUBGMobile #NadirSkinler #TH16" onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.hashtagsText=this.value;window.mktScheduleDraftSave()" />
         </div>
         <div class="field">
           <label>Açıklama (Satış fiyatı alanı yoktur) <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.desc || '').length}/5000</span></label>
-          <textarea id="mkt-desc" rows="5" maxlength="5000" placeholder="Hesabın seviyesi, kostümleri, başarımları, bağlı platform vb. detayları yazınız..." oninput="window.ui.mkt.draft.desc=this.value;window.mktScheduleDraftSave()">${window.esc(d.desc)}</textarea>
+          <textarea id="mkt-desc" rows="5" maxlength="5000" placeholder="Hesabın seviyesi, kostümleri, başarımları, bağlı platform vb. detayları yazınız..." onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.desc=this.value;window.mktScheduleDraftSave()">${window.esc(d.desc)}</textarea>
         </div>
         <div class="grid-2" style="gap:8px;">
           <button class="btn-secondary" style="padding:10px;" onclick="window.mktGoStep(1)">← Geri</button>
