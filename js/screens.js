@@ -577,6 +577,7 @@ window.renderProfileScreen = function() {
       <button class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setProfileSubTab('gifts')">Hediyeler</button>
       <button class="pill-tab ${sub === 'badges' ? 'active' : ''}" onclick="window.setProfileSubTab('badges')">Rozetler</button>
       <button class="pill-tab ${sub === 'wallet' ? 'active' : ''}" onclick="window.setProfileSubTab('wallet')">Cüzdan</button>
+      <button class="pill-tab ${sub === 'admin' ? 'active' : ''}" onclick="window.setProfileSubTab('admin')">🛡️ Yönetici</button>
     </div>
 
     ${sub === 'blog' ? window.renderMyBlogTab(me) :
@@ -618,11 +619,43 @@ window.renderProfileScreen = function() {
             </div>
           `).join('')}
         </div>
-      ` : `
+      ` :
+      sub === 'admin' ? (() => {
+        const staffUsers = (window.state.users || []).filter(u => u.role === 'admin' || u.role === 'mod');
+        const activeListings = (window.state.exchangeListings || []).filter(l => l.status === 'active').length;
+        const openReports = (window.state.reports || []).length + (window.state.mktReports || []).length;
+        return `
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <div class="kpi-grid">
+            <div class="kpi-card"><div class="kpi-num">${(window.state.users || []).length}</div><div class="kpi-lbl">Kullanıcı</div></div>
+            <div class="kpi-card"><div class="kpi-num">${(window.state.rooms || []).length}</div><div class="kpi-lbl">Sesli Oda</div></div>
+            <div class="kpi-card"><div class="kpi-num">${openReports}</div><div class="kpi-lbl">Açık Şikâyet</div></div>
+            <div class="kpi-card"><div class="kpi-num">${activeListings}</div><div class="kpi-lbl">Aktif İlan</div></div>
+          </div>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('admin')"><div class="list-card-left"><span>🛡️</span><div><div class="list-card-title">Yönetici Paneli</div><div class="list-card-sub">Kullanıcı, oda, hediye, global ayarlar ve kayıtlar</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('moderation_center')"><div class="list-card-left"><span>⚖️</span><div><div class="list-card-title">Şikâyet & Moderasyon Merkezi</div><div class="list-card-sub">Moderatör atama, öncelikli şikâyetler ve yaptırımlar</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('mkt_admin')"><div class="list-card-left"><span>🛠️</span><div><div class="list-card-title">Mağaza & İlan Yönetimi</div><div class="list-card-sub">Yayın paketleri, oyun politikası ve ilan şikâyetleri</div></div></div><span>→</span></button>
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-top:4px;">👑 Yönetici & Moderatör Hesapları (${staffUsers.length})</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            ${staffUsers.length ? staffUsers.map(su => `
+              <button class="list-card" style="cursor:pointer;" onclick="window.openUserProfileModal('${su.id}')">
+                <div class="list-card-left">
+                  ${window.renderUserAvatar(su, 34, true)}
+                  <div style="text-align:left;">
+                    <div class="list-card-title" style="font-size:12.5px;">${window.esc(su.name)}</div>
+                    <div class="list-card-sub">ID: ${window.esc(su.profileId || 'VX-100100')}</div>
+                  </div>
+                </div>
+                <span class="badge-pill ${su.role === 'admin' ? 'amber' : 'cyan'}">${su.role === 'admin' ? 'Yönetici' : 'Moderatör'}</span>
+              </button>
+            `).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Kayıtlı yönetici veya moderatör hesabı bulunamadı.</span></div>`}
+          </div>
+          <div style="font-size:10.5px;color:var(--text-muted);text-align:center;">Üretim ortamında bu araçlar sunucu tarafında rol (RBAC) kontrolü ile korunur.</div>
+        </div>`;
+      })() : `
         <div style="display:flex;flex-direction:column;gap:9px;">
           <button class="list-card" style="cursor:pointer;" onclick="window.openModal('quests')"><div class="list-card-left"><span>🎯</span><div><div class="list-card-title">Günlük Görevler & Etkinlikler</div><div class="list-card-sub">${window.state.quests.filter(q => q.claimed).length}/${window.state.quests.length} tamamlandı</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openExchangeBoard()"><div class="list-card-left"><span>📋</span><div><div class="list-card-title">Oyun Hesabı Alım Satım Panosu</div><div class="list-card-sub">Mağaza → İlan Panosu (${window.state.exchangeListings.length} ilan)</div></div></div><span>→</span></button>
-          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('admin')"><div class="list-card-left"><span>🛡️</span><div><div class="list-card-title">Yönetici Paneli</div><div class="list-card-sub">Kullanıcı, oda, mağaza ve şikâyet yönetimi</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openAuthScreen()"><div class="list-card-left"><span>🔐</span><div><div class="list-card-title">Hesap & Giriş Değiştir</div><div class="list-card-sub">E-posta ve telefon doğrulama</div></div></div><span>→</span></button>
         </div>
       `
