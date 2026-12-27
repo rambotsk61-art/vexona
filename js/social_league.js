@@ -85,7 +85,7 @@ window.renderSocialLeagueModal = function() {
   const calcUserScore = (u) => {
     const base = cat === 'activity' ? ((u.level || 1) * 280 + (u.followers || 0) * 0.4)
       : cat === 'rising' ? ((u.popularity || 500) * 0.45 + (u.level || 1) * 220)
-      : ((u.popularity || 500) * 0.75 + (u.protection || 200) * 0.25);
+      : (typeof window.getUserAura === 'function' ? window.getUserAura(u) : ((u.popularity || 500) + (u.protection || 200)));
     return Math.round(base * mult);
   };
 
@@ -114,7 +114,7 @@ window.renderSocialLeagueModal = function() {
     </div>
     ${view === 'rankings' ? `
       <div class="pill-tabs" style="margin-bottom:6px;">
-        <button class="pill-tab ${cat==='popularity'?'active':''}" onclick="window.ui.slCat='popularity';window.renderOverlays();">Popülerlik</button>
+        <button class="pill-tab ${cat==='popularity'?'active':''}" onclick="window.ui.slCat='popularity';window.renderOverlays();">✨ Aura</button>
         <button class="pill-tab ${cat==='activity'?'active':''}" onclick="window.ui.slCat='activity';window.renderOverlays();">Aktiflik</button>
         <button class="pill-tab ${cat==='rising'?'active':''}" onclick="window.ui.slCat='rising';window.renderOverlays();">Yükselen Yıldız</button>
       </div>

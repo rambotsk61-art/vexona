@@ -927,9 +927,9 @@ window.supportUserProtection = function(targetId) {
   if (me.orbs < 50) { window.showToast('Yetersiz Loby Gold!'); return; }
   me.orbs -= 50;
   target.protection = (target.protection || 0) + 250;
-  window.addTx(`${target.name} Koruma Desteği`, -50, 'spend');
+  window.addTx(`${target.name} Aura Desteği`, -50, 'spend');
   window.renderApp();
-  window.showToast(`🛡️ ${target.name} kişisine +250 Koruma Puanı eklendi!`);
+  window.showToast(`✨ ${target.name} kişisine +250 Aura Puanı eklendi!`);
 };
 
 window.buyStoreItem = function(itemId) {

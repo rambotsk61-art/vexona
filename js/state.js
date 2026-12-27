@@ -183,6 +183,10 @@ window.getMe = function() {
 window.getUser = function(id) {
   return window.state.users.find(u => u.id === id) || { id, name: 'Misafir', username: '@misafir', level: 1, popularity: 0, protection: 0, avatarConfig: {} };
 };
+window.getUserAura = function(u) {
+  if (!u) return 0;
+  return (Number(u.popularity) || 0) + (Number(u.protection) || 0);
+};
 
 window.getCat = function(id) {
   return window.VEXONA_CATEGORIES.find(c => c.id === id) || window.VEXONA_CATEGORIES[0];

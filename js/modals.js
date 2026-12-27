@@ -534,8 +534,7 @@ window.renderActiveModal = function(modal) {
           <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'LOBIYOGO oyuncusu')}</p>
           ${u.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(u.statusQuote)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
-            <span class="badge-pill rose">🔥 ${window.formatNum(u.popularity || 0)}</span>
-            <span class="badge-pill cyan">🛡️ ${window.formatNum(u.protection || 0)}</span>
+            <span class="badge-pill" style="background:rgba(192,132,252,0.2);border:1px solid rgba(216,180,254,0.6);color:#f3e8ff;box-shadow:0 0 10px rgba(216,180,254,0.35);font-weight:800;">✨ Aura ${window.formatNum(typeof window.getUserAura === 'function' ? window.getUserAura(u) : ((u.popularity || 0) + (u.protection || 0)))}</span>
           </div>
         </div>
       </div>
@@ -545,7 +544,7 @@ window.renderActiveModal = function(modal) {
           <button class="btn-secondary" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
           <button class="btn-gold" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${u.id}')">Hediye</button>
         </div>
-        <button class="btn-secondary" style="width:100%;" onclick="window.supportUserProtection('${u.id}')">🛡️ Koruma Puanı Gönder (+50 Loby Gold)</button>
+        <button class="btn-secondary" style="width:100%;border-color:rgba(216,180,254,0.55);color:#f3e8ff;" onclick="window.supportUserProtection('${u.id}')">✨ Aura Puanı Gönder (+50 Loby Gold)</button>
       ` : ''}
     `;
   } else if (type === 'new_post') {
