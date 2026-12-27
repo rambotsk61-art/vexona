@@ -58,32 +58,62 @@ export class RoomService {
     }
   }
 
-  /* ---- Gold Economy (atomic, server-validated, non-negative) ---- */
+  /* ---- Unified Single Currency: Lobby Gold (atomic, server-validated, non-negative) ---- */
 
   getGoldBalance(userId) {
     if (!userId) return 0;
     if (this.ledger) {
-      return this.ledger.getBalance(`gold:${userId}`);
+      return this.ledger.getBalance(`user:${userId}`);
     }
     return this.goldBalances.get(userId) || 0;
   }
 
-  creditGold(userId, amount, refId = 'grant', txType = 'gold_credit', nowMs = Date.now()) {
+  getLobbyGoldBalance(userId) {
+    return this.getGoldBalance(userId);
+  }
+
+  migrateLegacyGoldToLobbyGold(userId, nowMs = Date.now()) {
+    if (!userId || !this.ledger) return { ok: true, migratedAmount: 0, lobbyGoldBalance: this.getGoldBalance(userId) };
+    const legacyBal = this.ledger.getBalance(`gold:${userId}`);
+    if (legacyBal <= 0) return { ok: true, migratedAmount: 0, lobbyGoldBalance: this.getGoldBalance(userId) };
+    this.ledger.postEntry({
+      debitAccount: `gold:${userId}`,
+      creditAccount: `user:${userId}`,
+      amount: legacyBal,
+      kind: 'currency_migration_lobby_gold',
+      refId: `migrate:${userId}`,
+    });
+    const next = this.ledger.getBalance(`user:${userId}`);
+    this.goldTransactions.unshift({
+      id: crypto.randomUUID(),
+      user_id: userId,
+      tx_type: 'currency_migration_lobby_gold',
+      currency: 'Lobby Gold',
+      amount: legacyBal,
+      prev_balance: next - legacyBal,
+      new_balance: next,
+      ref_id: `migrate:${userId}`,
+      created_at: new Date(nowMs).toISOString(),
+    });
+    return { ok: true, migratedAmount: legacyBal, lobbyGoldBalance: next };
+  }
+
+  creditGold(userId, amount, refId = 'grant', txType = 'lobby_gold_credit', nowMs = Date.now()) {
     const amt = Number(amount);
     if (!userId || !Number.isInteger(amt) || amt <= 0) {
-      throw httpError(400, 'invalid_gold_amount', 'Geçersiz altın miktarı.');
+      throw httpError(400, 'invalid_lobby_gold_amount', 'Geçersiz Lobby Gold miktarı.');
     }
     const prev = this.getGoldBalance(userId);
     let next;
     if (this.ledger) {
       this.ledger.postEntry({
-        debitAccount: 'platform:gold_treasury',
-        creditAccount: `gold:${userId}`,
+        debitAccount: 'platform:lobby_gold_treasury',
+        creditAccount: `user:${userId}`,
         amount: amt,
         kind: txType,
         refId: String(refId),
       });
-      next = this.ledger.getBalance(`gold:${userId}`);
+      next = this.ledger.getBalance(`user:${userId}`);
     } else {
       next = prev + amt;
       this.goldBalances.set(userId, next);
@@ -92,6 +122,7 @@ export class RoomService {
       id: crypto.randomUUID(),
       user_id: userId,
       tx_type: txType,
+      currency: 'Lobby Gold',
       amount: amt,
       prev_balance: prev,
       new_balance: next,
@@ -106,21 +137,21 @@ export class RoomService {
     const amt = Number(amount);
     const prev = this.getGoldBalance(userId);
     if (!Number.isInteger(amt) || amt <= 0) {
-      throw httpError(400, 'invalid_gold_amount', 'Geçersiz altın miktarı.');
+      throw httpError(400, 'invalid_lobby_gold_amount', 'Geçersiz Lobby Gold miktarı.');
     }
     if (prev < amt) {
-      throw httpError(402, 'insufficient_gold', `Yeterli altınınız yok. Gerekli: ${amt} Altın, mevcut: ${prev} Altın.`);
+      throw httpError(402, 'insufficient_lobby_gold', `Yeterli Lobby Gold yok. Gerekli: ${amt} Lobby Gold, mevcut: ${prev} Lobby Gold.`);
     }
     let next;
     if (this.ledger) {
       this.ledger.postEntry({
-        debitAccount: `gold:${userId}`,
-        creditAccount: 'platform:gold_revenue',
+        debitAccount: `user:${userId}`,
+        creditAccount: 'platform:lobby_gold_revenue',
         amount: amt,
         kind: txType,
         refId: String(refId),
       });
-      next = this.ledger.getBalance(`gold:${userId}`);
+      next = this.ledger.getBalance(`user:${userId}`);
     } else {
       next = prev - amt;
       this.goldBalances.set(userId, next);
@@ -129,6 +160,7 @@ export class RoomService {
       id: crypto.randomUUID(),
       user_id: userId,
       tx_type: txType,
+      currency: 'Lobby Gold',
       amount: -amt,
       prev_balance: prev,
       new_balance: next,

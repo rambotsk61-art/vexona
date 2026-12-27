@@ -6,7 +6,7 @@ window.VEXONA_ICONS = {
   },
 
   orb(size = 15) {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Orb">
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" aria-label="Lobby Gold">
       <defs>
         <linearGradient id="orbCoin" x1="2" y1="2" x2="22" y2="22">
           <stop offset="0%" stop-color="#fde68a"/>

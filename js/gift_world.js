@@ -1,4 +1,4 @@
-/* LOBI GIFT WORLD — 16 Categories, 1–100,000 LOBI Altın Catalog, 6-Tier Animations & Virtual Couple/Marriage */
+/* LOBI GIFT WORLD — 16 Categories, 1–100,000 Lobby Gold Catalog, 6-Tier Animations & Virtual Couple/Marriage */
 
 window.LOBI_GIFT_CATS = [
   { id: 'all', name: 'Tümü', icon: '🎁' },
@@ -172,7 +172,7 @@ window.confirmGiftWorldSend = function() {
   if ((me.orbs || 0) < total) {
     window.closeModal();
     window.openOrbStore();
-    window.showToast(`⚠️ Yetersiz LOBI Altın (${total.toLocaleString('tr-TR')} gerekli)`);
+    window.showToast(`⚠️ Yetersiz Lobby Gold (${total.toLocaleString('tr-TR')} gerekli)`);
     return;
   }
   const target = window.getUser(cfg.recipientId);
@@ -245,7 +245,7 @@ window.adminAddGiftWorld = function() {
   const cat = document.getElementById('adm-gw-cat')?.value || 'mystery';
   const cost = Number(document.getElementById('adm-gw-cost')?.value || 0);
   if (!name || !Number.isInteger(cost) || cost < 1 || cost > 100000) {
-    window.showToast('Hediye adı ve 1–100.000 arası Altın fiyatı gerekli');
+    window.showToast('Hediye adı ve 1–100.000 arası Lobby Gold fiyatı gerekli');
     return;
   }
   window.LOBI_GIFTS_CATALOG.unshift({
@@ -259,7 +259,7 @@ window.adminAddGiftWorld = function() {
     desc: `Seviye ${window.getGiftAnimTier(cost).level} yönetici hediyesi`
   });
   window.renderOverlays();
-  window.showToast(`✅ ${name} (${cost.toLocaleString('tr-TR')} Altın) eklendi`);
+  window.showToast(`✅ ${name} (${cost.toLocaleString('tr-TR')} Lobby Gold) eklendi`);
 };
 
 window.renderGiftWorldStore = function() {

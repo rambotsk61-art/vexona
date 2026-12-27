@@ -35,7 +35,7 @@ window.VEXONA_GIFTS = [
   { id: 'g_star', cat: 'klasik', tier: 'Klasik', name: 'Parlak Yıldız', icon: '⭐', cost: 80, popularity: 200, protection: 50, desc: 'Altın yıldız parıltısı' },
   { id: 'g_applause', cat: 'klasik', tier: 'Klasik', name: 'Altın Alkış', icon: '👏', cost: 120, popularity: 300, protection: 75, desc: 'Güçlü destek alkışı' },
 
-  /* Eğlence & Parti (150 - 350 Orb) */
+  /* Eğlence & Parti (150 - 350 Lobby Gold) */
   { id: 'g_comet', cat: 'eglence', tier: 'Eğlence', name: 'Yıldız Kuyruğu', icon: '☄️', cost: 150, popularity: 380, protection: 90, desc: 'Kayan yıldız efekti başlatır' },
   { id: 'g_balloon', cat: 'eglence', tier: 'Eğlence', name: 'Parti Balonu', icon: '🎈', cost: 180, popularity: 450, protection: 110, desc: 'Renkli balon kutlaması' },
   { id: 'g_headphones', cat: 'eglence', tier: 'Eğlence', name: 'Lo-Fi Kulaklık', icon: '🎧', cost: 220, popularity: 560, protection: 140, desc: 'Ritim & müzik enerjisi' },
@@ -43,19 +43,19 @@ window.VEXONA_GIFTS = [
   { id: 'g_cake', cat: 'eglence', tier: 'Eğlence', name: 'Kutlama Pastası', icon: '🎂', cost: 300, popularity: 780, protection: 210, desc: 'Özel gün kutlama pastası' },
   { id: 'g_fireworks', cat: 'eglence', tier: 'Eğlence', name: 'Havai Fişek', icon: '🎆', cost: 350, popularity: 920, protection: 250, desc: 'Geceyi aydınlatan patlama' },
 
-  /* Oyun & Rekabet (200 - 700 Orb) */
+  /* Oyun & Rekabet (200 - 700 Lobby Gold) */
   { id: 'g_gamepad', cat: 'oyun', tier: 'Oyun', name: 'Pro Kontrolcü', icon: '🎮', cost: 200, popularity: 520, protection: 130, desc: 'Oyuncu ruhuna selam' },
   { id: 'g_shield', cat: 'oyun', tier: 'Oyun', name: 'Aether Kalkanı', icon: '🛡️', cost: 280, popularity: 640, protection: 420, desc: 'Ekstra koruma puanı bonusu' },
   { id: 'g_sword', cat: 'oyun', tier: 'Oyun', name: 'Kristal Kılıç', icon: '⚔️', cost: 450, popularity: 1200, protection: 320, desc: 'Turnuva savaşçı hediyesi' },
   { id: 'g_trophy', cat: 'oyun', tier: 'Oyun', name: 'Şampiyon Kupası', icon: '🏆', cost: 700, popularity: 2050, protection: 540, desc: 'Birincilik zafer kupası' },
 
-  /* Lüks & VIP (400 - 1200 Orb) */
+  /* Lüks & VIP (400 - 1200 Lobby Gold) */
   { id: 'g_phoenix', cat: 'luks', tier: 'Lüks', name: 'Aether Anka', icon: '🔥', cost: 400, popularity: 1100, protection: 300, desc: 'Altın alev patlaması' },
   { id: 'g_ring', cat: 'luks', tier: 'Lüks', name: 'Elmas Yüzük', icon: '💍', cost: 550, popularity: 1580, protection: 410, desc: 'Özel kristal parıltısı' },
   { id: 'g_crown', cat: 'luks', tier: 'Lüks', name: 'Kristal Taç', icon: '👑', cost: 800, popularity: 2400, protection: 650, desc: 'Kraliyet kutlama animasyonu' },
   { id: 'g_sportscar', cat: 'luks', tier: 'Lüks', name: 'Neon Süper Araba', icon: '🏎️', cost: 1200, popularity: 3800, protection: 1050, desc: 'Turbo hız şovu efekti' },
 
-  /* Efsanevi (1500 - 5000 Orb) */
+  /* Efsanevi (1500 - 5000 Lobby Gold) */
   { id: 'g_galaxy', cat: 'efsanevi', tier: 'Efsanevi', name: 'Lobiyogo Galaksisi', icon: '🪐', cost: 1500, popularity: 5000, protection: 1500, desc: 'Efsanevi galaksi geçişi' },
   { id: 'g_yacht', cat: 'efsanevi', tier: 'Efsanevi', name: 'Yıldız Yatı', icon: '🛥️', cost: 2200, popularity: 7400, protection: 2200, desc: 'VIP okyanus kutlaması' },
   { id: 'g_rocket', cat: 'efsanevi', tier: 'Efsanevi', name: 'Kuantum Roket', icon: '🚀', cost: 3500, popularity: 12000, protection: 3600, desc: 'Uzaya fırlatma efekti' },
@@ -109,14 +109,14 @@ window.VEXONA_ROOM_EFFECTS = [
 ];
 
 window.VEXONA_WHEEL_PRIZES = [
-  { label: '+50 Orb', orbs: 50, color: '#6366f1' },
-  { label: '+150 Orb', orbs: 150, color: '#06b6d4' },
-  { label: '+100 Orb', orbs: 100, color: '#a855f7' },
-  { label: '+500 Orb', orbs: 500, color: '#f59e0b' },
-  { label: '+75 Orb', orbs: 75, color: '#ec4899' },
-  { label: '+250 Orb', orbs: 250, color: '#10b981' },
-  { label: '+120 Orb', orbs: 120, color: '#3b82f6' },
-  { label: '+300 Orb', orbs: 300, color: '#f43f5e' }
+  { label: '+50 Lobby Gold', orbs: 50, color: '#6366f1' },
+  { label: '+150 Lobby Gold', orbs: 150, color: '#06b6d4' },
+  { label: '+100 Lobby Gold', orbs: 100, color: '#a855f7' },
+  { label: '+500 Lobby Gold', orbs: 500, color: '#f59e0b' },
+  { label: '+75 Lobby Gold', orbs: 75, color: '#ec4899' },
+  { label: '+250 Lobby Gold', orbs: 250, color: '#10b981' },
+  { label: '+120 Lobby Gold', orbs: 120, color: '#3b82f6' },
+  { label: '+300 Lobby Gold', orbs: 300, color: '#f43f5e' }
 ];
 
 window.VEXONA_STREAK_REWARDS = [100, 125, 150, 175, 225, 300, 500];
@@ -381,7 +381,7 @@ window.VEXONA_INITIAL_STATE = {
     },
     {
       id: 'p3', userId: 'u_mira', time: '3 saat önce',
-      text: 'Bu haftaki Fantasy Kingdom rol yapma etkinliğinde en iyi karakter tasarımına 1.000 Orb ödül var.',
+      text: 'Bu haftaki Fantasy Kingdom rol yapma etkinliğinde en iyi karakter tasarımına 1.000 Lobby Gold ödül var.',
       img: 'assets/fantasy_kingdom.jpg',
       likes: 276, liked: false, saved: false,
       reactions: { '👏': 16, '🔥': 11 }, myReactions: [],

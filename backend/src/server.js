@@ -1294,9 +1294,10 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           ledgerEntryId: entry.id,
           status: 'purchased',
         });
-        pushNotification(auth.user.id, 'WALLET_DEPOSIT', `Google Play ile ${check.pack.orbs} Orb yüklendi.`);
-        audit.log({ eventType: 'PLAY_BILLING_CREDITED', severity: 'INFO', actorId: auth.user.id, targetId: entry.id, ip, meta: { productId: check.pack.id, orbs: check.pack.orbs } });
-        return sendJson(res, 201, { ok: true, entryId: entry.id, creditedOrbs: check.pack.orbs, balanceOrbs: ledger.getBalance(`user:${auth.user.id}`) });
+        pushNotification(auth.user.id, 'WALLET_DEPOSIT', `Google Play ile ${check.pack.orbs} Lobby Gold yüklendi.`);
+        audit.log({ eventType: 'PLAY_BILLING_CREDITED', severity: 'INFO', actorId: auth.user.id, targetId: entry.id, ip, meta: { productId: check.pack.id, lobbyGold: check.pack.orbs, currency: 'Lobby Gold' } });
+        const bal = ledger.getBalance(`user:${auth.user.id}`);
+        return sendJson(res, 201, { ok: true, currency: 'Lobby Gold', entryId: entry.id, creditedLobbyGold: check.pack.orbs, lobbyGoldBalance: bal, creditedOrbs: check.pack.orbs, balanceOrbs: bal });
       }
 
       if (req.method === 'POST' && p === '/api/v1/play/rtdn') {
@@ -1449,7 +1450,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           meta: { quoteId: quote.quoteId, currency: quote.currency, totalMinor: quote.totalMinor, country: quote.country },
         });
         globalSvc.orders.set(eventId, { orderId: eventId, userId, quoteId: quote.quoteId, currency: quote.currency, totalMinor: quote.totalMinor, coins: quote.totalCoins, status: 'paid', ledgerEntryId: entry.id, ts: new Date().toISOString() });
-        pushNotification(userId, 'WALLET_DEPOSIT', `${quote.totalCoins} LOBI Altın hesabına eklendi (${quote.displayTotal}).`);
+        pushNotification(userId, 'WALLET_DEPOSIT', `${quote.totalCoins} Lobby Gold hesabına eklendi (${quote.displayTotal}).`);
         audit.log({ eventType: 'GLOBAL_PAYMENT_CREDITED', severity: 'INFO', actorId: userId, targetId: entry.id, ip, meta: { currency: quote.currency, coins: quote.totalCoins } });
         return sendJson(res, 201, { ok: true, status: 'paid', entryId: entry.id, creditedCoins: quote.totalCoins, balanceOrbs: ledger.getBalance(`user:${userId}`) });
       }
@@ -1620,10 +1621,44 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 201, out);
       }
 
+      if (req.method === 'GET' && p === '/api/v1/wallet/lobby-gold') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const bal = ledger.getBalance(`user:${auth.user.id}`);
+        return sendJson(res, 200, {
+          currency: 'Lobby Gold',
+          lobbyGoldBalance: bal,
+          roomCreationFeeLobbyGold: 10,
+          entries: ledger.getAccountEntries(`user:${auth.user.id}`, 50),
+          transactions: roomSvc.listGoldTransactions(auth.user.id, 50),
+        });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/play/billing/catalog') {
+        return sendJson(res, 200, {
+          currency: 'Lobby Gold',
+          provider: 'google_play_billing',
+          packs: Object.values(ORB_CATALOG).map(pk => ({
+            productId: pk.id,
+            lobbyGold: pk.orbs,
+            priceCents: pk.priceCents,
+            fiatCurrency: pk.currency,
+          })),
+        });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/wallet/migrate-lobby-gold') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { currency: 'Lobby Gold', ...roomSvc.migrateLegacyGoldToLobbyGold(auth.user.id) });
+      }
+
       if (req.method === 'GET' && p === '/api/v1/wallet/gold') {
         const auth = authenticate(req);
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
         return sendJson(res, 200, {
+          currency: 'Lobby Gold',
+          lobbyGoldBalance: roomSvc.getGoldBalance(auth.user.id),
           goldBalance: roomSvc.getGoldBalance(auth.user.id),
           roomCreationFeeGold: 10,
           transactions: roomSvc.listGoldTransactions(auth.user.id, 50),

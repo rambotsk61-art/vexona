@@ -173,7 +173,7 @@ window.renderDiscoverScreen = function() {
                 <div class="list-card-sub" style="font-size:11px;">${gh.icon || '🎁'} ${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${timeLbl ? ` • ${window.esc(timeLbl)}` : ''}</div>
               </div>
             </div>
-            <span class="badge-pill amber" style="font-size:10.5px;white-space:nowrap;">${cost.toLocaleString('tr-TR')} Altın</span>
+            <span class="badge-pill amber" style="font-size:10.5px;white-space:nowrap;">${cost.toLocaleString('tr-TR')} Lobby Gold</span>
           </div>`;
         }).join('') : `
           <div class="list-card" style="padding:12px;">
@@ -469,14 +469,14 @@ window.renderStoreScreen = function() {
       <span style="font-size:30px;">🎡</span>
       <div style="text-align:left;flex:1;min-width:0;">
         <div style="font-family:var(--font-display);font-size:14px;font-weight:700;color:#fff;">Günlük Şans Çarkı ${wheelReady ? '<span class="badge-pill emerald" style="margin-left:4px;">HAZIR</span>' : ''}</div>
-        <div style="font-size:11.5px;color:#e9d5ff;">${wheelReady ? 'Bugünkü ücretsiz dönüşünü kullan, +500 Orb\'a kadar kazan!' : 'Bugün çevirdin • Yarın tekrar dene'}</div>
+        <div style="font-size:11.5px;color:#e9d5ff;">${wheelReady ? 'Bugünkü ücretsiz dönüşünü kullan, +500 Lobby Gold\'a kadar kazan!' : 'Bugün çevirdin • Yarın tekrar dene'}</div>
       </div>
       <span style="font-weight:700;color:var(--accent-cyan);">Aç →</span>
     </button>
 
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${tab === 'exchange' ? 'active' : ''}" onclick="window.setStoreTab('exchange')">Oyun Hesabı Alım Satım</button>
-      <button class="pill-tab ${tab === 'orbs' ? 'active' : ''}" onclick="window.setStoreTab('orbs')">Orb Paketleri</button>
+      <button class="pill-tab ${tab === 'orbs' ? 'active' : ''}" onclick="window.setStoreTab('orbs')">Lobby Gold Paketleri</button>
       <button class="pill-tab ${tab === 'gifts' ? 'active' : ''}" onclick="window.setStoreTab('gifts')">Dijital Hediyeler</button>
       <button class="pill-tab ${tab === 'avatar' ? 'active' : ''}" onclick="window.setStoreTab('avatar')">Avatar & Efekt</button>
       <button class="pill-tab ${tab === 'vip' ? 'active' : ''}" onclick="window.setStoreTab('vip')">VIP Üyelik</button>
@@ -498,7 +498,7 @@ window.renderStoreScreen = function() {
             <div class="list-card-left">
               <div style="width:42px;height:42px;border-radius:14px;background:rgba(245,158,11,0.16);display:flex;align-items:center;justify-content:center;">${window.VEXONA_ICONS.orb(24)}</div>
               <div>
-                <div class="list-card-title">${pk.coins.toLocaleString('tr-TR')} LOBI Altın ${pk.tag ? `<span class="badge-pill amber">${window.esc(pk.tag)}</span>` : ''}</div>
+                <div class="list-card-title">${pk.coins.toLocaleString('tr-TR')} Lobby Gold ${pk.tag ? `<span class="badge-pill amber">${window.esc(pk.tag)}</span>` : ''}</div>
                 <div class="list-card-sub" style="color:#fde68a;font-weight:700;">${pk.bonus ? `+${pk.bonus.toLocaleString('tr-TR')} Bonus • ` : ''}${q.source === 'regional' ? 'Yerel Fiyat' : 'Kur Dönüşümü'}</div>
               </div>
             </div>
@@ -533,10 +533,10 @@ window.renderStoreScreen = function() {
         <div style="font-size:12.5px;color:#e2e8f0;line-height:1.5;">
           • Profilde özel altın çerçeve ve VIP rozeti<br/>
           • Sesli odalarda öncelikli eşleşme ve animasyonlu giriş<br/>
-          • Her gün ekstra +100 Orb ve %20 hediye puan bonusu<br/>
+          • Her gün ekstra +100 Lobby Gold ve %20 hediye puan bonusu<br/>
           • Özel avatar efektlerine sınırsız erişim
         </div>
-        <button class="btn-gold" style="width:100%;" onclick="window.activateVIP()">${me.vip ? 'VIP Üyeliğin Aktif ✓' : 'VIP Ol — 1.000 Orb'}</button>
+        <button class="btn-gold" style="width:100%;" onclick="window.activateVIP()">${me.vip ? 'VIP Üyeliğin Aktif ✓' : 'VIP Ol — 1.000 Lobby Gold'}</button>
       </div>
     `}
   </div>`;
@@ -597,8 +597,8 @@ window.renderProfileScreen = function() {
       <div class="stat-grid">
         <div class="stat-box"><div class="stat-val">${window.formatNum(me.followers)}</div><div class="stat-lbl">Takipçi</div></div>
         <div class="stat-box"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
-        <div class="stat-box"><div class="stat-val" style="color:#fbbf24;">🪙 ${window.formatNum(typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : (window.state.gold || 0))}</div><div class="stat-lbl">Altın</div></div>
-        <div class="stat-box"><div class="stat-val" style="color:#fde68a;">${window.formatNum(me.orbs)}</div><div class="stat-lbl">Orb</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:#fde68a;">🪙 ${window.formatNum(typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : (me.orbs || 0))}</div><div class="stat-lbl">Lobby Gold</div></div>
+        <div class="stat-box"><div class="stat-val">${window.formatNum(me.giftsReceived || 0)}</div><div class="stat-lbl">Hediye</div></div>
       </div>
 
       <div style="display:flex;gap:6px;margin-top:6px;">
@@ -649,7 +649,7 @@ window.renderProfileScreen = function() {
             ${(window.state.giftHistory || []).length ? window.state.giftHistory.slice(0, 6).map(gh => `
               <div class="list-card" style="padding:8px 11px;">
                 <div class="list-card-left"><span style="font-size:18px;">${gh.icon}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(gh.from)} → ${window.esc(gh.to)}</div><div class="list-card-sub">${window.esc(gh.name)} • ${window.esc(gh.time)}</div></div></div>
-                <span style="font-size:11.5px;font-weight:700;color:#fde68a;">${gh.cost} Orb</span>
+                <span style="font-size:11.5px;font-weight:700;color:#fde68a;">${gh.cost} Lobby Gold</span>
               </div>
             `).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz hediye gönderimi yok.</span></div>`}
           </div>
@@ -665,11 +665,11 @@ window.renderProfileScreen = function() {
       ` :
       sub === 'wallet' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <button class="btn-gold" style="width:100%;" onclick="window.openOrbStore()">+ Orb Yükle</button>
+          <button class="btn-gold" style="width:100%;" onclick="window.openOrbStore()">+ Lobby Gold Yükle</button>
           ${window.state.transactions.slice(0, 8).map(tx => `
             <div class="list-card">
               <div><div class="list-card-title" style="font-size:12.5px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div>
-              <span style="font-weight:800;color:${tx.amount >= 0 ? '#6ee7b7' : '#fda4af'};">${tx.amount >= 0 ? '+' : ''}${tx.amount} Orb</span>
+              <span style="font-weight:800;color:${tx.amount >= 0 ? '#6ee7b7' : '#fda4af'};">${tx.amount >= 0 ? '+' : ''}${tx.amount} Lobby Gold</span>
             </div>
           `).join('')}
         </div>
