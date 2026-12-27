@@ -392,8 +392,8 @@ window.renderFeedScreen = function() {
               <button class="post-action-btn ${p.liked ? 'active' : ''}" onclick="window.togglePostLike('${p.id}')">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
               <button class="post-action-btn" style="font-size:11px;opacity:0.9;padding:4px 6px;" onclick="window.openPostLikersModal && window.openPostLikersModal('${p.id}')">Beğeniler</button>
             </div>
-            <button class="post-action-btn" onclick="window.openEcoCommentsModal ? window.openEcoCommentsModal('${p.id}') : window.openCommentsModal('${p.id}')">💬 ${p.comments.length}</button>
-            <button class="post-action-btn ${p.saved ? 'saved' : ''}" onclick="window.togglePostSave('${p.id}')">${p.saved ? '🔖' : '📑'}</button>
+            <button class="post-action-btn" onclick="window.openEcoCommentsModal ? window.openEcoCommentsModal('${p.id}') : window.openCommentsModal('${p.id}')">💬 ${p.comments.length} Yorumlar</button>
+            <button class="post-action-btn ${p.saved ? 'saved' : ''}" onclick="window.togglePostSave('${p.id}')">${p.saved ? '🔖 Kayıtlı' : '📑 Kaydet'}</button>
           </div>
           ${eco.meetBarHtml}
         </article>`;
