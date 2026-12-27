@@ -342,9 +342,6 @@ window.renderFeedScreen = function() {
       ${posts.length ? posts.map(p => {
         const u = window.getUser(p.userId);
         const isFollowing = (me.followingIds || []).includes(u.id);
-        const rx = p.reactions || {};
-        const myRx = p.myReactions || [];
-        const rxPalette = ['🔥', '😂', '💜', '👏', '😮'];
         const eco = typeof window.renderPostEcosystemExtras === 'function'
           ? window.renderPostEcosystemExtras(p, u, me)
           : { galleryHtml: p.img ? `<img class="post-img" src="${p.img}" alt="Gönderi görseli" loading="lazy" />` : '', tagsHtml: '', meetBarHtml: '' };
@@ -380,13 +377,6 @@ window.renderFeedScreen = function() {
           ${eco.tagsHtml}
           ${pollHtml}
           ${eco.galleryHtml}
-          <div class="reaction-row">
-            ${rxPalette.map(em => {
-              const cnt = rx[em] || 0;
-              const active = myRx.includes(em);
-              return `<button class="reaction-pill ${active ? 'active' : ''}" onclick="window.togglePostReaction('${p.id}','${em}')">${em}${cnt ? ` <span>${cnt}</span>` : ''}</button>`;
-            }).join('')}
-          </div>
           <div class="post-actions">
             <div style="display:flex;align-items:center;gap:4px;">
               <button class="post-action-btn ${p.liked ? 'active' : ''}" onclick="window.togglePostLike('${p.id}')">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
