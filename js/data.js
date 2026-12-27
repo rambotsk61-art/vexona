@@ -421,10 +421,10 @@ window.VEXONA_INITIAL_STATE = {
   exchangeListings: [
     {
       id: 'ex1', title: 'Battle Royale — Sezon 4 Dolu Hesap',
-      gameId: 'pubg_mobile', category: 'PUBG Mobile', sellerId: 'u_emir',
+      gameId: 'battle_royale', category: 'Battle Royale', sellerId: 'u_emir',
       img: 'assets/cat_battle_royale.jpg',
       images: ['assets/cat_battle_royale.jpg', 'assets/battle_arena.jpg', 'assets/tactical_zone.jpg', 'assets/survival_world.jpg'],
-      hashtags: ['pubgmobile', 'hesapsatilik', 'sezon4', 'nadirskinler'],
+      hashtags: ['battleroyale', 'hesapsatilik', 'sezon4', 'nadirskinler'],
       packageId: 'pkg_7d', durationHours: 168, featured: true, views: 42,
       status: 'active', fav: false,
       publishedAtMs: Date.now() - 2 * 60 * 60 * 1000,
@@ -432,11 +432,11 @@ window.VEXONA_INITIAL_STATE = {
       desc: 'Sezon 4 koleksiyonluk kostümler, nadir silah kaplamaları ve yüksek seviye profil. İlgilenenler DM üzerinden iletişime geçebilir.'
     },
     {
-      id: 'ex2', title: 'MOBA Arena — Yüksek Lig Hesap',
-      gameId: 'mobile_legends', category: 'Mobile Legends', sellerId: 'u_mira',
+      id: 'ex2', title: '5vs5 Arena — Yüksek Lig Hesap',
+      gameId: '5vs5', category: '5vs5', sellerId: 'u_mira',
       img: 'assets/cat_moba_arena.jpg',
       images: ['assets/cat_moba_arena.jpg', 'assets/moba_universe.jpg'],
-      hashtags: ['mobilelegends', 'yukseklig', 'koleksiyon'],
+      hashtags: ['5vs5', 'yukseklig', 'koleksiyon'],
       packageId: 'pkg_48h', durationHours: 48, featured: false, views: 19,
       status: 'active', fav: true,
       publishedAtMs: Date.now() - 5 * 60 * 60 * 1000,
@@ -444,16 +444,16 @@ window.VEXONA_INITIAL_STATE = {
       desc: 'Tüm kahramanların çoğu açık, özel kostüm setleri mevcut. Detaylar için DM’den ulaşabilirsiniz. LOBIYOGO yalnızca ilan panosu hizmeti sunar.'
     },
     {
-      id: 'ex3', title: 'Valorant Koleksiyonluk Hesap',
-      gameId: 'valorant', category: 'Valorant', sellerId: 'u_arden',
-      img: 'assets/tactical_zone.jpg',
-      images: ['assets/tactical_zone.jpg'],
-      hashtags: ['valorant', 'nadirskinler', 'koleksiyonluk'],
+      id: 'ex3', title: 'Futbol — Koleksiyonluk Kadro Hesabı',
+      gameId: 'futbol', category: 'Futbol', sellerId: 'u_arden',
+      img: 'assets/cat_futbol.jpg',
+      images: ['assets/cat_futbol.jpg'],
+      hashtags: ['futbol', 'koleksiyonluk', 'kadro'],
       packageId: 'pkg_24h', durationHours: 24, featured: false, views: 11,
       status: 'active', fav: false,
       publishedAtMs: Date.now() - 1 * 60 * 60 * 1000,
       expiresAtMs: Date.now() + 23 * 60 * 60 * 1000,
-      desc: 'Koleksiyonluk bıçak ve vandal kaplamaları bulunan hesap. Bilgi almak için satıcıya DM gönderebilirsiniz.'
+      desc: 'Koleksiyonluk oyuncu kartları ve özel formalar bulunan hesap. Bilgi almak için satıcıya DM gönderebilirsiniz.'
     }
   ]
 };

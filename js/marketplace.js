@@ -11,14 +11,9 @@ window.MKT_DEFAULT_PACKAGES = [
 ];
 
 window.MKT_GAMES = [
-  { id: 'pubg_mobile', name: 'PUBG Mobile', icon: '🪂', allowed: true },
-  { id: 'valorant', name: 'Valorant', icon: '🎯', allowed: true },
-  { id: 'mobile_legends', name: 'Mobile Legends', icon: '⚔️', allowed: true },
-  { id: 'clash_of_clans', name: 'Clash of Clans', icon: '🏰', allowed: true },
-  { id: 'brawl_stars', name: 'Brawl Stars', icon: '💥', allowed: true },
-  { id: 'roblox', name: 'Roblox', icon: '🧱', allowed: true },
-  { id: 'fortnite', name: 'Fortnite', icon: '🛡️', allowed: true },
-  { id: 'other', name: 'Diğer', icon: '🎮', allowed: true },
+  { id: '5vs5', name: '5vs5', icon: '⚔️', allowed: true },
+  { id: 'futbol', name: 'Futbol', icon: '⚽', allowed: true },
+  { id: 'battle_royale', name: 'Battle Royale', icon: '🪂', allowed: true },
 ];
 
 window.MKT_REPORT_REASONS = [
@@ -54,13 +49,13 @@ function _mktEnsureState() {
   if (!Array.isArray(s.mktPackages) || !s.mktPackages.length) {
     s.mktPackages = window.MKT_DEFAULT_PACKAGES.map(p => ({ ...p }));
   }
-  if (!Array.isArray(s.mktGamePolicies) || !s.mktGamePolicies.length) {
+  const validCatIds = new Set(window.MKT_GAMES.map(g => g.id));
+  if (!Array.isArray(s.mktGamePolicies) || s.mktGamePolicies.length !== window.MKT_GAMES.length || s.mktGamePolicies.some(g => !validCatIds.has(g.id))) {
     s.mktGamePolicies = window.MKT_GAMES.map(g => ({ ...g }));
   }
   if (!Array.isArray(s.mktReports)) s.mktReports = [];
   if (!Array.isArray(s.mktModLogs)) s.mktModLogs = [];
   if (!Array.isArray(s.notifications)) s.notifications = [];
-  // Migrate legacy status strings cleanly
   const now = Date.now();
   s.exchangeListings.forEach(l => {
     if (l.status === 'Aktif' || l.status === 'Onaylı') l.status = 'active';
@@ -71,12 +66,11 @@ function _mktEnsureState() {
     if (!Array.isArray(l.images)) l.images = l.img ? [l.img] : [];
     if (typeof l.coverIndex !== 'number') l.coverIndex = 0;
     if (typeof l.views !== 'number') l.views = 0;
-    if (!l.gameId) {
-      const cat = String(l.category || '').toLowerCase();
-      if (cat.includes('battle') || cat.includes('pubg')) l.gameId = 'pubg_mobile';
-      else if (cat.includes('moba') || cat.includes('mobile')) l.gameId = 'mobile_legends';
-      else if (cat.includes('val')) l.gameId = 'valorant';
-      else l.gameId = 'other';
+    if (!validCatIds.has(l.gameId)) {
+      const cat = String(l.category || l.gameId || '').toLowerCase();
+      if (cat.includes('futbol') || cat.includes('football')) l.gameId = 'futbol';
+      else if (cat.includes('battle') || cat.includes('pubg') || cat.includes('fortnite')) l.gameId = 'battle_royale';
+      else l.gameId = '5vs5';
     }
     delete l.price; // Enforce NO price field anywhere
   });
