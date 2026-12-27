@@ -911,7 +911,66 @@ CREATE TABLE IF NOT EXISTS social_compatibility_cache (
   PRIMARY KEY (viewer_user_id, target_user_id)
 );
 
+/* 20. SOCIAL FEED ECOSYSTEM: HASHTAGS, LIKES, REPLIES, MEET REQUESTS & STATUS VIEWERS */
+CREATE TABLE IF NOT EXISTS social_hashtags (
+  tag         VARCHAR(32) PRIMARY KEY,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS user_hashtag_interests (
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tag         VARCHAR(32) NOT NULL REFERENCES social_hashtags(tag) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, tag)
+);
+
+CREATE TABLE IF NOT EXISTS post_hashtags (
+  post_id     UUID NOT NULL REFERENCES social_posts(post_id) ON DELETE CASCADE,
+  tag         VARCHAR(32) NOT NULL REFERENCES social_hashtags(tag) ON DELETE CASCADE,
+  PRIMARY KEY (post_id, tag)
+);
+
+CREATE INDEX IF NOT EXISTS idx_post_hashtags_tag ON post_hashtags (tag, post_id);
+
+CREATE TABLE IF NOT EXISTS post_likes (
+  post_id     UUID NOT NULL REFERENCES social_posts(post_id) ON DELETE CASCADE,
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS post_comments (
+  comment_id        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id           UUID NOT NULL REFERENCES social_posts(post_id) ON DELETE CASCADE,
+  user_id           UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_comment_id UUID REFERENCES post_comments(comment_id) ON DELETE CASCADE,
+  body              VARCHAR(500) NOT NULL,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_post_comments_post_time ON post_comments (post_id, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS meet_requests (
+  request_id    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_user_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id       UUID REFERENCES social_posts(post_id) ON DELETE SET NULL,
+  message       VARCHAR(240) NOT NULL DEFAULT '',
+  status        VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','rejected')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  responded_at  TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_meet_requests_to_status ON meet_requests (to_user_id, status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS status_viewers (
+  status_id   UUID NOT NULL REFERENCES user_statuses(status_id) ON DELETE CASCADE,
+  viewer_id   UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewed_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (status_id, viewer_id)
+);
+
 -- Least-privilege grants
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache TO vexona_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache, social_hashtags, user_hashtag_interests, post_hashtags, post_likes, post_comments, meet_requests, status_viewers TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events, lobby_gold_transactions TO vexona_app; -- Append-only (no UPDATE/DELETE)

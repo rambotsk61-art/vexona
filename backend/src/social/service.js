@@ -51,6 +51,26 @@ export class SocialFeedService {
     this.statuses = new Map();         // statusId -> status
     this.interactions = [];            // { id, post_id, user_id, type, text, created_at }
     this.notifications = new Map();    // userId -> [{ id, type, text, ref_id, created_at }]
+    this.postLikes = new Map();        // postId -> Set<userId>
+    this.userHashtags = new Map();     // userId -> Set<normalizedTag>
+    this.meetRequests = new Map();     // reqId -> { id, from_user_id, to_user_id, post_id, status, message, created_at, responded_at }
+    this.statusViewers = new Map();    // statusId -> Set<viewerId>
+  }
+
+  static extractHashtags(text) {
+    const raw = String(text || '');
+    const out = new Set();
+    const re = /#([a-zA-Z0-9_ğüşöçıİĞÜŞÖÇ]{2,32})/g;
+    let m;
+    while ((m = re.exec(raw)) !== null) {
+      out.add(m[1].toLocaleLowerCase('tr-TR'));
+    }
+    return [...out];
+  }
+
+  static isVideoMediaRef(ref) {
+    const s = String(ref || '').toLowerCase();
+    return s.startsWith('data:video/') || /\.(mp4|mov|webm|mkv|avi|m4v)(\?|$)/.test(s);
   }
 
   _ensurePrivacy(userId) {
@@ -238,12 +258,26 @@ export class SocialFeedService {
 
   /* ---- Posts ---- */
 
-  createPost({ userId, content = '', mediaFiles = [], postType = 'text', visibility = 'followers', allowedUserIds = [], nowMs = Date.now() }) {
+  createPost({ userId, content = '', mediaFiles = [], postType = 'text', visibility = 'followers', allowedUserIds = [], hashtags = [], nowMs = Date.now() }) {
     if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
     if (!VISIBILITY_LEVELS.has(visibility)) throw httpError(400, 'invalid_visibility', 'Geçersiz gizlilik ayarı.');
     const cleanContent = String(content || '').trim().slice(0, 2000);
     const safeMedia = Array.isArray(mediaFiles) ? mediaFiles.slice(0, 10) : [];
+    for (const m of safeMedia) {
+      if (SocialFeedService.isVideoMediaRef(m)) {
+        throw httpError(400, 'video_not_supported', 'Bu sistem yalnızca fotoğraf ve yazı paylaşımını destekler.');
+      }
+    }
     if (!cleanContent && safeMedia.length === 0) throw httpError(400, 'empty_post', 'Paylaşım boş olamaz.');
+
+    const extracted = new Set(SocialFeedService.extractHashtags(cleanContent));
+    if (Array.isArray(hashtags)) {
+      for (const t of hashtags) {
+        const clean = String(t || '').replace(/^#+/, '').trim().toLocaleLowerCase('tr-TR');
+        if (clean.length >= 2 && clean.length <= 32) extracted.add(clean);
+      }
+    }
+    const inferredType = safeMedia.length > 0 ? (cleanContent ? 'mixed' : 'photo') : (postType || 'text');
 
     const nowIso = new Date(nowMs).toISOString();
     const post = {
@@ -251,7 +285,8 @@ export class SocialFeedService {
       user_id: userId,
       content: cleanContent,
       media_files: safeMedia,
-      post_type: postType,
+      post_type: inferredType,
+      hashtags: [...extracted],
       visibility,
       allowed_user_ids: Array.isArray(allowedUserIds) ? [...new Set(allowedUserIds)] : [],
       created_at: nowIso,
@@ -261,6 +296,7 @@ export class SocialFeedService {
       comments: [],
     };
     this.posts.set(post.post_id, post);
+    this.postLikes.set(post.post_id, new Set());
     return post;
   }
 
@@ -268,7 +304,10 @@ export class SocialFeedService {
     const post = this.posts.get(postId);
     if (!post || post.deleted_at) throw httpError(404, 'post_not_found', 'Paylaşım bulunamadı.');
     if (post.user_id !== userId) throw httpError(403, 'forbidden', 'Başka kullanıcının paylaşımını düzenleyemezsiniz.');
-    if (content !== undefined) post.content = String(content || '').trim().slice(0, 2000);
+    if (content !== undefined) {
+      post.content = String(content || '').trim().slice(0, 2000);
+      post.hashtags = SocialFeedService.extractHashtags(post.content);
+    }
     if (visibility && VISIBILITY_LEVELS.has(visibility)) post.visibility = visibility;
     post.updated_at = new Date().toISOString();
     return post;
@@ -413,15 +452,31 @@ export class SocialFeedService {
 
   /* ---- Statuses ---- */
 
-  setStatus({ userId, text, emoji = '', mediaUrl = '', visibility = 'followers', allowedUserIds = [], nowMs = Date.now() }) {
+  setStatus({ userId, text, emoji = '', mediaUrl = '', mediaUrls = [], visibility = 'followers', allowedUserIds = [], hashtags = [], nowMs = Date.now() }) {
     if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
     if (!VISIBILITY_LEVELS.has(visibility)) throw httpError(400, 'invalid_visibility', 'Geçersiz gizlilik ayarı.');
+    const imgs = Array.isArray(mediaUrls) && mediaUrls.length ? mediaUrls.slice(0, 6) : (mediaUrl ? [String(mediaUrl)] : []);
+    for (const m of imgs) {
+      if (SocialFeedService.isVideoMediaRef(m)) {
+        throw httpError(400, 'video_not_supported', 'Durumlar yalnızca fotoğraf ve yazı destekler.');
+      }
+    }
+    const cleanText = String(text || '').trim().slice(0, 180);
+    const extracted = new Set(SocialFeedService.extractHashtags(cleanText));
+    if (Array.isArray(hashtags)) {
+      for (const t of hashtags) {
+        const clean = String(t || '').replace(/^#+/, '').trim().toLocaleLowerCase('tr-TR');
+        if (clean.length >= 2 && clean.length <= 32) extracted.add(clean);
+      }
+    }
     const st = {
       status_id: crypto.randomUUID(),
       user_id: userId,
-      status_text: String(text || '').trim().slice(0, 180),
+      status_text: cleanText,
       emoji: String(emoji || '').slice(0, 8),
-      media_url: String(mediaUrl || ''),
+      media_url: imgs[0] || '',
+      media_urls: imgs,
+      hashtags: [...extracted],
       visibility,
       allowed_user_ids: Array.isArray(allowedUserIds) ? [...new Set(allowedUserIds)] : [],
       created_at: new Date(nowMs).toISOString(),
@@ -429,6 +484,7 @@ export class SocialFeedService {
       expires_at_ms: nowMs + STORY_TTL_MS,
     };
     this.statuses.set(st.status_id, st);
+    this.statusViewers.set(st.status_id, new Set());
     return st;
   }
 
@@ -451,6 +507,262 @@ export class SocialFeedService {
       out.push(st);
     }
     return out.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  }
+
+  /* ---- Unique Likes ---- */
+
+  toggleLike({ viewerId, postId, nowMs = Date.now() }) {
+    const post = this.getPostById({ viewerId, postId, nowMs });
+    if (!this.postLikes.has(postId)) this.postLikes.set(postId, new Set());
+    const set = this.postLikes.get(postId);
+    let liked;
+    if (set.has(viewerId)) {
+      set.delete(viewerId);
+      liked = false;
+    } else {
+      set.add(viewerId);
+      liked = true;
+      if (post.user_id !== viewerId) {
+        this._notify(post.user_id, 'POST_LIKED', 'Paylaşımınız beğenildi.', postId, nowMs);
+      }
+    }
+    post.likes = set.size;
+    return { ok: true, liked, likes: post.likes, postId };
+  }
+
+  getPostLikers({ viewerId, postId, nowMs = Date.now() }) {
+    this.getPostById({ viewerId, postId, nowMs });
+    const set = this.postLikes.get(postId) || new Set();
+    return [...set].filter(uid => !this.isBlockedEitherWay(viewerId, uid));
+  }
+
+  /* ---- Comments & Replies ---- */
+
+  addComment({ viewerId, postId, text, parentCommentId = null, nowMs = Date.now() }) {
+    const post = this.getPostById({ viewerId, postId, nowMs });
+    const cleanText = String(text || '').trim().slice(0, 500);
+    if (!cleanText) throw httpError(400, 'empty_comment', 'Yorum boş olamaz.');
+    let parentOwnerId = null;
+    if (parentCommentId) {
+      const parent = post.comments.find(c => c.comment_id === parentCommentId);
+      if (!parent) throw httpError(404, 'parent_comment_not_found', 'Cevap verilen yorum bulunamadı.');
+      parentOwnerId = parent.user_id;
+    }
+    const comment = {
+      comment_id: crypto.randomUUID(),
+      user_id: viewerId,
+      text: cleanText,
+      parent_comment_id: parentCommentId || null,
+      created_at: new Date(nowMs).toISOString(),
+    };
+    post.comments.push(comment);
+    if (post.user_id !== viewerId) {
+      this._notify(post.user_id, 'POST_COMMENTED', 'Paylaşımınıza yorum yapıldı.', postId, nowMs);
+    }
+    if (parentOwnerId && parentOwnerId !== viewerId && parentOwnerId !== post.user_id) {
+      this._notify(parentOwnerId, 'COMMENT_REPLIED', 'Yorumunuza cevap verildi.', postId, nowMs);
+    }
+    return { ok: true, comment, commentCount: post.comments.length };
+  }
+
+  deleteComment({ viewerId, postId, commentId }) {
+    const post = this.posts.get(postId);
+    if (!post || post.deleted_at) throw httpError(404, 'post_not_found', 'Paylaşım bulunamadı.');
+    const idx = post.comments.findIndex(c => c.comment_id === commentId);
+    if (idx < 0) throw httpError(404, 'comment_not_found', 'Yorum bulunamadı.');
+    const target = post.comments[idx];
+    if (target.user_id !== viewerId && post.user_id !== viewerId) {
+      throw httpError(403, 'forbidden', 'Bu yorumu silme yetkiniz yok.');
+    }
+    post.comments.splice(idx, 1);
+    return { ok: true, commentCount: post.comments.length };
+  }
+
+  /* ---- Hashtag Discovery (Posts + People) ---- */
+
+  setUserHashtags({ userId, hashtags = [] }) {
+    if (!userId) throw httpError(401, 'auth_required', 'Giriş yapmanız gerekiyor.');
+    const set = new Set();
+    for (const t of (Array.isArray(hashtags) ? hashtags : [])) {
+      const clean = String(t || '').replace(/^#+/, '').trim().toLocaleLowerCase('tr-TR');
+      if (clean.length >= 2 && clean.length <= 32) set.add(clean);
+      if (set.size >= 20) break;
+    }
+    this.userHashtags.set(userId, set);
+    return { ok: true, hashtags: [...set] };
+  }
+
+  getUserHashtags(userId) {
+    return [...(this.userHashtags.get(userId) || new Set())];
+  }
+
+  searchHashtags({ query = '' } = {}) {
+    const q = String(query || '').replace(/^#+/, '').trim().toLocaleLowerCase('tr-TR');
+    const counts = new Map();
+    for (const p of this.posts.values()) {
+      if (p.deleted_at) continue;
+      for (const tag of (p.hashtags || [])) {
+        if (!counts.has(tag)) counts.set(tag, { tag, postCount: 0, userCount: 0 });
+        counts.get(tag).postCount++;
+      }
+    }
+    for (const set of this.userHashtags.values()) {
+      for (const tag of set) {
+        if (!counts.has(tag)) counts.set(tag, { tag, postCount: 0, userCount: 0 });
+        counts.get(tag).userCount++;
+      }
+    }
+    let list = [...counts.values()];
+    if (q) list = list.filter(x => x.tag.includes(q));
+    list.sort((a, b) => (b.postCount + b.userCount) - (a.postCount + a.userCount));
+    return list.slice(0, 30);
+  }
+
+  exploreHashtag({ viewerId, tag, usersById = new Map(), nowMs = Date.now() }) {
+    const clean = String(tag || '').replace(/^#+/, '').trim().toLocaleLowerCase('tr-TR');
+    if (!clean) throw httpError(400, 'invalid_hashtag', 'Geçersiz hashtag.');
+
+    const posts = [];
+    for (const p of this.posts.values()) {
+      if (p.deleted_at) continue;
+      if (!(p.hashtags || []).includes(clean)) continue;
+      if (this.isBlockedEitherWay(viewerId, p.user_id)) continue;
+      if (!this.canViewContent({
+        viewerId,
+        ownerId: p.user_id,
+        itemVisibility: p.visibility,
+        contentType: 'post',
+        allowedUserIds: p.allowed_user_ids,
+        deletedAt: p.deleted_at,
+        nowMs,
+      })) continue;
+      posts.push(p);
+    }
+    posts.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+
+    const userIds = new Set();
+    for (const [uid, set] of this.userHashtags.entries()) {
+      if (set.has(clean)) userIds.add(uid);
+    }
+    for (const p of posts) {
+      userIds.add(p.user_id);
+    }
+
+    const viewerTags = this.userHashtags.get(viewerId) || new Set();
+    const users = [];
+    for (const uid of userIds) {
+      if (uid === viewerId) continue;
+      if (this.isBlockedEitherWay(viewerId, uid)) continue;
+      const u = usersById.get(uid);
+      if (!u) continue;
+      const uTags = [...(this.userHashtags.get(uid) || new Set())];
+      const commonHashtags = uTags.filter(t => viewerTags.has(t));
+      users.push({
+        id: u.id,
+        name: u.displayName || u.name || u.username || 'Kullanıcı',
+        username: u.username || '',
+        bio: u.bio || '',
+        hashtags: uTags,
+        commonHashtags,
+      });
+    }
+    return { tag: clean, posts, users };
+  }
+
+  /* ---- Meet Requests (Post -> Meet -> Message) ---- */
+
+  sendMeetRequest({ fromUserId, toUserId, postId = null, message = '', nowMs = Date.now() }) {
+    if (!fromUserId || !toUserId) throw httpError(400, 'invalid_users', 'Geçersiz kullanıcı.');
+    if (fromUserId === toUserId) throw httpError(400, 'cannot_meet_self', 'Kendinize tanışma isteği gönderemezsiniz.');
+    if (this.isBlockedEitherWay(fromUserId, toUserId)) {
+      throw httpError(403, 'blocked', 'Engellenen kullanıcıya tanışma isteği gönderilemez.');
+    }
+    for (const r of this.meetRequests.values()) {
+      if (r.from_user_id === fromUserId && r.to_user_id === toUserId && (r.status === 'pending' || r.status === 'accepted')) {
+        throw httpError(409, 'duplicate_meet_request', 'Bu kullanıcıya zaten bir tanışma isteğiniz bulunuyor.');
+      }
+    }
+    const req = {
+      id: `meet_${crypto.randomUUID()}`,
+      from_user_id: fromUserId,
+      to_user_id: toUserId,
+      post_id: postId || null,
+      message: String(message || 'Merhaba! Paylaşımını gördüm, tanışmak isterim.').trim().slice(0, 240),
+      status: 'pending',
+      created_at: new Date(nowMs).toISOString(),
+      responded_at: null,
+    };
+    this.meetRequests.set(req.id, req);
+    this._notify(toUserId, 'MEET_REQUEST', 'Yeni bir tanışma isteğiniz var!', req.id, nowMs);
+    return req;
+  }
+
+  respondMeetRequest({ userId, requestId, action, nowMs = Date.now() }) {
+    const req = this.meetRequests.get(requestId);
+    if (!req) throw httpError(404, 'meet_request_not_found', 'Tanışma isteği bulunamadı.');
+    if (req.to_user_id !== userId) throw httpError(403, 'forbidden', 'Bu isteğe yalnızca alıcı yanıt verebilir.');
+    if (req.status !== 'pending') throw httpError(409, 'already_responded', 'Bu istek zaten yanıtlandı.');
+    if (this.isBlockedEitherWay(req.from_user_id, req.to_user_id)) {
+      req.status = 'rejected';
+      throw httpError(403, 'blocked', 'Engelleme nedeniyle bu işlem yapılamaz.');
+    }
+    const act = String(action || '').toLowerCase();
+    if (act !== 'accept' && act !== 'reject') throw httpError(400, 'invalid_action', 'Geçersiz işlem.');
+    req.responded_at = new Date(nowMs).toISOString();
+    req.status = act === 'accept' ? 'accepted' : 'rejected';
+    if (act === 'accept') {
+      this._addFollowEdge(req.from_user_id, req.to_user_id);
+      this._addFollowEdge(req.to_user_id, req.from_user_id);
+      this._notify(req.from_user_id, 'MEET_REQUEST_ACCEPTED', 'Tanışma isteğiniz kabul edildi! Artık mesajlaşabilirsiniz.', req.id, nowMs);
+    }
+    return { ok: true, request: req };
+  }
+
+  listMeetRequests(userId, box = 'all') {
+    const out = [];
+    for (const r of this.meetRequests.values()) {
+      if (box === 'incoming' && r.to_user_id !== userId) continue;
+      if (box === 'outgoing' && r.from_user_id !== userId) continue;
+      if (box === 'all' && r.to_user_id !== userId && r.from_user_id !== userId) continue;
+      const other = r.from_user_id === userId ? r.to_user_id : r.from_user_id;
+      if (this.isBlockedEitherWay(userId, other)) continue;
+      out.push(r);
+    }
+    return out.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  }
+
+  /* ---- Enhanced Status Delete & View Tracking ---- */
+
+  deleteStatus({ userId, statusId }) {
+    const st = this.statuses.get(statusId);
+    if (!st) throw httpError(404, 'status_not_found', 'Durum bulunamadı.');
+    if (st.user_id !== userId) throw httpError(403, 'forbidden', 'Başka kullanıcının durumunu silemezsiniz.');
+    this.statuses.delete(statusId);
+    this.statusViewers.delete(statusId);
+    return { ok: true };
+  }
+
+  viewStatus({ viewerId, statusId, nowMs = Date.now() }) {
+    const st = this.statuses.get(statusId);
+    if (!st) throw httpError(404, 'status_not_found', 'Durum bulunamadı.');
+    if (!this.canViewContent({
+      viewerId,
+      ownerId: st.user_id,
+      itemVisibility: st.visibility,
+      contentType: 'status',
+      allowedUserIds: st.allowed_user_ids,
+      expiresAtMs: st.expires_at_ms,
+      nowMs,
+    })) {
+      throw httpError(403, 'forbidden', 'Bu durumu görüntüleme izniniz yok.');
+    }
+    if (!this.statusViewers.has(statusId)) this.statusViewers.set(statusId, new Set());
+    if (viewerId !== st.user_id) this.statusViewers.get(statusId).add(viewerId);
+    return {
+      ok: true,
+      status: st,
+      viewers: st.user_id === viewerId ? [...this.statusViewers.get(statusId)] : undefined,
+    };
   }
 
   getNotifications(userId) {

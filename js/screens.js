@@ -322,12 +322,15 @@ window.renderFeedScreen = function() {
       <h1 class="section-title" style="font-size:18px;">📰 Sosyal Akış</h1>
       <div style="display:flex;gap:6px;">
         <button class="btn-secondary" style="padding:6px 10px;font-size:11.5px;" onclick="window.openModal('privacy_settings')">🔒 Gizlilik</button>
-        <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openModal('new_post')">+ Paylaş</button>
+        <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openEcoNewPost ? window.openEcoNewPost() : window.openModal('new_post')">+ Paylaş</button>
       </div>
     </div>
 
     <!-- Stories / Status Rings -->
     ${window.renderStoriesStrip()}
+
+    <!-- Hashtag Discovery, Pending Meet Requests & Smart People Discovery -->
+    ${typeof window.renderFeedDiscoveryHeader === 'function' ? window.renderFeedDiscoveryHeader() : ''}
 
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${ftab === 'all' ? 'active' : ''}" onclick="window.setFeedFilter('all')">Takip Ettiklerim</button>
@@ -342,6 +345,9 @@ window.renderFeedScreen = function() {
         const rx = p.reactions || {};
         const myRx = p.myReactions || [];
         const rxPalette = ['🔥', '😂', '💜', '👏', '😮'];
+        const eco = typeof window.renderPostEcosystemExtras === 'function'
+          ? window.renderPostEcosystemExtras(p, u, me)
+          : { galleryHtml: p.img ? `<img class="post-img" src="${p.img}" alt="Gönderi görseli" loading="lazy" />` : '', tagsHtml: '', meetBarHtml: '' };
         let pollHtml = '';
         if (p.poll && Array.isArray(p.poll.options)) {
           const totalVotes = p.poll.options.reduce((s, o) => s + (o.votes || 0), 0) || 1;
@@ -371,8 +377,9 @@ window.renderFeedScreen = function() {
             ${u.id !== me.id ? `<button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:5px 10px;font-size:11px;" onclick="window.toggleFollow('${u.id}')">${isFollowing ? 'Takipte' : 'Takip Et'}</button>` : ''}
           </div>
           <p class="post-text">${window.esc(p.text)}</p>
+          ${eco.tagsHtml}
           ${pollHtml}
-          ${p.img ? `<img class="post-img" src="${p.img}" alt="Gönderi görseli" loading="lazy" />` : ''}
+          ${eco.galleryHtml}
           <div class="reaction-row">
             ${rxPalette.map(em => {
               const cnt = rx[em] || 0;
@@ -382,11 +389,17 @@ window.renderFeedScreen = function() {
           </div>
           <div class="post-actions">
             <button class="post-action-btn ${p.liked ? 'active' : ''}" onclick="window.togglePostLike('${p.id}')">${p.liked ? '❤️' : '🤍'} ${p.likes}</button>
-            <button class="post-action-btn" onclick="window.openCommentsModal('${p.id}')">💬 ${p.comments.length}</button>
-            <button class="post-action-btn ${p.saved ? 'saved' : ''}" onclick="window.togglePostSave('${p.id}')">${p.saved ? '🔖 Kayıtlı' : '📑 Kaydet'}</button>
+            <button class="post-action-btn" style="font-size:11px;opacity:0.85;" onclick="window.openPostLikersModal && window.openPostLikersModal('${p.id}')">Beğenenler</button>
+            <button class="post-action-btn" onclick="window.openEcoCommentsModal ? window.openEcoCommentsModal('${p.id}') : window.openCommentsModal('${p.id}')">💬 ${p.comments.length}</button>
+            <button class="post-action-btn ${p.saved ? 'saved' : ''}" onclick="window.togglePostSave('${p.id}')">${p.saved ? '🔖' : '📑'}</button>
           </div>
+          ${eco.meetBarHtml}
         </article>`;
-      }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12.5px;">${ftab === 'saved' ? 'Henüz kaydettiğin bir gönderi yok.' : 'Bu sekmede gösterilecek gönderi yok.'}</span></div>`}
+      }).join('') : `<div class="list-card" style="flex-direction:column;text-align:center;gap:8px;padding:18px;">
+        <span style="font-size:26px;">📸</span>
+        <span style="color:var(--text-secondary);font-size:12.5px;">${ftab === 'saved' ? 'Henüz kaydettiğin bir gönderi yok.' : 'İlk paylaşımını yaparak toplulukla tanışmaya başla!'}</span>
+        ${ftab !== 'saved' ? `<button class="btn-primary" style="padding:7px 14px;font-size:12px;" onclick="window.openEcoNewPost()">+ İlk Paylaşımını Yap</button>` : ''}
+      </div>`}
     </div>
   </div>`;
 };

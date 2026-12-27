@@ -2177,7 +2177,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 201, { ok: true, post: socialSvc.createPost({ userId: auth.user.id, content: body.content, mediaFiles: body.mediaFiles, postType: body.postType, visibility: body.visibility || 'followers', allowedUserIds: body.allowedUserIds }) });
       }
 
-      if (req.method === 'GET' && p.startsWith('/api/v1/social/posts/') && !p.endsWith('/interact')) {
+      if (req.method === 'GET' && p.startsWith('/api/v1/social/posts/') && !p.endsWith('/interact') && !p.endsWith('/likers')) {
         const auth = authenticate(req);
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
         const postId = decodeURIComponent(p.slice('/api/v1/social/posts/'.length));
@@ -2192,7 +2192,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         return sendJson(res, 200, { ok: true, post: socialSvc.editPost({ userId: auth.user.id, postId, content: body.content, visibility: body.visibility }) });
       }
 
-      if (req.method === 'DELETE' && p.startsWith('/api/v1/social/posts/')) {
+      if (req.method === 'DELETE' && p.startsWith('/api/v1/social/posts/') && !p.includes('/comments/')) {
         const auth = authenticate(req);
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
         const postId = decodeURIComponent(p.slice('/api/v1/social/posts/'.length));
@@ -2251,6 +2251,113 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
         if (!auth.ok) return sendJson(res, 401, { error: auth.error });
         if (!assertRole(auth.user, 'admin')) return sendJson(res, 403, { error: 'forbidden' });
         return sendJson(res, 200, socialSvc.getAdminStats());
+      }
+
+      /* ─── SOCIAL ECOSYSTEM: HASHTAGS, LIKES, REPLIES, MEET REQUESTS & STATUS VIEWS ─── */
+      if (req.method === 'PUT' && p === '/api/v1/social/hashtags/me') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, socialSvc.setUserHashtags({ userId: auth.user.id, hashtags: body.hashtags }));
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/social/hashtags/search') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const q = url.searchParams.get('q') || '';
+        return sendJson(res, 200, { hashtags: socialSvc.searchHashtags({ query: q }) });
+      }
+
+      const mTag = p.match(/^\/api\/v1\/social\/hashtags\/([^/]+)$/);
+      if (req.method === 'GET' && mTag) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const tag = decodeURIComponent(mTag[1]);
+        return sendJson(res, 200, socialSvc.exploreHashtag({ viewerId: auth.user.id, tag, usersById }));
+      }
+
+      const mLike = p.match(/^\/api\/v1\/social\/posts\/([^/]+)\/like$/);
+      if (req.method === 'POST' && mLike) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, socialSvc.toggleLike({ viewerId: auth.user.id, postId: decodeURIComponent(mLike[1]) }));
+      }
+
+      const mLikers = p.match(/^\/api\/v1\/social\/posts\/([^/]+)\/likers$/);
+      if (req.method === 'GET' && mLikers) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, { likers: socialSvc.getPostLikers({ viewerId: auth.user.id, postId: decodeURIComponent(mLikers[1]) }) });
+      }
+
+      const mComment = p.match(/^\/api\/v1\/social\/posts\/([^/]+)\/comments$/);
+      if (req.method === 'POST' && mComment) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        return sendJson(res, 201, socialSvc.addComment({
+          viewerId: auth.user.id,
+          postId: decodeURIComponent(mComment[1]),
+          text: body.text,
+          parentCommentId: body.parentCommentId || null,
+        }));
+      }
+
+      const mCommentDel = p.match(/^\/api\/v1\/social\/posts\/([^/]+)\/comments\/([^/]+)$/);
+      if (req.method === 'DELETE' && mCommentDel) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, socialSvc.deleteComment({
+          viewerId: auth.user.id,
+          postId: decodeURIComponent(mCommentDel[1]),
+          commentId: decodeURIComponent(mCommentDel[2]),
+        }));
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/social/meet-requests') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        const r = socialSvc.sendMeetRequest({
+          fromUserId: auth.user.id,
+          toUserId: String(body.toUserId || ''),
+          postId: body.postId || null,
+          message: body.message || '',
+        });
+        return sendJson(res, 201, { ok: true, request: r });
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/social/meet-requests') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const box = url.searchParams.get('box') || 'all';
+        return sendJson(res, 200, { requests: socialSvc.listMeetRequests(auth.user.id, box) });
+      }
+
+      const mMeetResp = p.match(/^\/api\/v1\/social\/meet-requests\/([^/]+)\/respond$/);
+      if (req.method === 'POST' && mMeetResp) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        return sendJson(res, 200, socialSvc.respondMeetRequest({
+          userId: auth.user.id,
+          requestId: decodeURIComponent(mMeetResp[1]),
+          action: body.action,
+        }));
+      }
+
+      const mStatusDel = p.match(/^\/api\/v1\/social\/statuses\/([^/]+)$/);
+      if (req.method === 'DELETE' && mStatusDel) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, socialSvc.deleteStatus({ userId: auth.user.id, statusId: decodeURIComponent(mStatusDel[1]) }));
+      }
+
+      const mStatusView = p.match(/^\/api\/v1\/social\/statuses\/([^/]+)\/view$/);
+      if (req.method === 'POST' && mStatusView) {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, socialSvc.viewStatus({ viewerId: auth.user.id, statusId: decodeURIComponent(mStatusView[1]) }));
       }
 
       /* ─── DISCOVER, SOCIAL COMPATIBILITY, CHAT INVITE & MEET FRIEND ─── */

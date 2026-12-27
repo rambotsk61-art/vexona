@@ -1140,6 +1140,14 @@ window.renderActiveModal = function(modal) {
     </div>`;
   } else if (type === 'chat_invite' || type === 'meet_friend' || type === 'social_prefs') {
     body = typeof window.renderDiscoverSocialModal === 'function' ? window.renderDiscoverSocialModal(type) : '';
+  } else if (type === 'hashtag_explore') {
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    const inner = typeof window.renderSocialEcosystemModal === 'function' ? window.renderSocialEcosystemModal(type) : '';
+    return `<div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Hashtag Keşfet">
+      <div class="lb-fs-body" style="display:flex;flex-direction:column;gap:10px;height:100%;overflow:hidden;">${inner}</div>
+    </div>`;
+  } else if (type === 'eco_new_post' || type === 'my_hashtags' || type === 'post_likers' || type === 'eco_comments') {
+    body = typeof window.renderSocialEcosystemModal === 'function' ? window.renderSocialEcosystemModal(type) : '';
   } else if (type === 'privacy_settings') {
     body = typeof window.renderPrivacySettingsBody === 'function' ? window.renderPrivacySettingsBody() : '';
   } else if (type === 'avatar_studio') {
