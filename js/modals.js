@@ -261,8 +261,9 @@ window.renderActiveModal = function(modal) {
     const filter = window.ui.myRoomsFilter || 'all';
     const allRooms = window.state.rooms || [];
     const myRooms = allRooms.filter(r => r && r.ownerId === me.id);
-    const otherRooms = allRooms.filter(r => r && r.ownerId !== me.id);
     const isOcc = r => window.isRoomOccupied ? window.isRoomOccupied(r) : ((r.seats || []).some(Boolean) || (r.audienceIds || []).length > 0);
+    const followingIds = Array.isArray(me.followingIds) ? me.followingIds : [];
+    const otherRooms = allRooms.filter(r => r && r.ownerId !== me.id && followingIds.includes(r.ownerId) && isOcc(r));
     const filterFn = r => filter === 'active' ? isOcc(r) : filter === 'empty' ? !isOcc(r) : true;
     const renderRoomItem = (r, canDelete) => {
       const occ = isOcc(r);
@@ -312,9 +313,9 @@ window.renderActiveModal = function(modal) {
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${shownMine.length ? shownMine.map(r => renderRoomItem(r, true)).join('') : `<div class="list-card" style="font-size:12px;color:var(--text-secondary);">Bu filtrede açtığın oda yok.</div>`}
         </div>
-        <div class="lb-section-lbl" style="margin-top:6px;">Diğer Odalar (${shownOthers.length})</div>
+        <div class="lb-section-lbl" style="margin-top:6px;">Diğer Odalar</div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          ${shownOthers.length ? shownOthers.map(r => renderRoomItem(r, me.role === 'admin')).join('') : `<div class="list-card" style="font-size:12px;color:var(--text-secondary);">Bu filtrede başka oda yok.</div>`}
+          ${shownOthers.length ? shownOthers.map(r => renderRoomItem(r, me.role === 'admin')).join('') : `<div class="list-card" style="font-size:12px;color:var(--text-secondary);">Takip ettiğin kişilerin aktif odası bulunmuyor.</div>`}
         </div>
       </div>
     </div>`;
