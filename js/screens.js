@@ -259,7 +259,7 @@ window.renderMessagesScreen = function() {
         <div class="list-card" style="padding:10px 12px;gap:10px;align-items:center;justify-content:space-between;">
           <div style="min-width:0;">
             <div class="list-card-title" style="font-size:12.5px;">${requireApproval ? '🔐 Takip İsteği Onayı Açık' : '🌍 Doğrudan Takip Açık'}</div>
-            <div class="list-card-sub" style="font-size:11px;">${requireApproval ? 'Seni takip etmek isteyenler onayına düşer.' : 'Herkes istek göndermeden seni doğrudan takip edebilir.'}</div>
+            <div class="list-card-sub" style="font-size:11px;">${requireApproval ? 'Seni takip etmek isteyenler onayına düşer.' : 'Herkes istek göndermeden seni takip edebilir.'}</div>
           </div>
           <button type="button" class="${requireApproval ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="window.toggleFollowApprovalSetting()">${requireApproval ? 'İsteksiz Yap' : 'İstek Aç'}</button>
         </div>
