@@ -746,16 +746,25 @@ window.pruneEmptyRooms = function() {
   }
 };
 
+window.requestDeleteOwnRoom = function(roomId) {
+  window.openModal('delete_room_confirm', roomId);
+};
+
 window.deleteOwnRoom = function(roomId) {
   const me = window.getMe();
   const target = (window.state.rooms || []).find(r => r.id === roomId);
-  if (!target) return;
+  if (!target) {
+    if (window.ui.modal && window.ui.modal.type === 'delete_room_confirm') window.closeModal();
+    return;
+  }
   if (target.ownerId !== me.id && me.role !== 'admin') {
+    if (window.ui.modal && window.ui.modal.type === 'delete_room_confirm') window.closeModal();
     window.showToast('Bu odayı yalnızca oda sahibi silebilir.');
     return;
   }
   window.state.rooms = window.state.rooms.filter(r => r.id !== roomId);
   if (window.ui.activeRoomId === roomId) window.ui.activeRoomId = null;
+  if (window.ui.modal && window.ui.modal.type === 'delete_room_confirm') window.closeModal();
   window.saveVexonaState();
   window.vibrateTap?.(12);
   window.renderApp();

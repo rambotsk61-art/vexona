@@ -283,7 +283,7 @@ window.renderActiveModal = function(modal) {
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0;">
           <button class="btn-primary" style="padding:5px 9px;font-size:10.5px;" onclick="window.closeModal();window.joinVoiceRoom('${r.id}')">Git</button>
-          ${canDelete ? `<button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;color:#fda4af;border-color:rgba(244,63,94,0.45);" onclick="window.deleteOwnRoom('${r.id}')">Sil</button>` : ''}
+          ${canDelete ? `<button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;color:#fda4af;border-color:rgba(244,63,94,0.45);" onclick="window.requestDeleteOwnRoom('${r.id}')">Sil</button>` : ''}
         </div>
       </div>`;
     };
@@ -1358,6 +1358,18 @@ window.renderActiveModal = function(modal) {
         <div id="close-room-dialog-title" class="exit-dialog-title">Odayı kapatmak istediğinize emin misiniz?</div>
         <div class="grid-2" style="gap:10px;width:100%;">
           <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.closeRoomPermanently('${window.esc(roomId)}')">Kapat</button>
+          <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (type === 'delete_room_confirm') {
+    const roomId = payload;
+    return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-room-dialog-title">
+        <div class="exit-dialog-icon">🗑️</div>
+        <div id="delete-room-dialog-title" class="exit-dialog-title">Silmek istediğine emin misin?</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
+          <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.deleteOwnRoom('${window.SENTINEL ? window.SENTINEL.escAttr(roomId) : window.esc(roomId)}')">Sil</button>
           <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
         </div>
       </div>
