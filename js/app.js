@@ -264,6 +264,13 @@ window.handleBackNavigation = function() {
       if (res === 'handled') return 'handled';
     }
   }
+  // 2.7 Dedicated back-button, keyboard-first & save-progress guard for Create Room modal
+  if (window.ui.modal && window.ui.modal.type === 'create_room') {
+    if (typeof window.crHandleBackNavigation === 'function') {
+      const res = window.crHandleBackNavigation();
+      if (res === 'handled') return 'handled';
+    }
+  }
   // 3. If a modal/panel/detail sheet is open, return to its valid parent modal or close it
   if (window.ui.modal) {
     window.closeModal();
@@ -507,6 +514,8 @@ window.submitCreateRoom = async function() {
   }
   window.addLog(`Yeni oda açıldı: ${name}`);
   window.SENTINEL.logSecurityEvent('ROOM_CREATED', 'DÜŞÜK', `Oda oluşturuldu (${isPrivate ? 'özel' : 'açık'})`);
+  window.ui.createRoomDraft = null;
+  window.ui.crExitConfirm = false;
   window.closeModal();
   window.ui.activeRoomId = room.id;
   if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.subscribeRoomMessages === 'function') {
@@ -515,6 +524,57 @@ window.submitCreateRoom = async function() {
   window.progressQuest('q2');
   window.renderApp();
   window.showToast('🎙️ Odan açıldı!');
+};
+
+window.crSyncDraft = function() {
+  const prev = window.ui.createRoomDraft || {};
+  const g = id => document.getElementById(id);
+  window.ui.createRoomDraft = {
+    name: g('cr-name') ? g('cr-name').value : (prev.name || ''),
+    desc: g('cr-desc') ? g('cr-desc').value : (prev.desc || ''),
+    cat: g('cr-cat') ? g('cr-cat').value : (prev.cat || ''),
+    max: g('cr-max') ? g('cr-max').value : (prev.max || '10'),
+    rules: g('cr-rules') ? g('cr-rules').value : (prev.rules || 'Saygılı iletişim, spam yasak.'),
+    isPrivate: g('cr-private') ? g('cr-private').checked : Boolean(prev.isPrivate),
+    autoMatch: g('cr-match') ? g('cr-match').checked : (prev.autoMatch !== undefined ? prev.autoMatch : true),
+    password: g('cr-password') ? g('cr-password').value : (prev.password || ''),
+  };
+};
+
+window.crSaveDraftAndClose = function() {
+  window.crSyncDraft();
+  window.ui.crExitConfirm = false;
+  window.ui.crKeyboardOpen = false;
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.closeModal();
+  window.showToast('💾 Oda açma ilerlemen kaydedildi.');
+};
+
+window.crHandleBackNavigation = function() {
+  window.crSyncDraft();
+  // 1) If exit-confirm overlay is already visible, dismiss it and stay in form
+  if (window.ui.crExitConfirm) {
+    window.ui.crExitConfirm = false;
+    window.renderOverlays();
+    return 'handled';
+  }
+  // 2) If keyboard / text input is focused, close keyboard FIRST without closing modal
+  const ae = typeof document !== 'undefined' ? document.activeElement : null;
+  const inputFocused = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT');
+  if (window.ui.crKeyboardOpen || inputFocused) {
+    try { if (inputFocused) ae.blur(); } catch (_) {}
+    try {
+      if (window.VexonaNative && typeof window.VexonaNative.hideKeyboard === 'function') {
+        window.VexonaNative.hideKeyboard();
+      }
+    } catch (_) {}
+    window.ui.crKeyboardOpen = false;
+    return 'handled';
+  }
+  // 3) Keyboard is already closed → show "İlerleme kaydedilecek" prompt
+  window.ui.crExitConfirm = true;
+  window.renderOverlays();
+  return 'handled';
 };
 
 window.joinVoiceRoom = function(roomId, bypassed = false) {

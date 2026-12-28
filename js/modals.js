@@ -293,25 +293,41 @@ window.renderActiveModal = function(modal) {
     const defCat = payload || 'battle_arena';
     const me = window.getMe();
     const myCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
+    const dr = window.ui.createRoomDraft || {};
+    const selCat = dr.cat || defCat;
+    const selMax = String(dr.max || '10');
+    const isPriv = Boolean(dr.isPrivate);
+    const isMatch = dr.autoMatch !== undefined ? Boolean(dr.autoMatch) : true;
+    const kbOn = `onfocus="window.ui.crKeyboardOpen=true" onblur="window.ui.crKeyboardOpen=false" oninput="window.crSyncDraft&&window.crSyncDraft()"`;
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç (${myCount}/4)</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç (${myCount}/4)</div><button class="icon-btn" aria-label="Kapat" onclick="window.crHandleBackNavigation ? window.crHandleBackNavigation() : window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      ${window.ui.crExitConfirm ? `
+        <div style="background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.55);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:13.5px;font-weight:800;color:#fef3c7;">💾 İlerleme kaydedilecek</div>
+          <div style="font-size:11.5px;color:#e2e8f0;line-height:1.45;">Oda oluşturma ilerlemen kaydedilecek. Ekrandan çıkmak istiyor musun?</div>
+          <div class="grid-2" style="gap:8px;">
+            <button type="button" class="btn-secondary" style="padding:9px;font-size:12px;" onclick="window.ui.crExitConfirm=false;window.renderOverlays()">Devam Et</button>
+            <button type="button" class="btn-gold" style="padding:9px;font-size:12px;" onclick="window.crSaveDraftAndClose()">Kaydet ve Çık</button>
+          </div>
+        </div>
+      ` : ''}
       ${myCount >= 4 ? `<div class="exchange-disclaimer" style="font-size:11.5px;">⚠️ Maksimum 4 oda limitine ulaştın. Yeni oda açmak için önce mevcut bir odanı kapatmalısın.</div>` : ''}
-      <div class="field"><label>Oda Adı</label><input id="cr-name" type="text" placeholder="Örn: Gece Strateji Sohbeti" /></div>
-      <div class="field"><label>Açıklama</label><input id="cr-desc" type="text" placeholder="Kısa oda açıklaması..." /></div>
+      <div class="field"><label>Oda Adı</label><input id="cr-name" type="text" value="${window.esc(dr.name || '')}" placeholder="Örn: Gece Strateji Sohbeti" ${kbOn} /></div>
+      <div class="field"><label>Açıklama</label><input id="cr-desc" type="text" value="${window.esc(dr.desc || '')}" placeholder="Kısa oda açıklaması..." ${kbOn} /></div>
       <div class="grid-2">
         <div class="field"><label>Kategori</label>
-          <select id="cr-cat">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.id}" ${c.id === defCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
+          <select id="cr-cat" onchange="window.crSyncDraft&&window.crSyncDraft()">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.id}" ${c.id === selCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
         </div>
         <div class="field"><label>Maks. Kullanıcı</label>
-          <select id="cr-max"><option value="4">4 Koltuk</option><option value="6">6 Koltuk</option><option value="8">8 Koltuk</option><option value="10" selected>10 Koltuk</option></select>
+          <select id="cr-max" onchange="window.crSyncDraft&&window.crSyncDraft()"><option value="4" ${selMax==='4'?'selected':''}>4 Koltuk</option><option value="6" ${selMax==='6'?'selected':''}>6 Koltuk</option><option value="8" ${selMax==='8'?'selected':''}>8 Koltuk</option><option value="10" ${selMax==='10'?'selected':''}>10 Koltuk</option></select>
         </div>
       </div>
-      <div class="field"><label>Oda Kuralları</label><input id="cr-rules" type="text" value="Saygılı iletişim, spam yasak." /></div>
+      <div class="field"><label>Oda Kuralları</label><input id="cr-rules" type="text" value="${window.esc(dr.rules || 'Saygılı iletişim, spam yasak.')}" ${kbOn} /></div>
       <div class="grid-2">
-        <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-private" type="checkbox" style="width:auto;" onchange="document.getElementById('cr-pass-wrap').style.display=this.checked?'flex':'none'" /> 🔒 Şifreli / Özel Oda</label>
-        <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-match" type="checkbox" checked style="width:auto;" /> ⚡ Otomatik Eşleşme</label>
+        <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-private" type="checkbox" ${isPriv?'checked':''} style="width:auto;" onchange="document.getElementById('cr-pass-wrap').style.display=this.checked?'flex':'none';window.crSyncDraft&&window.crSyncDraft()" /> 🔒 Şifreli / Özel Oda</label>
+        <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-match" type="checkbox" ${isMatch?'checked':''} style="width:auto;" onchange="window.crSyncDraft&&window.crSyncDraft()" /> ⚡ Otomatik Eşleşme</label>
       </div>
-      <div class="field" id="cr-pass-wrap" style="display:none;"><label>Oda Şifresi</label><input id="cr-password" type="text" placeholder="Örn: 1234" /></div>
+      <div class="field" id="cr-pass-wrap" style="display:${isPriv?'flex':'none'};"><label>Oda Şifresi</label><input id="cr-password" type="text" value="${window.esc(dr.password || '')}" placeholder="Örn: 1234" ${kbOn} /></div>
       <div class="list-card" style="justify-content:space-between;padding:8px 11px;border-color:rgba(251,191,36,0.4);background:rgba(251,191,36,0.08);">
         <span style="font-size:12px;color:#fde68a;font-weight:700;">${window.VEXONA_ICONS.orb(13)} Oda Açma Ücreti: ${window.ROOM_CREATION_FEE_GOLD || 10} Loby Gold</span>
         <span class="badge-pill amber">Bakiye: ${typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : 0}</span>
@@ -1230,7 +1246,7 @@ window.renderActiveModal = function(modal) {
     : '';
 
   const mNoAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
-  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='mkt_create'&&typeof window.mktCloseCreateModal==='function'){window.mktCloseCreateModal();}else{window.closeModal();}}">
+  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='mkt_create'&&typeof window.mktCloseCreateModal==='function'){window.mktCloseCreateModal();}else if(window.ui.modal&&window.ui.modal.type==='create_room'&&typeof window.crHandleBackNavigation==='function'){window.crHandleBackNavigation();}else{window.closeModal();}}">
     <div class="modal-sheet${mNoAnim}">${nestedBackBar}${body}</div>
   </div>`;
 };
