@@ -307,7 +307,7 @@ window.renderActiveModal = function(modal) {
           <div style="font-size:11.5px;color:#e2e8f0;line-height:1.45;">Oda oluşturma ilerlemen kaydedilecek. Ekrandan çıkmak istiyor musun?</div>
           <div class="grid-2" style="gap:8px;">
             <button type="button" class="btn-secondary" style="padding:9px;font-size:12px;" onclick="window.ui.crExitConfirm=false;window.renderOverlays()">Devam Et</button>
-            <button type="button" class="btn-gold" style="padding:9px;font-size:12px;" onclick="window.crSaveDraftAndClose()">Kaydet ve Çık</button>
+            <button type="button" class="btn-gold" style="padding:9px;font-size:12px;" onclick="window.crSaveDraftAndClose()">Çık</button>
           </div>
         </div>
       ` : ''}
