@@ -1,0 +1,14 @@
+{
+  "name": "lobiyogo-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LOBIYOGO Firebase Cloud Functions (OTP Auth, Custom Tokens, RBAC, 30-day Photo TTL)",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}

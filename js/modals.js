@@ -1160,12 +1160,16 @@ window.renderAuthOverlay = function() {
           <option value="female">♀ Kadın (Pembe)</option>
         </select>
       </div>
-      <div class="field"><label>E-posta veya Telefon</label><input id="auth-email" type="email" value="kuzey@vexona.app" /></div>
-      <div class="field"><label>Şifre</label><input id="auth-pass" type="password" placeholder="En az 10 karakter, büyük/küçük, rakam, sembol" oninput="window.checkAuthPassword(this.value)" /></div>
-      <div id="auth-pw-hint" style="font-size:11px;color:var(--text-secondary);">Güçlü parola politikası aktif (Argon2id üretim hedefi).</div>
+      <div class="field"><label>Gmail / E-posta Adresi</label><input id="auth-email" type="email" placeholder="ornek@gmail.com" /></div>
+      <div style="font-size:11px;color:#fda4af;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.3);border-radius:9px;padding:7px 9px;line-height:1.4;">
+        ⚠️ Gmail hesabının <b>gerçek şifresini kesinlikle girme</b>. Yalnızca bu uygulama için yeni bir şifre belirle.
+      </div>
+      <div class="field"><label>Uygulamaya Özel Şifre</label><input id="auth-pass" type="password" placeholder="En az 10 karakter, büyük/küçük, rakam, sembol" oninput="window.checkAuthPassword(this.value)" /></div>
+      <div class="field"><label>Şifre Tekrar</label><input id="auth-pass-confirm" type="password" placeholder="Şifreni tekrar yaz" /></div>
+      <div id="auth-pw-hint" style="font-size:11px;color:var(--text-secondary);">Her girişte ve kayıtta e-postana <b>3 dakika geçerli 6 haneli doğrulama kodu (OTP)</b> gönderilir.</div>
       <label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--text-secondary);line-height:1.4;cursor:pointer;">
-        <input id="auth-consent" type="checkbox" checked style="margin-top:2px;accent-color:var(--accent-cyan);" />
-        <span>18 yaşında veya büyüğüm; <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; UGC</a>, <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">Gizlilik Politikası</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> standartlarını kabul ediyorum.</span>
+        <input id="auth-consent" type="checkbox" style="margin-top:2px;accent-color:var(--accent-cyan);" />
+        <span>18 yaşında veya büyüğüm; KVKK Aydınlatma Metni, <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; UGC</a>, <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">Gizlilik Politikası</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> standartlarını kabul ediyorum.</span>
       </label>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.completeAuth()">Giriş Yap & Keşfet</button>
       <button class="btn-secondary" style="width:100%;padding:11px;margin-top:4px;" onclick="window.LOBI_FIREBASE && window.LOBI_FIREBASE.signInWithGoogle()">🔐 Google ile Giriş Yap (Firebase)</button>

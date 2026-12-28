@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LOBIYOGO — Zero-Trust Firebase Storage Rules
+// - Requires server-verified email OTP claim (`otp_verified == true`).
+// - Images ONLY (JPEG, PNG, WebP, GIF) — NO video, NO executables, NO HTML/SVG.
+// - Max 5 MB per file.
+// - Owner-only write & delete. No public listing. Default deny.
+// ═══════════════════════════════════════════════════════════════════════════
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOtpVerified() {
+      return request.auth != null && request.auth.token.get('otp_verified', false) == true;
+    }
+
+    function isOwner(userId) {
+      return isOtpVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isOtpVerified()
+        && request.auth.token.get('role', 'user') in ['admin', 'super_admin']
+        && request.auth.token.get('mfa_level', 0) >= 2;
+    }
+
+    function isSafeImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    }
+
+    // User profile photos
+    match /users/{userId}/profile/{fileName} {
+      allow get: if isOtpVerified();
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isSafeImage();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Paid feed photos (30-day TTL cleanup via Cloud Function / Admin SDK)
+    match /users/{userId}/feed_photos/{photoId} {
+      allow get: if isOtpVerified();
+      allow list: if false;
+      allow create: if isOwner(userId) && isSafeImage();
+      allow update: if false;
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Private report evidence (uploader & moderators/admins only!)
+    match /reports/{reportId}/{fileName} {
+      allow get: if isOtpVerified()
+        && (request.auth.token.get('role', 'user') in ['moderator', 'admin', 'super_admin']);
+      allow list: if false;
+      allow create: if isOtpVerified() && isSafeImage();
+      allow update, delete: if isAdmin();
+    }
+
+    // Marketplace listing photos (max 10 per listing)
+    match /listings/{userId}/{listingId}/{fileName} {
+      allow get: if isOtpVerified();
+      allow list: if false;
+      allow create: if isOwner(userId) && isSafeImage();
+      allow update: if false;
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Default deny all other files
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

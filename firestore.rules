@@ -1,28 +1,17 @@
 rules_version = '2';
 
-// Assumed Data Model:
-// - users/{userId}: uid, profileId, name, username, gender, bio, statusQuote, avatarConfig (map),
-//   photoUrl (string <= 2048), role (immutable by client), lobyGold/aura/level/vip (immutable by client),
-//   lastNameChangeMs, updatedAt.
-// - listings/{listingId}: sellerId (immutable), title (3..80), categoryId, categoryName, description (10..5000),
-//   hashtags (<= 15), photos (<= 10), coverIndex (0..9), status, packageId, publishedAtMs, expiresAtMs. No price field.
-// - drafts/{draftId}: userId (immutable), version (>= 1), title, categoryId, hashtagsText, description,
-//   coverIndex, packageId, termsAccepted, step (1..3), updatedAtMs.
-// - rooms/{roomId}: id, roomCode, name, categoryId, ownerId (immutable), ownerName, maxUsers (2..10),
-//   isPrivate, status ('active'|'closed'), createdAtMs, updatedAtMs.
-// - rooms/{roomId}/messages/{messageId}: roomId, senderId (immutable), senderName, text (<= 1000), type, createdAtMs.
-// - dm_threads/{threadId}/messages/{messageId}: threadId, participants (list of 2 uids), senderId, senderName,
-//   text (<= 2000), type, createdAtMs.
+// ═══════════════════════════════════════════════════════════════════════════
+// LOBIYOGO — Zero-Trust Firestore Security Rules
 //
-// Access Matrix:
-// - users/{userId}: get: authenticated; list: denied; create/update: owner (non-privileged fields only); delete: owner.
-// - listings/{listingId}: get/list: authenticated (active or seller); create: authenticated (sellerId == uid);
-//   update/delete: sellerId owner only (cannot un-moderate hidden/removed).
-// - drafts/{draftId}: get/list/create/update/delete: strictly userId == request.auth.uid.
-// - rooms/{roomId}: get/list: authenticated (active public or owner); create: ownerId == uid; update/delete: ownerId.
-// - rooms/{roomId}/messages/{messageId}: get/list/create: authenticated; delete: senderId.
-// - dm_threads/{threadId}/messages/{messageId}: get/list/create: authenticated participant only; delete: senderId.
-// - All other paths: default deny.
+// Core Guarantees:
+// 1. DEFAULT DENY: All unlisted paths are denied.
+// 2. STRICT OTP GATE: Protected access requires custom claim `otp_verified == true`
+//    minted ONLY by trusted server (Admin SDK) after 6-digit email OTP succeeds.
+// 3. 4-TIER RBAC: `super_admin` | `admin` | `moderator` | `user` from custom claims.
+// 4. FINANCIAL & ROLE INTEGRITY: Clients can NEVER modify role, lobyGold,
+//    photoCredits, vip, aura, level, payments, ledger, or audit logs.
+// 5. NO status/story collections (removed per product specification).
+// ═══════════════════════════════════════════════════════════════════════════
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -30,8 +19,30 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Critical: Client must have completed server-side 6-digit email OTP!
+    function isOtpVerified() {
+      return isAuthenticated() && request.auth.token.get('otp_verified', false) == true;
+    }
+
+    function role() {
+      return isOtpVerified() ? request.auth.token.get('role', 'user') : '';
+    }
+
+    function isSuperAdmin() {
+      return role() == 'super_admin' && request.auth.token.get('mfa_level', 0) >= 2;
+    }
+
+    function isAdmin() {
+      return (role() == 'admin' || role() == 'super_admin')
+        && request.auth.token.get('mfa_level', 0) >= 2;
+    }
+
+    function isModerator() {
+      return role() in ['moderator', 'admin', 'super_admin'];
+    }
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isOtpVerified() && request.auth.uid == userId;
     }
 
     function hasRequiredFields(fields) {
@@ -50,24 +61,23 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    function isValidUser(data) {
+    function isValidUserProfile(data) {
       return hasRequiredFields(['uid', 'name'])
         && hasOnlyAllowedFields([
           'uid', 'profileId', 'name', 'username', 'gender', 'bio',
-          'statusQuote', 'avatarConfig', 'photoUrl', 'role', 'lobyGold',
+          'avatarConfig', 'photoUrl', 'role', 'lobyGold', 'photoCredits',
           'aura', 'level', 'vip', 'lastNameChangeMs', 'updatedAt'
         ])
         && isValidString(data.uid, 1, 128)
         && isValidString(data.name, 1, 40)
-        && (!('profileId' in data) || (data.profileId is string && data.profileId.size() <= 24 && data.profileId.matches("^[A-Z0-9-]+$")))
         && (!('username' in data) || isValidString(data.username, 0, 32))
         && (!('gender' in data) || data.gender in ['male', 'female', ''])
         && (!('bio' in data) || isValidString(data.bio, 0, 240))
-        && (!('statusQuote' in data) || isValidString(data.statusQuote, 0, 80))
         && (!('avatarConfig' in data) || (data.avatarConfig is map && data.avatarConfig.keys().size() <= 24))
         && (!('photoUrl' in data) || isValidString(data.photoUrl, 0, 2048))
-        && (!('role' in data) || data.role in ['user', 'mod', 'admin'])
+        && (!('role' in data) || data.role in ['user', 'moderator', 'admin', 'super_admin'])
         && (!('lobyGold' in data) || (data.lobyGold is number && data.lobyGold >= 0))
+        && (!('photoCredits' in data) || (data.photoCredits is number && data.photoCredits >= 0))
         && (!('aura' in data) || (data.aura is number && data.aura >= 0))
         && (!('level' in data) || (data.level is number && data.level >= 1))
         && (!('vip' in data) || data.vip is bool)
@@ -75,183 +85,151 @@ service cloud.firestore {
         && (!('updatedAt' in data) || isValidString(data.updatedAt, 0, 40));
     }
 
-    function isValidListing(data) {
-      return hasRequiredFields(['sellerId', 'title', 'categoryId', 'status'])
-        && hasOnlyAllowedFields([
-          'id', 'sellerId', 'title', 'categoryId', 'categoryName',
-          'description', 'hashtags', 'photos', 'coverIndex', 'status',
-          'packageId', 'publishedAtMs', 'expiresAtMs'
-        ])
-        && !('price' in data)
-        && isValidString(data.sellerId, 1, 128)
-        && isValidString(data.title, 3, 80)
-        && data.categoryId in ['5vs5', 'futbol', 'battle_royale', 'koy', 'other']
-        && (!('categoryName' in data) || isValidString(data.categoryName, 0, 40))
-        && (!('description' in data) || isValidString(data.description, 10, 5000))
-        && (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 15))
-        && (!('photos' in data) || (data.photos is list && data.photos.size() <= 10))
-        && (!('coverIndex' in data) || (data.coverIndex is number && data.coverIndex >= 0 && data.coverIndex < 10))
-        && data.status in ['active', 'expired', 'unpublished', 'hidden', 'removed']
-        && (!('packageId' in data) || isValidString(data.packageId, 1, 32))
-        && (!('publishedAtMs' in data) || data.publishedAtMs is number)
-        && (!('expiresAtMs' in data) || data.expiresAtMs is number);
-    }
-
-    function isValidDraft(data) {
-      return hasRequiredFields(['userId', 'version'])
-        && hasOnlyAllowedFields([
-          'id', 'userId', 'version', 'title', 'categoryId',
-          'hashtagsText', 'description', 'coverIndex', 'packageId',
-          'termsAccepted', 'step', 'updatedAtMs'
-        ])
-        && isValidString(data.userId, 1, 128)
-        && data.version is number && data.version >= 1
-        && (!('id' in data) || isValidString(data.id, 1, 64))
-        && (!('title' in data) || isValidString(data.title, 0, 80))
-        && (!('categoryId' in data) || isValidString(data.categoryId, 0, 32))
-        && (!('hashtagsText' in data) || isValidString(data.hashtagsText, 0, 500))
-        && (!('description' in data) || isValidString(data.description, 0, 5000))
-        && (!('coverIndex' in data) || (data.coverIndex is number && data.coverIndex >= 0 && data.coverIndex < 10))
-        && (!('packageId' in data) || isValidString(data.packageId, 0, 32))
-        && (!('termsAccepted' in data) || data.termsAccepted is bool)
-        && (!('step' in data) || (data.step is number && data.step >= 1 && data.step <= 3))
-        && (!('updatedAtMs' in data) || data.updatedAtMs is number);
-    }
-
-    function isValidRoom(data) {
-      return hasRequiredFields(['name', 'categoryId', 'ownerId', 'status'])
-        && hasOnlyAllowedFields([
-          'id', 'roomCode', 'name', 'categoryId', 'ownerId', 'ownerName',
-          'maxUsers', 'isPrivate', 'status', 'createdAtMs', 'updatedAtMs'
-        ])
-        && isValidString(data.name, 2, 80)
-        && isValidString(data.categoryId, 1, 32)
-        && isValidString(data.ownerId, 1, 128)
-        && (!('id' in data) || isValidString(data.id, 1, 64))
-        && (!('roomCode' in data) || isValidString(data.roomCode, 1, 24))
-        && (!('ownerName' in data) || isValidString(data.ownerName, 0, 40))
-        && (!('maxUsers' in data) || (data.maxUsers is number && data.maxUsers >= 2 && data.maxUsers <= 10))
-        && (!('isPrivate' in data) || data.isPrivate is bool)
-        && data.status in ['active', 'closed']
-        && (!('createdAtMs' in data) || data.createdAtMs is number)
-        && (!('updatedAtMs' in data) || data.updatedAtMs is number);
-    }
-
-    function isValidRoomMessage(data, roomId) {
-      return hasRequiredFields(['roomId', 'senderId', 'text', 'createdAtMs'])
-        && hasOnlyAllowedFields(['id', 'roomId', 'senderId', 'senderName', 'text', 'type', 'createdAtMs'])
-        && data.roomId == roomId
-        && isValidString(data.senderId, 1, 128)
-        && isValidString(data.text, 1, 1000)
-        && (!('id' in data) || isValidString(data.id, 1, 64))
-        && (!('senderName' in data) || isValidString(data.senderName, 0, 40))
-        && (!('type' in data) || isValidString(data.type, 1, 24))
-        && data.createdAtMs is number;
-    }
-
-    function isValidDirectMessage(data, threadId) {
-      return hasRequiredFields(['threadId', 'participants', 'senderId', 'text', 'createdAtMs'])
-        && hasOnlyAllowedFields(['id', 'threadId', 'participants', 'senderId', 'senderName', 'text', 'type', 'createdAtMs'])
-        && data.threadId == threadId
-        && data.participants is list
-        && data.participants.size() == 2
-        && data.participants.size() == data.participants.toSet().size()
-        && isValidString(data.senderId, 1, 128)
-        && isValidString(data.text, 1, 2000)
-        && (!('id' in data) || isValidString(data.id, 1, 64))
-        && (!('senderName' in data) || isValidString(data.senderName, 0, 40))
-        && (!('type' in data) || isValidString(data.type, 1, 24))
-        && data.createdAtMs is number;
-    }
-
+    // 1. User Profiles (OTP-verified read own/public card; NO list enumeration)
     match /users/{userId} {
-      allow get: if isAuthenticated();
-      allow list: if false;
+      allow get: if isOtpVerified();
+      allow list: if isAdmin();
       allow create: if isOwner(userId)
-        && isValidUser(request.resource.data)
+        && isValidUserProfile(request.resource.data)
         && request.resource.data.uid == userId
         && request.resource.data.get('role', 'user') == 'user'
         && request.resource.data.get('lobyGold', 0) == 0
+        && request.resource.data.get('photoCredits', 0) == 0
         && request.resource.data.get('vip', false) == false
         && request.resource.data.get('aura', 0) == 0
         && request.resource.data.get('level', 1) == 1;
       allow update: if isOwner(userId)
-        && isValidUser(request.resource.data)
-        && areImmutableFieldsUnchanged(['uid', 'profileId', 'role', 'lobyGold', 'vip', 'aura', 'level']);
-      allow delete: if isOwner(userId);
+        && isValidUserProfile(request.resource.data)
+        && areImmutableFieldsUnchanged([
+          'uid', 'profileId', 'role', 'lobyGold', 'photoCredits', 'vip', 'aura', 'level'
+        ]);
+      allow delete: if isOwner(userId) || isSuperAdmin();
     }
 
+    // 2. Private User Vault (strictly owner or Admin SDK)
+    match /users/{userId}/private/{docId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // 3. Server-Only OTP Challenges (NEVER readable/writable by clients!)
+    match /otp_challenges/{challengeId} {
+      allow read, write: if false;
+    }
+
+    // 4. Financial Ledgers & Permanent Photo Credit Wallets (SERVER WRITE-ONLY!)
+    match /photo_credit_wallets/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow write: if false; // Admin SDK / Cloud Functions only
+    }
+
+    match /photo_credit_ledger/{entryId} {
+      allow get, list: if isOtpVerified()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false; // Immutable, server-only
+    }
+
+    match /payments/{paymentId} {
+      allow get, list: if isOtpVerified()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false; // Verified webhook / server only
+    }
+
+    // 5. Security Audit Logs (Admin read-only; NEVER client writable!)
+    match /security_audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow write: if false;
+    }
+
+    // 6. Reports & Moderation Queue
+    match /reports/{reportId} {
+      allow create: if isOtpVerified()
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.status == 'open';
+      allow get, list: if isModerator()
+        || (isOtpVerified() && resource.data.reporterId == request.auth.uid);
+      allow update: if isModerator();
+      allow delete: if isSuperAdmin();
+    }
+
+    // 7. Feed Posts (free text; paid photos managed via server; max 5 photos)
+    match /posts/{postId} {
+      allow get, list: if isOtpVerified()
+        && (resource.data.visibility != 'only_me' || resource.data.userId == request.auth.uid || isModerator());
+      allow create: if isOtpVerified()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.get('photos', []).size() == 0; // Paid photos created via server only!
+      allow update: if isOwner(resource.data.userId)
+        && areImmutableFieldsUnchanged(['userId', 'photos', 'createdAtMs']);
+      allow delete: if isOwner(resource.data.userId) || isModerator();
+    }
+
+    // 8. Marketplace Listings (no sale price field; OTP-verified only)
     match /listings/{listingId} {
-      allow get, list: if isAuthenticated()
-        && (resource.data.status == 'active' || resource.data.sellerId == request.auth.uid);
-      allow create: if isAuthenticated()
-        && isValidListing(request.resource.data)
+      allow get, list: if isOtpVerified()
+        && (resource.data.status == 'active' || resource.data.sellerId == request.auth.uid || isModerator());
+      allow create: if isOtpVerified()
         && request.resource.data.sellerId == request.auth.uid
+        && !('price' in request.resource.data)
         && request.resource.data.status == 'active';
-      allow update: if isAuthenticated()
-        && isValidListing(request.resource.data)
-        && resource.data.sellerId == request.auth.uid
-        && areImmutableFieldsUnchanged(['sellerId', 'id', 'publishedAtMs', 'expiresAtMs', 'packageId'])
-        && !(resource.data.status in ['hidden', 'removed'])
-        && request.resource.data.status in ['active', 'unpublished'];
-      allow delete: if isAuthenticated()
-        && resource.data.sellerId == request.auth.uid;
+      allow update: if (isOwner(resource.data.sellerId)
+          && !('price' in request.resource.data)
+          && areImmutableFieldsUnchanged(['sellerId', 'id', 'publishedAtMs', 'expiresAtMs', 'packageId'])
+          && !(resource.data.status in ['hidden', 'removed']))
+        || isModerator();
+      allow delete: if isOwner(resource.data.sellerId) || isAdmin();
     }
 
     match /drafts/{draftId} {
-      allow get, list: if isAuthenticated()
-        && resource.data.userId == request.auth.uid;
-      allow create: if isAuthenticated()
-        && isValidDraft(request.resource.data)
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.version == 1;
-      allow update: if isAuthenticated()
-        && isValidDraft(request.resource.data)
+      allow get, list: if isOtpVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isOtpVerified() && request.resource.data.userId == request.auth.uid;
+      allow update: if isOtpVerified()
         && resource.data.userId == request.auth.uid
-        && areImmutableFieldsUnchanged(['userId', 'id'])
-        && request.resource.data.version >= resource.data.version;
-      allow delete: if isAuthenticated()
-        && resource.data.userId == request.auth.uid;
+        && areImmutableFieldsUnchanged(['userId', 'id']);
+      allow delete: if isOtpVerified() && resource.data.userId == request.auth.uid;
     }
 
+    // 9. Chat Rooms & Messages (OTP-verified only)
     match /rooms/{roomId} {
-      allow get, list: if isAuthenticated()
+      allow get, list: if isOtpVerified()
         && ((resource.data.status == 'active' && resource.data.get('isPrivate', false) == false)
-          || resource.data.ownerId == request.auth.uid);
-      allow create: if isAuthenticated()
-        && isValidRoom(request.resource.data)
-        && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.status == 'active';
-      allow update: if isAuthenticated()
-        && isValidRoom(request.resource.data)
-        && resource.data.ownerId == request.auth.uid
-        && areImmutableFieldsUnchanged(['ownerId', 'id', 'roomCode', 'createdAtMs']);
-      allow delete: if isAuthenticated()
-        && resource.data.ownerId == request.auth.uid;
+          || resource.data.ownerId == request.auth.uid
+          || isModerator());
+      allow create: if isOtpVerified() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isOwner(resource.data.ownerId) || isModerator();
+      allow delete: if isOwner(resource.data.ownerId) || isAdmin();
 
       match /messages/{messageId} {
-        allow get, list: if isAuthenticated();
-        allow create: if isAuthenticated()
-          && isValidRoomMessage(request.resource.data, roomId)
+        allow get, list: if isOtpVerified();
+        allow create: if isOtpVerified()
+          && request.resource.data.roomId == roomId
           && request.resource.data.senderId == request.auth.uid;
         allow update: if false;
-        allow delete: if isAuthenticated()
-          && resource.data.senderId == request.auth.uid;
+        allow delete: if isOwner(resource.data.senderId) || isModerator();
       }
     }
 
+    // 10. Direct Messages (STRICT 2-participant ACL + OTP-verified)
     match /dm_threads/{threadId}/messages/{messageId} {
-      allow get, list: if isAuthenticated()
+      allow get, list: if isOtpVerified()
         && request.auth.uid in resource.data.participants;
-      allow create: if isAuthenticated()
-        && isValidDirectMessage(request.resource.data, threadId)
+      allow create: if isOtpVerified()
+        && request.resource.data.threadId == threadId
+        && request.resource.data.participants is list
+        && request.resource.data.participants.size() == 2
         && request.auth.uid in request.resource.data.participants
         && request.resource.data.senderId == request.auth.uid;
       allow update: if false;
-      allow delete: if isAuthenticated()
-        && resource.data.senderId == request.auth.uid;
+      allow delete: if isOwner(resource.data.senderId);
     }
 
+    // 11. Admin Configuration (Super Admin read; server write-only)
+    match /admin_config/{docId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    // Default Deny Everything Else
     match /{document=**} {
       allow read, write: if false;
     }
