@@ -536,10 +536,10 @@ window.renderProfileScreen = function() {
               <span style="color:#fde68a;">${auraVal.toLocaleString('tr-TR')}</span>
             </div>
           </div>
-          <div class="score-meter" role="button" tabindex="0" onclick="window.setProfileSubTab('gifts')" title="Alınan Hediyeler" style="background:rgba(190,18,60,0.16);border:1px solid rgba(244,63,94,0.52);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(225,29,72,0.24);display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer;min-width:0;">
-            <div style="font-size:11px;font-weight:800;color:#fda4af;text-shadow:0 0 8px rgba(225,29,72,0.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Alınan Hediyeler</div>
+          <div class="score-meter" role="button" tabindex="0" onclick="window.setProfileSubTab('gifts')" title="Alınan Hediyeler" style="background:rgba(5,150,105,0.16);border:1px solid rgba(16,185,129,0.52);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(16,185,129,0.24);display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer;min-width:0;">
+            <div style="font-size:11px;font-weight:800;color:#6ee7b7;text-shadow:0 0 8px rgba(16,185,129,0.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Alınan Hediyeler</div>
             <div style="display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;min-height:17px;">
-              ${receivedGiftIcons || `<span style="font-size:11px;color:rgba(253,164,175,0.65);">—</span>`}
+              ${receivedGiftIcons || `<span style="font-size:11px;color:rgba(110,231,183,0.65);">—</span>`}
             </div>
           </div>
         </div>`;
