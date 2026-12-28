@@ -241,15 +241,15 @@ window.triggerGiftAnim = function(gift, fromName, toName) {
   el.className = 'room-gift-rise-stage';
   el.innerHTML = `
     <div class="room-gift-rise-card">
+      <div class="room-gift-rise-meta"><b>${window.esc(fromName || '')}</b> <span class="room-gift-rise-arrow">→</span> <b>${window.esc(toName || '')}</b></div>
       <div class="room-gift-rise-icon">${gift.icon || '🎁'}</div>
       <div class="room-gift-rise-name">${window.esc(gift.name || 'Hediye')}</div>
-      <div class="room-gift-rise-meta"><b>${window.esc(fromName || '')}</b> → <b>${window.esc(toName || '')}</b></div>
     </div>`;
   document.body.appendChild(el);
   if (window._giftRiseTimer) clearTimeout(window._giftRiseTimer);
   window._giftRiseTimer = setTimeout(() => {
     el.remove();
-  }, 1720);
+  }, 3620);
 };
 
 window.esc = function(s) {

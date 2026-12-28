@@ -40,9 +40,9 @@ window.renderOverlays = function() {
       <div class="gift-ring"></div>
       <div class="gift-burst">
         <div class="gift-particles"><span>✨</span><span>⭐</span><span>💫</span><span>✦</span></div>
+        <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:#f8fafc;text-align:center;"><b>${window.esc(ga.fromName)}</b> <span style="color:#fde68a;">→</span> <b>${window.esc(ga.toName)}</b></div>
         <div class="gift-hero-icon">${ga.gift.icon}</div>
-        <div style="font-family:var(--font-display);font-size:18px;font-weight:800;color:#fef3c7;">${window.esc(ga.gift.name)}!</div>
-        <div style="font-size:12px;color:#e2e8f0;"><b>${window.esc(ga.fromName)}</b> → <b>${window.esc(ga.toName)}</b></div>
+        <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:#fef3c7;">${window.esc(ga.gift.name)}!</div>
       </div>
     </div>`;
   }
