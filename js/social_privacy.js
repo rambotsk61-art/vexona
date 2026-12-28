@@ -1,4 +1,4 @@
-/* LOBIYOGO — Follower-Only Feed, Stories, Statuses & Advanced Privacy Settings (Frontend) */
+/* LOBIYOGO — Follower-Only Feed & Advanced Privacy Settings (Frontend) */
 
 window.ensureSocialPrivacyState = function() {
   if (!window.state) return;
@@ -6,10 +6,11 @@ window.ensureSocialPrivacyState = function() {
     window.state.privacySettings = {
       profileMode: 'public',
       postsVisibility: 'followers',
-      storiesVisibility: 'followers',
-      statusesVisibility: 'followers',
       photosVisibility: 'followers',
     };
+  } else {
+    delete window.state.privacySettings.storiesVisibility;
+    delete window.state.privacySettings.statusesVisibility;
   }
   if (!Array.isArray(window.state.closeFriends)) window.state.closeFriends = [];
   if (!window.state.mutedSocial || typeof window.state.mutedSocial !== 'object') window.state.mutedSocial = {};
@@ -22,13 +23,9 @@ window.canViewerSeeLocalItem = function(ownerId, visibility = 'followers', kind 
   if (ownerId === me.id) return true;
   if ((window.state.blockedUsers || []).includes(ownerId)) return false;
   const muted = window.state.mutedSocial[ownerId];
-  if (muted) {
-    if (kind === 'post' && muted.posts) return false;
-    if (kind === 'story' && muted.stories) return false;
-    if (kind === 'status' && muted.statuses) return false;
-  }
+  if (muted && kind === 'post' && muted.posts) return false;
   const following = (me.followingIds || []).includes(ownerId);
-  // STRICT RULE: Never show unfollowed users' posts/stories/statuses in main feed or stories strip
+  // STRICT RULE: Never show unfollowed users' posts in main feed
   if (!following) return false;
   if (visibility === 'only_me') return false;
   if (visibility === 'close_friends') {
@@ -44,8 +41,6 @@ window.savePrivacySettingsUI = function() {
   window.state.privacySettings = {
     profileMode: document.getElementById('priv-profile-mode')?.value || 'public',
     postsVisibility: document.getElementById('priv-posts-vis')?.value || 'followers',
-    storiesVisibility: document.getElementById('priv-stories-vis')?.value || 'followers',
-    statusesVisibility: document.getElementById('priv-statuses-vis')?.value || 'followers',
     photosVisibility: document.getElementById('priv-photos-vis')?.value || 'followers',
   };
   window.saveVexonaState();
@@ -66,7 +61,7 @@ window.toggleCloseFriendUI = function(uid) {
 window.toggleMuteUserSocial = function(uid, field) {
   window.ensureSocialPrivacyState();
   if (!window.state.mutedSocial[uid]) {
-    window.state.mutedSocial[uid] = { posts: false, stories: false, statuses: false };
+    window.state.mutedSocial[uid] = { posts: false };
   }
   window.state.mutedSocial[uid][field] = !window.state.mutedSocial[uid][field];
   window.saveVexonaState();
@@ -89,7 +84,7 @@ window.renderPrivacySettingsBody = function() {
 
   return `
     <div class="sheet-header"><div class="sheet-title">🔒 Gizlilik & Görünürlük</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-    <p style="font-size:11.5px;color:var(--text-secondary);">Ana akışında ve hikâyelerinde yalnızca takip ettiğin kişilerin içerikleri görünür. Genel profil ayarları tekil paylaşımlardan daha kısıtlayıcıdır.</p>
+    <p style="font-size:11.5px;color:var(--text-secondary);">Ana akışında yalnızca takip ettiğin kişilerin içerikleri görünür. Genel profil ayarları tekil paylaşımlardan daha kısıtlayıcıdır.</p>
     <div class="field"><label>Profil Gizliliği</label>
       <select id="priv-profile-mode">
         <option value="public" ${p.profileMode === 'public' ? 'selected' : ''}>🌍 Herkese açık profil</option>
@@ -100,8 +95,6 @@ window.renderPrivacySettingsBody = function() {
     </div>
     <div class="grid-2">
       <div class="field"><label>Gönderilerim</label><select id="priv-posts-vis">${visOpts(p.postsVisibility)}</select></div>
-      <div class="field"><label>Hikâyelerim</label><select id="priv-stories-vis">${visOpts(p.storiesVisibility)}</select></div>
-      <div class="field"><label>Durumlarım</label><select id="priv-statuses-vis">${visOpts(p.statusesVisibility)}</select></div>
       <div class="field"><label>Fotoğraflarım</label><select id="priv-photos-vis">${visOpts(p.photosVisibility)}</select></div>
     </div>
     <button class="btn-primary" style="width:100%;padding:10px;" onclick="window.savePrivacySettingsUI()">Ayarları Kaydet</button>
@@ -114,7 +107,6 @@ window.renderPrivacySettingsBody = function() {
           <div style="font-size:12px;font-weight:700;flex:1;">${window.esc(u.name)}</div>
           <button class="pill-tab ${isCF ? 'active' : ''}" style="font-size:10px;padding:3px 7px;" onclick="window.toggleCloseFriendUI('${u.id}')">${isCF ? '💚 Yakın' : '+ Yakın'}</button>
           <button class="pill-tab ${m.posts ? 'active' : ''}" style="font-size:10px;padding:3px 7px;" onclick="window.toggleMuteUserSocial('${u.id}','posts')">${m.posts ? '🔇 Gönderi' : 'Gönderi'}</button>
-          <button class="pill-tab ${m.stories ? 'active' : ''}" style="font-size:10px;padding:3px 7px;" onclick="window.toggleMuteUserSocial('${u.id}','stories')">${m.stories ? '🔇 Hikâye' : 'Hikâye'}</button>
         </div>`;
       }).join('') : `<div class="list-card"><span style="font-size:11.5px;color:var(--text-secondary);">Yakın arkadaş veya sessize almak için önce bir kullanıcıyı takip et.</span></div>`}
     </div>
