@@ -463,9 +463,11 @@ window.submitEcoPost = function() {
     at: new Date().toISOString(),
   });
 
+  const now = Date.now();
+  const ttlMs = window.POST_TTL_MS || (7 * 24 * 60 * 60 * 1000);
   const combinedTags = [...new Set([...window.extractHashtagsLocal(text), ...extraTags])];
   const post = {
-    id: 'p_' + Date.now(),
+    id: 'p_' + now,
     userId: me.id,
     text: text + (extraTags.length && !extraTags.some(t => text.toLowerCase().includes('#' + t)) ? ' ' + extraTags.map(t => '#' + t).join(' ') : ''),
     img: imgs[0] || '',
@@ -473,6 +475,8 @@ window.submitEcoPost = function() {
     hashtags: combinedTags,
     visibility: vis,
     time: 'Az önce',
+    createdAtMs: now,
+    expiresAtMs: now + ttlMs,
     likes: 0,
     liked: false,
     likedBy: [],
@@ -490,6 +494,85 @@ window.submitEcoPost = function() {
   window.closeModal();
   window.renderApp();
   window.showToast(`✅ Ödeme alındı (${quote.displayPrice}) ve paylaşımın eklendi!`);
+};
+
+/* ─── 1-Week Post Expiry & Active Posters Profile Strip ─── */
+window.POST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+window.pruneExpiredPosts = function(nowMs = Date.now()) {
+  if (!window.state || !Array.isArray(window.state.posts)) return 0;
+  const ttl = window.POST_TTL_MS;
+  const before = window.state.posts.length;
+  let mutated = false;
+  window.state.posts = window.state.posts.filter((p) => {
+    if (!p || typeof p !== 'object') { mutated = true; return false; }
+    let created = Number(p.createdAtMs);
+    if (!Number.isFinite(created) || created <= 0) {
+      const m = typeof p.id === 'string' ? p.id.match(/^p_(\d{10,})$/) : null;
+      created = m ? Number(m[1]) : nowMs;
+      p.createdAtMs = created;
+      mutated = true;
+    }
+    let expires = Number(p.expiresAtMs);
+    if (!Number.isFinite(expires) || expires <= 0) {
+      expires = created + ttl;
+      p.expiresAtMs = expires;
+      mutated = true;
+    }
+    if (expires <= nowMs) {
+      mutated = true;
+      return false;
+    }
+    return true;
+  });
+  const removed = before - window.state.posts.length;
+  if (removed > 0 || mutated) {
+    if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+    else if (typeof window.saveState === 'function') window.saveState();
+  }
+  return removed;
+};
+
+window.getActivePostAuthors = function(nowMs = Date.now()) {
+  window.pruneExpiredPosts(nowMs);
+  const blocked = (window.state && Array.isArray(window.state.blockedUsers)) ? window.state.blockedUsers : [];
+  const visiblePosts = (window.state && Array.isArray(window.state.posts) ? window.state.posts : []).filter((p) =>
+    typeof window.canViewerSeeLocalItem === 'function'
+      ? window.canViewerSeeLocalItem(p.userId, p.visibility || 'followers', 'post')
+      : !blocked.includes(p.userId)
+  );
+  const byUser = new Map();
+  for (const p of visiblePosts) {
+    if (!p || !p.userId) continue;
+    const u = typeof window.getUser === 'function' ? window.getUser(p.userId) : null;
+    if (!u) continue;
+    const ts = Number(p.createdAtMs) || 0;
+    const prev = byUser.get(u.id);
+    if (!prev) {
+      byUser.set(u.id, { userId: u.id, user: u, postCount: 1, latestAtMs: ts });
+    } else {
+      prev.postCount += 1;
+      if (ts > prev.latestAtMs) prev.latestAtMs = ts;
+    }
+  }
+  return Array.from(byUser.values()).sort((a, b) => b.latestAtMs - a.latestAtMs);
+};
+
+window.renderActivePostersStrip = function() {
+  const authors = window.getActivePostAuthors();
+  if (!authors.length) return '';
+  return `
+  <section class="stories-strip" aria-label="Paylaşım yapan kullanıcılar">
+    ${authors.map(({ user: u, postCount }) => `
+      <button type="button" class="story-item" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')" aria-label="${window.esc(u.name)} profilini görüntüle" style="background:none;border:none;cursor:pointer;">
+        <div style="position:relative;display:flex;align-items:center;justify-content:center;padding:2px;border-radius:50%;">
+          ${window.renderUserAvatar(u, 48, true)}
+          ${postCount > 1 ? `<span style="position:absolute;top:-2px;right:-2px;background:#a855f7;color:#fff;font-size:9px;font-weight:800;border-radius:99px;padding:1px 5px;border:1.5px solid #090d1f;">${postCount}</span>` : ''}
+        </div>
+        <span class="story-name">${window.esc(u.name)}</span>
+      </button>
+    `).join('')}
+  </section>`;
 };
 
 /* ─── Enhanced Comments (Replies, Emoji, Delete) & Likers ─── */

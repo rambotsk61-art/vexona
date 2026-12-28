@@ -274,6 +274,7 @@ window.renderMessagesScreen = function() {
 
 /* 3. SOCIAL FEED SCREEN */
 window.renderFeedScreen = function() {
+  if (typeof window.pruneExpiredPosts === 'function') window.pruneExpiredPosts();
   const me = window.getMe();
   const ftab = window.ui.feedFilter || 'all';
   const blocked = window.state.blockedUsers || [];
@@ -297,6 +298,9 @@ window.renderFeedScreen = function() {
         <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openEcoNewPost()">+ Paylaş</button>
       </div>
     </div>
+
+    <!-- Profiles of users with active (non-expired, 7-day) posts -->
+    ${typeof window.renderActivePostersStrip === 'function' ? window.renderActivePostersStrip() : ''}
 
     <!-- Hashtag Discovery, Pending Meet Requests & Smart People Discovery -->
     ${typeof window.renderFeedDiscoveryHeader === 'function' ? window.renderFeedDiscoveryHeader() : ''}
