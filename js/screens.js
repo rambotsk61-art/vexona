@@ -549,7 +549,13 @@ window.renderProfileScreen = function() {
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${sub === 'overview' ? 'active' : ''}" onclick="window.setProfileSubTab('overview')">Genel</button>
       <button class="pill-tab ${sub === 'blog' ? 'active' : ''}" onclick="window.setProfileSubTab('blog')">Bloğum</button>
-      <button class="pill-tab ${sub === 'visitors' ? 'active' : ''}" onclick="window.setProfileSubTab('visitors')">👀 Ziyaretçiler</button>
+      ${(() => {
+        const unseenV = typeof window.flappyGetUnseenVisitorCount === 'function' ? window.flappyGetUnseenVisitorCount() : 0;
+        const badge = unseenV > 0
+          ? ` <span style="display:inline-flex;align-items:center;justify-content:center;padding:1px 6px;border-radius:999px;background:linear-gradient(135deg,#a855f7,#22d3ee);color:#fff;font-size:10px;font-weight:900;box-shadow:0 0 10px rgba(168,85,247,0.75);margin-left:3px;">+${unseenV}</span>`
+          : '';
+        return `<button class="pill-tab ${sub === 'visitors' ? 'active' : ''}" onclick="window.setProfileSubTab('visitors')">👀 Ziyaretçiler${badge}</button>`;
+      })()}
       <button class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setProfileSubTab('gifts')">Hediyeler</button>
       <button class="pill-tab ${sub === 'avatar' ? 'active' : ''}" onclick="window.setProfileSubTab('avatar')">Avatar Atölyesi</button>
       <button class="pill-tab ${sub === 'badges' ? 'active' : ''}" onclick="window.setProfileSubTab('badges')">Rozetler</button>

@@ -294,6 +294,12 @@
       visitedAtMs: now,
     });
     target.profileVisitors = filtered;
+    // Farklı ziyaretçi sayısını (+N rozeti için) benzersiz olarak biriktir
+    const unseen = Array.isArray(target.unseenVisitorIds) ? target.unseenVisitorIds : [];
+    if (!unseen.includes(me.id)) {
+      unseen.push(me.id);
+      target.unseenVisitorIds = unseen;
+    }
 
     // Ziyaret edilen kullanıcı için bildirim kaydı
     if (window.state) {
@@ -323,6 +329,24 @@
       me.profileVisitors = pruned;
     }
     return pruned;
+  };
+
+  window.flappyGetUnseenVisitorCount = function() {
+    const me = typeof window.getMe === 'function' ? window.getMe() : null;
+    if (!me) return 0;
+    const activeIds = new Set(window.flappyGetMyVisitors().map(v => v.visitorId));
+    const unseen = Array.isArray(me.unseenVisitorIds) ? me.unseenVisitorIds : [];
+    return [...new Set(unseen.filter(id => activeIds.has(id)))].length;
+  };
+
+  window.flappyMarkVisitorsSeen = function() {
+    const me = typeof window.getMe === 'function' ? window.getMe() : null;
+    if (!me) return;
+    if (Array.isArray(me.unseenVisitorIds) && me.unseenVisitorIds.length > 0) {
+      me.unseenVisitorIds = [];
+      window.saveState?.();
+      if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+    }
   };
 
   window.flappyShowBottomVipNotice = function() {

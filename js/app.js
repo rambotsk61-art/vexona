@@ -182,7 +182,14 @@ window.scrollActiveTabsIntoView = function() {
 window.setDiscoverFilter = f => { window.state.discoverFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.setStoreTab = t => { window.state.storeTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.setGiftCatFilter = f => { window.vibrateTap(8); window.ui.giftCatFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
-window.setProfileSubTab = t => { window.state.profileSubTab = t; window.renderApp(); window.scrollActiveTabsIntoView(); };
+window.setProfileSubTab = t => {
+  if (t === 'visitors' && typeof window.flappyMarkVisitorsSeen === 'function') {
+    window.flappyMarkVisitorsSeen();
+  }
+  window.state.profileSubTab = t;
+  window.renderApp();
+  window.scrollActiveTabsIntoView();
+};
 window.setMessagesFilter = f => { window.ui.messagesFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.setAdminTab = t => { window.state.adminTab = t; window.renderOverlays(); };
 
