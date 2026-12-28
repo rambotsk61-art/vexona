@@ -301,13 +301,13 @@ window.renderRoomBgStoreBody = function(roomId) {
     <div id="room-bg-tabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;">
       ${window.ROOM_BG_COLLECTIONS.map(c => `<button class="pill-tab ${filter === c.id ? 'active' : ''}" style="white-space:nowrap;" onclick="window.setRoomBgFilter('${c.id}')">${c.label}${c.id === 'owned' ? ` (${owned.length})` : ''}</button>`).join('')}
     </div>
-    <div id="room-bg-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:58vh;overflow-y:auto;padding-right:2px;">
+    <div id="room-bg-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-right:2px;align-content:start;">
       ${items.length ? items.map(bg => {
         const isOwned = owned.includes(bg.id);
         const isActive = room && room.customBg && room.backgroundId === bg.id;
         return `
-        <div style="border-radius:14px;overflow:hidden;border:1px solid ${isActive ? 'var(--accent-cyan)' : 'var(--border-subtle)'};background:rgba(15,23,42,0.85);display:flex;flex-direction:column;">
-          <div style="height:104px;position:relative;overflow:hidden;">
+        <div style="border-radius:14px;overflow:hidden;border:1px solid ${isActive ? 'var(--accent-cyan)' : 'var(--border-subtle)'};background:rgba(15,23,42,0.92);display:flex;flex-direction:column;">
+          <div style="height:104px;position:relative;overflow:hidden;background:rgba(30,41,59,0.75);flex-shrink:0;">
             <img src="${bg.img}" alt="${window.esc(bg.name)}" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block;" />
             <span style="position:absolute;top:6px;left:6px;background:rgba(6,10,24,0.78);color:#fde68a;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:99px;">${bg.tier}</span>
           </div>

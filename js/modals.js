@@ -16,6 +16,7 @@ window.renderOverlays = function() {
     : '';
   const sameRoom = Boolean(nextRoomId && nextRoomId === window.ui._lastRoomId);
   const sameModal = Boolean(nextModalKey && nextModalKey === window.ui._lastModalKey);
+  const prevHadSheet = Boolean(root.querySelector('.modal-sheet'));
 
   const prevSheet = root.querySelector('.modal-sheet');
   const prevSheetScroll = (sameModal && prevSheet) ? prevSheet.scrollTop : 0;
@@ -31,7 +32,7 @@ window.renderOverlays = function() {
   const prevDmGiftGridScroll = (sameModal && prevDmGiftGrid) ? prevDmGiftGrid.scrollTop : 0;
 
   window.ui._renderNoAnimRoom = sameRoom;
-  window.ui._renderNoAnimModal = sameModal;
+  window.ui._renderNoAnimModal = sameModal || (Boolean(nextModalKey) && prevHadSheet);
 
   let html = '';
 
@@ -1462,8 +1463,10 @@ window.renderActiveModal = function(modal) {
     : '';
 
   const mNoAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
-  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='mkt_create'&&typeof window.mktCloseCreateModal==='function'){window.mktCloseCreateModal();}else if(window.ui.modal&&window.ui.modal.type==='create_room'&&typeof window.crHandleBackNavigation==='function'){window.crHandleBackNavigation();}else{window.closeModal();}}">
-    <div class="modal-sheet${mNoAnim}">${nestedBackBar}${body}</div>
+  const noBlurCls = (type === 'room_bg_store' || type === 'room_admin') ? ' no-blur' : '';
+  const sheetCls = type === 'room_bg_store' ? ' room-store-sheet' : '';
+  return `<div class="modal-backdrop${mNoAnim}${noBlurCls}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='mkt_create'&&typeof window.mktCloseCreateModal==='function'){window.mktCloseCreateModal();}else if(window.ui.modal&&window.ui.modal.type==='create_room'&&typeof window.crHandleBackNavigation==='function'){window.crHandleBackNavigation();}else{window.closeModal();}}">
+    <div class="modal-sheet${mNoAnim}${sheetCls}">${nestedBackBar}${body}</div>
   </div>`;
 };
 

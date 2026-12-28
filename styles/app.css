@@ -1487,6 +1487,25 @@
   flex-shrink: 0;
 }
 
+.modal-backdrop.no-blur {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(3, 5, 14, 0.84);
+}
+
+.modal-sheet.room-store-sheet {
+  height: 84%;
+  max-height: 86%;
+  overflow: hidden;
+  padding-bottom: 14px;
+}
+
+.modal-sheet.room-store-sheet > #room-bg-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-shrink: 1;
+}
+
 @keyframes slideUp {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
