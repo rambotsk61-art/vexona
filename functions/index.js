@@ -250,17 +250,23 @@ exports.verifyEmailOtp = onCall(
       throw new HttpsError('permission-denied', 'Yönetici girişi için ikinci doğrulama (MFA/TOTP) zorunludur.');
     }
 
-    const claims = {
+    const nowSec = Math.floor(nowMs / 1000);
+    const otpSessionTtlSec = isAdminTier ? 2 * 3600 : 24 * 3600; // 2h admin, 24h user
+
+    // Store ONLY durable role in persistent customUserClaims (NEVER permanent otp_verified!)
+    await admin.auth().setCustomUserClaims(userRecord.uid, { role });
+    await admin.auth().updateUser(userRecord.uid, { emailVerified: true });
+
+    // Bind time-limited OTP verification strictly to the minted Custom Token
+    const tokenClaims = {
       role,
       otp_verified: true,
-      otp_verified_at: Math.floor(nowMs / 1000),
+      otp_verified_at: nowSec,
+      otp_expires_at: nowSec + otpSessionTtlSec,
       mfa_level: isAdminTier ? 2 : 1,
       email_verified: true,
     };
-
-    await admin.auth().setCustomUserClaims(userRecord.uid, claims);
-    await admin.auth().updateUser(userRecord.uid, { emailVerified: true });
-    const customToken = await admin.auth().createCustomToken(userRecord.uid, claims);
+    const customToken = await admin.auth().createCustomToken(userRecord.uid, tokenClaims);
 
     await writeAudit(isAdminTier ? 'admin_login_verified' : 'login_verified', {
       ok: true,
@@ -269,7 +275,31 @@ exports.verifyEmailOtp = onCall(
       emailHash,
     });
 
-    return { ok: true, customToken, role, mfaLevel: claims.mfa_level };
+    return {
+      ok: true,
+      customToken,
+      role,
+      mfaLevel: tokenClaims.mfa_level,
+      otpExpiresAt: tokenClaims.otp_expires_at,
+    };
+  }
+);
+
+/**
+ * Explicit logout / session revocation: invalidates all Firebase Refresh Tokens for the caller.
+ */
+exports.revokeOtpSession = onCall(
+  {
+    region: REGION,
+    enforceAppCheck: true,
+  },
+  async (request) => {
+    if (!request.auth?.uid) {
+      throw new HttpsError('unauthenticated', 'Oturum bulunamadı.');
+    }
+    await admin.auth().revokeRefreshTokens(request.auth.uid);
+    await writeAudit('session_revoked', { ok: true, userId: request.auth.uid });
+    return { ok: true };
   }
 );
 

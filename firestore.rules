@@ -19,7 +19,9 @@ service cloud.firestore {
     }
 
     function isOtpVerified() {
-      return isAuthenticated() && request.auth.token.get('otp_verified', false) == true;
+      return isAuthenticated()
+        && request.auth.token.get('otp_verified', false) == true
+        && request.auth.token.get('otp_expires_at', 0) > (request.time.toMillis() / 1000);
     }
 
     function role() {

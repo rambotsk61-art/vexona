@@ -90,18 +90,21 @@ test('Firebase Emulator Suite: Firestore & Storage zero-trust rules verification
     });
   });
 
+  const futureSec = Math.floor(Date.now() / 1000) + 3600;
   const unauthDb = testEnv.unauthenticatedContext().firestore();
   const noOtpDb = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: false }).firestore();
-  const aliceDb = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, mfa_level: 1 }).firestore();
-  const bobDb = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, mfa_level: 1 }).firestore();
-  const eveDb = testEnv.authenticatedContext('u_eve', { role: 'user', otp_verified: true, mfa_level: 1 }).firestore();
-  const modDb = testEnv.authenticatedContext('u_mod', { role: 'moderator', otp_verified: true, mfa_level: 1 }).firestore();
-  const adminNoMfaDb = testEnv.authenticatedContext('u_admin', { role: 'admin', otp_verified: true, mfa_level: 1 }).firestore();
-  const adminMfaDb = testEnv.authenticatedContext('u_admin', { role: 'admin', otp_verified: true, mfa_level: 2 }).firestore();
+  const expiredOtpDb = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, otp_expires_at: Math.floor(Date.now() / 1000) - 60 }).firestore();
+  const aliceDb = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).firestore();
+  const bobDb = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).firestore();
+  const eveDb = testEnv.authenticatedContext('u_eve', { role: 'user', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).firestore();
+  const modDb = testEnv.authenticatedContext('u_mod', { role: 'moderator', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).firestore();
+  const adminNoMfaDb = testEnv.authenticatedContext('u_admin', { role: 'admin', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).firestore();
+  const adminMfaDb = testEnv.authenticatedContext('u_admin', { role: 'admin', otp_verified: true, otp_expires_at: futureSec, mfa_level: 2 }).firestore();
 
-  // 1. Unauthenticated & OTP-unverified users CANNOT read protected data
+  // 1. Unauthenticated, OTP-unverified & EXPIRED OTP users CANNOT read protected data
   await assertFails(unauthDb.doc('users/u_alice').get());
   await assertFails(noOtpDb.doc('users/u_alice').get());
+  await assertFails(expiredOtpDb.doc('users/u_alice').get());
   await assertFails(noOtpDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
   await assertSucceeds(aliceDb.doc('users/u_alice').get());
 
@@ -130,8 +133,8 @@ test('Firebase Emulator Suite: Firestore & Storage zero-trust rules verification
 
   // 5. Storage rules: OTP required, server-only feed_photos write, image-only & 5 MB max
   const noOtpSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: false }).storage();
-  const aliceSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, mfa_level: 1 }).storage();
-  const bobSt = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, mfa_level: 1 }).storage();
+  const aliceSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).storage();
+  const bobSt = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).storage();
 
   const smallPng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   await assertFails(noOtpSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
