@@ -519,14 +519,28 @@ window.renderProfileScreen = function() {
         <div class="stat-box"><div class="stat-val">${window.formatNum(me.giftsReceived || 0)}</div><div class="stat-lbl">Hediye</div></div>
       </div>
 
-      <!-- Combined Aura Score (Popülerlik + Koruma) -->
+      <!-- Half-width Aura (Gold) + Half-width Received Gifts (Ruby, icons only) -->
       ${(() => {
         const auraVal = typeof window.getUserAura === 'function' ? window.getUserAura(me) : ((me.popularity || 0) + (me.protection || 0));
+        const receivedGiftIcons = giftEntries.map(([gid]) => {
+          const g = (window.VEXONA_GIFTS || []).find(x => x.id === gid)
+            || (window.LOBI_GIFTS_CATALOG || []).find(x => x.id === gid)
+            || { icon: '🎁', name: '' };
+          return `<span title="${window.esc(g.name || '')}" style="font-size:15px;line-height:1;">${g.icon}</span>`;
+        }).join('');
         return `
-        <div class="score-meter" style="background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.48);border-radius:12px;padding:10px 12px;box-shadow:0 0 14px rgba(245,158,11,0.22);">
-          <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;">
-            <span style="color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.65);">✨ Aura</span>
-            <span style="color:#fde68a;">${auraVal.toLocaleString('tr-TR')}</span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;">
+          <div class="score-meter" style="background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.48);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(245,158,11,0.22);display:flex;align-items:center;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;min-width:0;white-space:nowrap;">
+              <span style="color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.65);">✨ Aura</span>
+              <span style="color:#fde68a;">${auraVal.toLocaleString('tr-TR')}</span>
+            </div>
+          </div>
+          <div class="score-meter" role="button" tabindex="0" onclick="window.setProfileSubTab('gifts')" title="Alınan Hediyeler" style="background:rgba(190,18,60,0.16);border:1px solid rgba(244,63,94,0.52);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(225,29,72,0.24);display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer;min-width:0;">
+            <div style="font-size:11px;font-weight:800;color:#fda4af;text-shadow:0 0 8px rgba(225,29,72,0.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Alınan Hediyeler</div>
+            <div style="display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;min-height:17px;">
+              ${receivedGiftIcons || `<span style="font-size:11px;color:rgba(253,164,175,0.65);">—</span>`}
+            </div>
           </div>
         </div>`;
       })()}
