@@ -1008,7 +1008,7 @@ window.renderActiveModal = function(modal) {
             ${window.renderUserAvatar(me, 48, true)}
             <div>
               <div class="list-card-title" style="font-size:12.5px;">Profil Fotoğrafı</div>
-              <div class="list-card-sub">${(typeof window.flappyIsUserVipActive === 'function' && window.flappyIsUserVipActive(me)) ? 'VIP: Ücretsiz & sınırsız' : (me.profilePhotoFreeUsed || me.photoThumbUrl || me.photoUrl) ? 'Değişiklik: 20,00 TL' : 'İlk yükleme ücretsiz'} • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
+              <div class="list-card-sub">Fotoğraf yükleme/değiştirme ücretsiz • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
             </div>
           </div>
           <div style="display:flex;gap:6px;">

@@ -2,10 +2,9 @@
    FLAPPY SAY — Fotoğraf Yönetimi, İki Katmanlı Profil Fotoğrafı & VIP Sistemi
    - VİDEO KESİNLİKLE YASAK (yalnızca JPEG/PNG/WebP/GIF magic-byte doğrulamalı)
    - İlan ücretleri VIP/Normal AYNI: 1 gün 50 TL, 2 gün 90 TL, 7 gün 600 TL
-   - İlan fotoğrafı: 20 TL/adet (VIP muafiyeti YOK)
-   - Profil fotoğrafı: İlk yükleme ÜCRETSİZ (hesap/e-posta hash bağlı),
-     sonraki her değişiklik (silip yükleme dahil) 20 TL, aktif VIP için ÜCRETSİZ
-   - VIP üyelik: 999 TL/ay (açık rıza ile yenileme, ilanda avantaj YOK)
+   - İlan fotoğrafı: ÜCRETSİZ (en fazla 3 fotoğraf)
+   - Profil fotoğrafı: ÜCRETSİZ (ilk yükleme ve değişiklikler ücretsiz)
+   - VIP üyelik: 999 TL/ay (tek dönemlik 30 gün, otomatik yenileme yok, ilanda avantaj YOK)
    - Büyük profil fotoğrafı: Doğrudan Storage URL'si YOK; yalnızca sunucu
      onaylı aktif VIP üyeler kısa süreli imzalı URL alabilir.
    - Gerçek ödeme sağlayıcısı yapılandırılmadan SAHTE ÖDEME yapılmaz!
@@ -22,8 +21,8 @@
     listing1dMinor: 5000,          // 50,00 TL
     listing2dMinor: 9000,          // 90,00 TL
     listing7dMinor: 60000,         // 600,00 TL
-    listingPhotoMinor: 2000,       // 20,00 TL / fotoğraf (VIP muafiyeti YOK)
-    profilePhotoChangeMinor: 2000, // 20,00 TL (ilk yükleme ücretsiz, aktif VIP ücretsiz)
+    listingPhotoMinor: 0,          // Ücretsiz (20 TL fotoğraf ücreti iptal edildi)
+    profilePhotoChangeMinor: 0,    // Ücretsiz (20 TL fotoğraf ücreti iptal edildi)
     vipMonthlyMinor: 99900,        // 999,00 TL / ay
   };
 
@@ -201,13 +200,14 @@
       const isVip = window.flappyIsUserVipActive(me);
       const freeUsed = Boolean(me.profilePhotoFreeUsed || me.photoThumbUrl || me.photoUrl);
 
-      // Normal kullanıcı ilk hakkını kullandıysa 20 TL ödeme gerekir (SAHTE ÖDEME YOK!)
-      if (!isVip && freeUsed) {
+      const changeFeeMinor = Math.max(0, Number(window.flappyGetPricing().profilePhotoChangeMinor) || 0);
+      // Yalnızca ücret tanımlıysa (> 0) ve VIP değilse ödeme iste
+      if (changeFeeMinor > 0 && !isVip && freeUsed) {
         window.flappyOpenPaymentRequiredModal({
           type: 'profile_photo_change',
           title: 'Profil Fotoğrafı Değiştirme',
-          amountMinor: window.flappyGetPricing().profilePhotoChangeMinor,
-          description: 'İlk profil fotoğrafın ücretsizdi. Sonraki her değişiklik (eski fotoğrafı silip yeniden yükleme dahil) 20,00 TL olarak ücretlendirilir. Aktif VIP üyeler ücretsiz ve sınırsız değiştirebilir.',
+          amountMinor: changeFeeMinor,
+          description: `Profil fotoğrafı değişikliği ${_formatTRY(changeFeeMinor)} olarak ücretlendirilir. Aktif VIP üyeler ücretsiz ve sınırsız değiştirebilir.`,
         });
         return;
       }
@@ -237,9 +237,7 @@
       window.saveState?.();
       window.renderApp();
       window.renderOverlays();
-      window.showToast(isVip
-        ? '✅ VIP olarak profil fotoğrafın ücretsiz güncellendi!'
-        : '✅ İlk profil fotoğrafın ücretsiz olarak eklendi! (Sonraki değişiklikler: 20,00 TL)');
+      window.showToast('✅ Profil fotoğrafın güncellendi!');
     } catch (err) {
       window.showToast('⛔ ' + (err?.message || 'Fotoğraf yüklenemedi.'));
     } finally {
@@ -247,20 +245,18 @@
     }
   };
 
-  // Eski fotoğrafı silmek ücretsiz değiştirme hakkı kazandırmaz!
   window.flappyRemoveProfilePhoto = function() {
     const me = window.getMe();
     me.photoThumbUrl = '';
     me.photoUrl = '';
     me.photoFullLocalPreview = '';
     me.photoContentHash = '';
-    // profilePhotoFreeUsed ASLA false yapılmaz!
     me.profilePhotoFreeUsed = true;
     window._flappyThumbCache.delete(me.id);
     window.saveState?.();
     window.renderApp();
     window.renderOverlays();
-    window.showToast('Profil fotoğrafın kaldırıldı. Yeni yükleme normal üyelerde 20,00 TL, VIP üyelerde ücretsizdir.');
+    window.showToast('Profil fotoğrafın kaldırıldı.');
   };
 
   // Sohbet odasında küçük fotoğrafa tıklama → mini kullanıcı kartı

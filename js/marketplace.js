@@ -9,7 +9,7 @@ window.MKT_DEFAULT_PACKAGES = [
   { id: 'pkg_48h', label: '2 Gün (48 Saat)', durationHours: 48, feeTryMinor: 9000, feeGold: 0, badge: '90 TL' },
   { id: 'pkg_7d', label: '7 Gün (168 Saat)', durationHours: 168, feeTryMinor: 60000, feeGold: 0, badge: '600 TL' },
 ];
-window.MKT_PHOTO_FEE_TRY_MINOR = 2000; // 20 TL / fotoğraf (VIP muafiyeti YOK)
+window.MKT_PHOTO_FEE_TRY_MINOR = 0; // Ücretsiz (20 TL fotoğraf ücreti iptal edildi)
 
 window.MKT_GAMES = [
   { id: '5vs5', name: '5vs5', icon: '⚔️', allowed: true },
@@ -1019,10 +1019,10 @@ window.renderMktCreateModal = function() {
         <div class="list-card" style="flex-direction:column;align-items:flex-start;gap:8px;padding:14px;background:rgba(124,58,237,0.12);border-color:rgba(167,139,250,0.4);">
           <div style="font-size:13.5px;font-weight:700;color:#fff;line-height:1.5;">
             Süre: <b>${window.esc(quote.label)}</b> (${window.esc(quote.displayDuration)})<br/>
-            Fotoğraf: <b>${quote.photoCount} adet</b> × 20,00 TL (${window.esc(quote.displayPhotos)})<br/>
+            Fotoğraf: <b>${quote.photoCount} adet</b> (${quote.photosMinor > 0 ? window.esc(quote.displayPhotos) : 'Ücretsiz'})<br/>
             Toplam: <b style="color:#fde68a;">${window.esc(quote.displayTotal)}</b>
           </div>
-          <div style="font-size:11px;color:#fca5a5;">⚠️ VIP üyeler de normal kullanıcılarla aynı ilan ve ilan fotoğrafı ücretlerini öder (indirim yok).</div>
+          <div style="font-size:11px;color:#fca5a5;">⚠️ VIP üyeler de normal kullanıcılarla aynı ilan yayınlama ücretlerini öder (indirim yok).</div>
         </div>
         <div class="grid-2" style="gap:8px;">
           <button class="btn-secondary" style="padding:11px;" onclick="window.ui.mkt.draft.confirming=false;window.renderOverlays()">Vazgeç</button>
@@ -1041,10 +1041,10 @@ window.renderMktCreateModal = function() {
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div style="font-size:12.5px;font-weight:700;color:#fff;">📷 Fotoğraf Ekle (${d.photos.length}/3)</div>
-          <span class="badge-pill amber" style="font-size:10px;">20 TL / Fotoğraf</span>
+          <span class="badge-pill emerald" style="font-size:10px;">Ücretsiz</span>
         </div>
         <div style="font-size:11px;color:var(--text-secondary);line-height:1.45;">
-          En fazla <b>3 fotoğraf</b> ekleyebilirsiniz (video yasaktır). Fotoğraflar ödeme onaylanmadan sunucuya yüklenmez. VIP ve normal kullanıcılar aynı ücreti öder.
+          En fazla <b>3 fotoğraf</b> ekleyebilirsiniz (video yasaktır). Fotoğraflar ilan yayınlandığında eklenir.
         </div>
         ${d.photos.length < 3 ? `
           <div class="grid-2" style="gap:8px;">
@@ -1106,7 +1106,7 @@ window.renderMktCreateModal = function() {
     ` : `
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${!d.editId ? `
-          <div style="font-size:12px;font-weight:700;color:#fff;">Yayın Süresi Paketi (Normal ve VIP Aynı • +20 TL/Fotoğraf)</div>
+          <div style="font-size:12px;font-weight:700;color:#fff;">Yayın Süresi Paketi (Normal ve VIP Aynı)</div>
           <div style="display:flex;flex-direction:column;gap:7px;">
             ${pkgs.map(pk => {
               const q = typeof window.flappyCalculateListingQuote === 'function' ? window.flappyCalculateListingQuote(pk.id, 0) : { displayDuration: ((pk.feeTryMinor || 5000) / 100).toFixed(2) + ' TL' };

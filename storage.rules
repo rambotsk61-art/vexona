@@ -6,7 +6,7 @@ rules_version = '2';
 // - `profile_thumb`: small avatar (<= 128 KB, images only); OTP-verified read, owner write/delete.
 // - `profile_full`: PRIVATE high-res photo; ALL direct client reads & writes DENIED.
 //   Served ONLY via server-verified, short-lived signed URLs to active VIP members.
-// - `listings`: OTP-verified read, SERVER WRITE-ONLY (enforces 20 TL/photo payment!).
+// - `listings`: OTP-verified read, SERVER WRITE-ONLY (enforces listing payment & validation!).
 // - Everything else: DEFAULT DENY.
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -42,7 +42,7 @@ service firebase.storage {
       allow read, write: if false;
     }
 
-    // C) Listing photos (OTP-verified read; SERVER WRITE-ONLY after 20 TL/photo payment!)
+    // C) Listing photos (OTP-verified read; SERVER WRITE-ONLY after listing payment!)
     match /listings/{userId}/{listingId}/{fileName} {
       allow get: if isOtpVerified();
       allow list: if false;

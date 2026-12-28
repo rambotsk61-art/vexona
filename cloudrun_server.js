@@ -92,8 +92,8 @@ const server = http.createServer(async (req, res) => {
         listing1dMinor: 5000,
         listing2dMinor: 9000,
         listing7dMinor: 60000,
-        listingPhotoMinor: 2000,
-        profilePhotoChangeMinor: 2000,
+        listingPhotoMinor: 0,
+        profilePhotoChangeMinor: 0,
         vipMonthlyMinor: 99900,
       },
     });
