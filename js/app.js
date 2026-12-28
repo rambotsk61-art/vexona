@@ -958,7 +958,7 @@ window.sendDmGiftNotification = function(targetId, { icon = '🎁', name = 'Hedi
   }
 };
 
-window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁', name = 'Hediye', qty = 1, cost = 0, dmText = '', skipHistory = false } = {}) {
+window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁', name = 'Hediye', qty = 1, cost = 0, dmText = '', skipHistory = false, skipDm = false } = {}) {
   const me = window.getMe();
   const target = window.getUser(targetId);
   if (!me || !target) return;
@@ -981,7 +981,9 @@ window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁'
       time: 'Şimdi ' + window.nowTime()
     });
   }
-  window.sendDmGiftNotification(target.id, { icon, name, qty, cost: cost * qty, text: dmText, kind });
+  if (!skipDm) {
+    window.sendDmGiftNotification(target.id, { icon, name, qty, cost: cost * qty, text: dmText, kind });
+  }
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
 };
 
@@ -1000,6 +1002,7 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   target.giftsReceived = (target.giftsReceived || 0) + 1;
   target.giftCollection = target.giftCollection || {};
   target.giftCollection[gift.id] = (target.giftCollection[gift.id] || 0) + 1;
+  const effectiveRoomId = roomId || (!fromDm ? (window.ui.activeRoomId || '') : '');
   window.recordSocialGiftEvent({
     targetId: target.id,
     kind: 'gift',
@@ -1007,13 +1010,13 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
     name: gift.name,
     qty: 1,
     cost: gift.cost,
+    skipDm: Boolean(effectiveRoomId),
     dmText: `${gift.icon} ${gift.name} gönderildi (${gift.cost} Loby Gold)`
   });
   window.addTx(`${target.name} ← ${gift.name}`, -gift.cost, 'spend');
   window.progressQuest('q3');
   window.vibrateTap(22);
 
-  const effectiveRoomId = roomId || (!fromDm ? (window.ui.activeRoomId || '') : '');
   if (fromDm) {
     window.ui.dmGiftOpen = false;
   } else if (effectiveRoomId) {

@@ -192,7 +192,8 @@ window.confirmGiftWorldSend = function() {
     recipientName: target.name,
     ts: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
   });
-  if (typeof window.sendDmGiftNotification === 'function') {
+  const targetRoomId = cfg.roomId || window.ui.activeRoomId || '';
+  if (!targetRoomId && typeof window.sendDmGiftNotification === 'function') {
     window.sendDmGiftNotification(target.id, {
       icon: gift.icon,
       name: gift.name,
@@ -202,7 +203,6 @@ window.confirmGiftWorldSend = function() {
       text: `${gift.icon} ${gift.name}${qty > 1 ? ` ×${qty}` : ''} gönderildi (${total.toLocaleString('tr-TR')} Loby Gold)`
     });
   }
-  const targetRoomId = cfg.roomId || window.ui.activeRoomId || '';
   window.vibrateTap?.(18);
   if (targetRoomId) {
     window.closeAllModals();
