@@ -601,12 +601,10 @@ window.crSyncDraft = function() {
 };
 
 window.crSaveDraftAndClose = function() {
-  window.crSyncDraft();
+  window.ui.createRoomDraft = null;
   window.ui.crExitConfirm = false;
   window.ui.crKeyboardOpen = false;
-  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.closeModal();
-  window.showToast('💾 Oda açma ilerlemen kaydedildi.');
 };
 
 window.crHandleBackNavigation = function() {

@@ -302,12 +302,12 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç (${myCount}/4)</div><button class="icon-btn" aria-label="Kapat" onclick="window.crHandleBackNavigation ? window.crHandleBackNavigation() : window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       ${window.ui.crExitConfirm ? `
-        <div style="background:rgba(245,158,11,0.14);border:1px solid rgba(251,191,36,0.55);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
-          <div style="font-size:13.5px;font-weight:800;color:#fef3c7;">💾 İlerleme kaydedilecek</div>
-          <div style="font-size:11.5px;color:#e2e8f0;line-height:1.45;">Oda oluşturma ilerlemen kaydedilecek. Ekrandan çıkmak istiyor musun?</div>
+        <div style="background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.55);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:13.5px;font-weight:800;color:#fecdd3;">⚠️ İlerlemen kaybolacak</div>
+          <div style="font-size:11.5px;color:#e2e8f0;line-height:1.45;">Çıkmak istediğine emin misin?</div>
           <div class="grid-2" style="gap:8px;">
             <button type="button" class="btn-secondary" style="padding:9px;font-size:12px;" onclick="window.ui.crExitConfirm=false;window.renderOverlays()">Devam Et</button>
-            <button type="button" class="btn-gold" style="padding:9px;font-size:12px;" onclick="window.crSaveDraftAndClose()">Çık</button>
+            <button type="button" class="btn-danger" style="padding:9px;font-size:12px;" onclick="window.crSaveDraftAndClose()">Çık</button>
           </div>
         </div>
       ` : ''}
