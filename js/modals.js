@@ -543,7 +543,6 @@ window.renderActiveModal = function(modal) {
           <button class="btn-secondary" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
           <button class="btn-gold" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${u.id}')">Hediye</button>
         </div>
-        <button class="btn-secondary" style="width:100%;border-color:rgba(216,180,254,0.55);color:#f3e8ff;" onclick="window.supportUserProtection('${u.id}')">✨ Aura Puanı Gönder (+50 Loby Gold)</button>
       ` : ''}
     `;
   } else if (type === 'new_post') {

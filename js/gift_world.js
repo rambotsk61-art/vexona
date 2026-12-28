@@ -192,6 +192,16 @@ window.confirmGiftWorldSend = function() {
     recipientName: target.name,
     ts: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
   });
+  if (typeof window.sendDmGiftNotification === 'function') {
+    window.sendDmGiftNotification(target.id, {
+      icon: gift.icon,
+      name: gift.name,
+      qty,
+      cost: total,
+      kind: 'gift',
+      text: `${gift.icon} ${gift.name}${qty > 1 ? ` ×${qty}` : ''} gönderildi (${total.toLocaleString('tr-TR')} Loby Gold)`
+    });
+  }
   const targetRoomId = cfg.roomId || window.ui.activeRoomId || '';
   if (targetRoomId) {
     const r = (window.state.rooms || []).find(x => x.id === targetRoomId);

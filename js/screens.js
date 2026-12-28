@@ -125,7 +125,7 @@ window.renderDiscoverScreen = function() {
           const isToMe = gh.recipientId === me.id || gh.to === me.name;
           const isFromOther = (gh.senderId && gh.senderId !== me.id) || (gh.from && gh.from !== me.name);
           return isToMe && isFromOther;
-        }).slice(0, 6);
+        }).slice(0, 5);
         return `
       <div class="section-header">
         <h2 class="section-title">🎁 En Son Hediye Atanlar</h2>

@@ -789,6 +789,63 @@ window.buyOrbPack = function(packId) {
   window.showToast(`+${pk.orbs.toLocaleString('tr-TR')} Loby Gold yüklendi!`);
 };
 
+window.sendDmGiftNotification = function(targetId, { icon = '🎁', name = 'Hediye', qty = 1, cost = 0, text = '', kind = 'gift' } = {}) {
+  if (!targetId) return;
+  const me = window.getMe();
+  if (!me || targetId === me.id) return;
+  window.state.conversations = Array.isArray(window.state.conversations) ? window.state.conversations : [];
+  let conv = window.state.conversations.find(c => c.userId === targetId);
+  if (!conv) {
+    conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] };
+    window.state.conversations.unshift(conv);
+  }
+  conv.request = false;
+  const target = window.getUser(targetId);
+  const label = qty > 1 ? `${name} ×${qty}` : name;
+  const msgObj = {
+    id: 'dmg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    from: 'me',
+    type: 'gift',
+    giftKind: kind,
+    giftIcon: icon,
+    giftName: label,
+    cost,
+    text: text || `${icon} ${me.name}, ${target?.name || 'kullanıcı'} kişisine ${label} gönderdi!`,
+    time: window.nowTime()
+  };
+  conv.messages.push(msgObj);
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendDmMessageToFirestore === 'function') {
+    window.LOBI_FIREBASE.sendDmMessageToFirestore(targetId, msgObj);
+  }
+};
+
+window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁', name = 'Hediye', qty = 1, cost = 0, dmText = '', skipHistory = false } = {}) {
+  const me = window.getMe();
+  const target = window.getUser(targetId);
+  if (!me || !target) return;
+  if (!skipHistory) {
+    window.state.giftHistory = Array.isArray(window.state.giftHistory) ? window.state.giftHistory : [];
+    window.state.giftHistory.unshift({
+      id: 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+      senderId: me.id,
+      recipientId: target.id,
+      recipientName: target.name,
+      from: me.name,
+      to: target.name,
+      kind,
+      name,
+      icon,
+      qty,
+      cost,
+      totalCost: cost * qty,
+      ts: window.nowTime(),
+      time: 'Şimdi ' + window.nowTime()
+    });
+  }
+  window.sendDmGiftNotification(target.id, { icon, name, qty, cost: cost * qty, text: dmText, kind });
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+};
+
 window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   const gift = window.VEXONA_GIFTS.find(g => g.id === giftId);
   const me = window.getMe();
@@ -804,8 +861,15 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   target.giftsReceived = (target.giftsReceived || 0) + 1;
   target.giftCollection = target.giftCollection || {};
   target.giftCollection[gift.id] = (target.giftCollection[gift.id] || 0) + 1;
-  window.state.giftHistory = window.state.giftHistory || [];
-  window.state.giftHistory.unshift({ id: 'gh_' + Date.now(), senderId: me.id, recipientId: target.id, recipientName: target.name, from: me.name, to: target.name, name: gift.name, icon: gift.icon, qty: 1, cost: gift.cost, totalCost: gift.cost, ts: window.nowTime(), time: 'Şimdi ' + window.nowTime() });
+  window.recordSocialGiftEvent({
+    targetId: target.id,
+    kind: 'gift',
+    icon: gift.icon,
+    name: gift.name,
+    qty: 1,
+    cost: gift.cost,
+    dmText: `${gift.icon} ${gift.name} gönderildi (${gift.cost} Loby Gold)`
+  });
   window.addTx(`${target.name} ← ${gift.name}`, -gift.cost, 'spend');
   window.progressQuest('q3');
   window.vibrateTap(22);
@@ -816,19 +880,6 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
     if (r) r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: me.name, text: `${target.name} kişisine ${gift.icon} ${gift.name} gönderdi!` });
   }
   if (fromDm) {
-    let conv = window.state.conversations.find(c => c.userId === targetId);
-    if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
-    conv.request = false;
-    conv.messages.push({
-      id: 'dmg_' + Date.now(),
-      from: 'me',
-      type: 'gift',
-      giftIcon: gift.icon,
-      giftName: gift.name,
-      cost: gift.cost,
-      text: `${gift.cost} Loby Gold • ${target.name} kişisine gönderildi`,
-      time: window.nowTime()
-    });
     window.ui.dmGiftOpen = false;
   } else {
     window.closeModal();
@@ -946,12 +997,58 @@ window.sendDirectEmoji = function(targetId, emoji) {
 window.supportUserProtection = function(targetId) {
   const me = window.getMe();
   const target = window.getUser(targetId);
+  if (!target) return;
   if (me.orbs < 50) { window.showToast('Yetersiz Loby Gold!'); return; }
   me.orbs -= 50;
   target.protection = (target.protection || 0) + 250;
+  window.recordSocialGiftEvent({
+    targetId: target.id,
+    kind: 'aura',
+    icon: '✨',
+    name: '+250 Aura Puanı',
+    qty: 1,
+    cost: 50,
+    dmText: `✨ ${target.name} kişisine +250 Aura Puanı gönderildi (50 Loby Gold)`
+  });
   window.addTx(`${target.name} Aura Desteği`, -50, 'spend');
   window.renderApp();
   window.showToast(`✨ ${target.name} kişisine +250 Aura Puanı eklendi!`);
+};
+
+window.giftVipMembership = function(targetId) {
+  const me = window.getMe();
+  const target = window.getUser(targetId);
+  if (!me || !target || target.id === me.id) return;
+  const p = typeof window.flappyGetPricing === 'function' ? window.flappyGetPricing() : { vipMonthlyMinor: 99900 };
+  if (!window.FLAPPY_PAYMENT_PROVIDER_CONFIGURED) {
+    if (typeof window.flappyOpenPaymentRequiredModal === 'function') {
+      window.flappyOpenPaymentRequiredModal({
+        type: 'vip_gift',
+        title: `${target.name} için VIP Üyelik (1 Ay)`,
+        amountMinor: p.vipMonthlyMinor,
+        autoRenewRequested: false,
+        description: `${target.name} kişisine 1 aylık VIP üyelik hediye edilecek. Ödeme onaylandığında DM bildirimi ve Keşfet son hediyeler kaydı oluşturulur.`,
+      });
+    } else {
+      window.showToast('⛔ Gerçek ödeme sağlayıcısı henüz yapılandırılmadı.');
+    }
+    return;
+  }
+  const now = Date.now();
+  const base = Math.max(now, Number(target.vipUntilMs) || 0);
+  target.vip = true;
+  target.vipUntilMs = base + 30 * 24 * 60 * 60 * 1000;
+  window.recordSocialGiftEvent({
+    targetId: target.id,
+    kind: 'vip',
+    icon: '👑',
+    name: 'VIP Üyelik (1 Ay)',
+    qty: 1,
+    cost: 0,
+    dmText: `👑 ${me.name}, ${target.name} kişisine 1 aylık VIP Üyelik hediye etti!`
+  });
+  window.renderApp();
+  window.showToast(`👑 ${target.name} kişisine 1 aylık VIP üyelik gönderildi!`);
 };
 
 window.buyStoreItem = function(itemId) {
