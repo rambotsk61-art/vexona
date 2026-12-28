@@ -519,17 +519,15 @@ window.renderProfileScreen = function() {
         <div class="stat-box"><div class="stat-val">${window.formatNum(me.giftsReceived || 0)}</div><div class="stat-lbl">Hediye</div></div>
       </div>
 
-      <!-- Combined Aura Score Meter (Popülerlik + Koruma) -->
+      <!-- Combined Aura Score (Popülerlik + Koruma) -->
       ${(() => {
         const auraVal = typeof window.getUserAura === 'function' ? window.getUserAura(me) : ((me.popularity || 0) + (me.protection || 0));
-        const auraPct = Math.min(100, Math.round((auraVal % 25000) / 250));
         return `
-        <div class="score-meter" style="background:rgba(192,132,252,0.12);border:1px solid rgba(216,180,254,0.45);border-radius:12px;padding:10px 12px;box-shadow:0 0 14px rgba(216,180,254,0.22);">
-          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin-bottom:6px;">
-            <span style="color:#e9d5ff;text-shadow:0 0 8px rgba(216,180,254,0.75);">✨ Aura</span>
-            <span style="color:#f5d0fe;">${auraVal.toLocaleString('tr-TR')}</span>
+        <div class="score-meter" style="background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.48);border-radius:12px;padding:10px 12px;box-shadow:0 0 14px rgba(245,158,11,0.22);">
+          <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;">
+            <span style="color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.65);">✨ Aura</span>
+            <span style="color:#fde68a;">${auraVal.toLocaleString('tr-TR')}</span>
           </div>
-          <div class="meter-track" style="background:rgba(255,255,255,0.12);"><div class="meter-fill" style="width:${auraPct}%;background:linear-gradient(90deg,#c084fc 0%,#e879f9 55%,#f0abfc 100%);box-shadow:0 0 10px rgba(232,121,249,0.75);"></div></div>
         </div>`;
       })()}
     </section>
