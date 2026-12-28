@@ -662,6 +662,7 @@ window.renderProfileScreen = function() {
         <div style="display:flex;flex-direction:column;gap:9px;">
           <button class="list-card" style="cursor:pointer;" onclick="window.openModal('quests')"><div class="list-card-left"><span>🎯</span><div><div class="list-card-title">Günlük Görevler & Etkinlikler</div><div class="list-card-sub">${window.state.quests.filter(q => q.claimed).length}/${window.state.quests.length} tamamlandı</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openExchangeBoard()"><div class="list-card-left"><span>📋</span><div><div class="list-card-title">Oyun Hesabı Alım Satım Panosu</div><div class="list-card-sub">Mağaza → İlan Panosu (${(window.state.exchangeListings || []).filter(l => l.sellerId === me.id).length} ilan)</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('my_rooms')"><div class="list-card-left"><span>🎙️</span><div><div class="list-card-title">Aktif Odalarım</div><div class="list-card-sub">Açtığın aktif odaları yönet (${(window.state.rooms || []).filter(r => r && r.ownerId === me.id).length} oda)</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openAuthScreen()"><div class="list-card-left"><span>🔐</span><div><div class="list-card-title">Hesap & Giriş Değiştir</div><div class="list-card-sub">E-posta ve telefon doğrulama</div></div></div><span>→</span></button>
         </div>
       `
