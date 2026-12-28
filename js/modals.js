@@ -290,11 +290,14 @@ window.renderActiveModal = function(modal) {
       </div>
     </div>`;
   } else if (type === 'create_room') {
-    const defCat = payload || 'battle_arena';
+    const lockedCatId = payload ? String(payload) : '';
+    const isLockedCat = Boolean(lockedCatId);
+    const defCat = lockedCatId || 'battle_arena';
     const me = window.getMe();
     const myCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
     const dr = window.ui.createRoomDraft || {};
-    const selCat = dr.cat || defCat;
+    const selCat = isLockedCat ? lockedCatId : (dr.cat || defCat);
+    const lockedCatObj = window.VEXONA_CATEGORIES.find(c => c.id === selCat) || { id: selCat, name: selCat, emoji: '🎮' };
     const selMax = String(dr.max || '10');
     const isPriv = Boolean(dr.isPrivate);
     const isMatch = dr.autoMatch !== undefined ? Boolean(dr.autoMatch) : true;
@@ -314,14 +317,21 @@ window.renderActiveModal = function(modal) {
       ${myCount >= 4 ? `<div class="exchange-disclaimer" style="font-size:11.5px;">⚠️ Maksimum 4 oda limitine ulaştın. Yeni oda açmak için önce mevcut bir odanı kapatmalısın.</div>` : ''}
       <div class="field"><label>Oda Adı</label><input id="cr-name" type="text" value="${window.esc(dr.name || '')}" placeholder="Örn: Gece Strateji Sohbeti" ${kbOn} /></div>
       <div class="field"><label>Açıklama</label><input id="cr-desc" type="text" value="${window.esc(dr.desc || '')}" placeholder="Kısa oda açıklaması..." ${kbOn} /></div>
-      <div class="grid-2">
-        <div class="field"><label>Kategori</label>
-          <select id="cr-cat" onchange="window.crSyncDraft&&window.crSyncDraft()">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.id}" ${c.id === selCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
-        </div>
+      ${isLockedCat ? `
+        <input id="cr-cat" type="hidden" value="${window.SENTINEL.escAttr(lockedCatObj.id)}" />
         <div class="field"><label>Maks. Kullanıcı</label>
           <select id="cr-max" onchange="window.crSyncDraft&&window.crSyncDraft()"><option value="4" ${selMax==='4'?'selected':''}>4 Koltuk</option><option value="6" ${selMax==='6'?'selected':''}>6 Koltuk</option><option value="8" ${selMax==='8'?'selected':''}>8 Koltuk</option><option value="10" ${selMax==='10'?'selected':''}>10 Koltuk</option></select>
         </div>
-      </div>
+      ` : `
+        <div class="grid-2">
+          <div class="field"><label>Kategori</label>
+            <select id="cr-cat" onchange="window.crSyncDraft&&window.crSyncDraft()">${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.id}" ${c.id === selCat ? 'selected' : ''}>${c.emoji} ${window.esc(c.name)}</option>`).join('')}</select>
+          </div>
+          <div class="field"><label>Maks. Kullanıcı</label>
+            <select id="cr-max" onchange="window.crSyncDraft&&window.crSyncDraft()"><option value="4" ${selMax==='4'?'selected':''}>4 Koltuk</option><option value="6" ${selMax==='6'?'selected':''}>6 Koltuk</option><option value="8" ${selMax==='8'?'selected':''}>8 Koltuk</option><option value="10" ${selMax==='10'?'selected':''}>10 Koltuk</option></select>
+          </div>
+        </div>
+      `}
       <div class="field"><label>Oda Kuralları</label><input id="cr-rules" type="text" value="${window.esc(dr.rules || 'Saygılı iletişim, spam yasak.')}" ${kbOn} /></div>
       <div class="grid-2">
         <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="cr-private" type="checkbox" ${isPriv?'checked':''} style="width:auto;" onchange="document.getElementById('cr-pass-wrap').style.display=this.checked?'flex':'none';window.crSyncDraft&&window.crSyncDraft()" /> 🔒 Şifreli / Özel Oda</label>
@@ -1251,6 +1261,17 @@ window.renderActiveModal = function(modal) {
         <button type="button" class="list-card" style="cursor:pointer;padding:12px;" onclick="window.shareExternally('app','${safePid}')"><div class="list-card-left"><span style="font-size:20px;">🔗</span><div><div class="list-card-title" style="font-size:13px;">Uygulama Bağlantısını Paylaş</div><div class="list-card-sub" style="font-size:11px;">Arkadaşlarını uygulamaya davet et</div></div></div><span>→</span></button>
       </div>
     `;
+  } else if (type === 'room_exit_confirm') {
+    return `<div class="modal-backdrop exit-confirm-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="modal-sheet exit-confirm-sheet" role="alertdialog" aria-modal="true" aria-label="Odadan Çıkış">
+        <div style="font-size:28px;">🎙️</div>
+        <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:#fff;">Odadan çıkmak istediğine emin misin?</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
+          <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.leaveVoiceRoom(true)">Çık</button>
+          <button type="button" class="btn-primary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Kal</button>
+        </div>
+      </div>
+    </div>`;
   }
 
   const nestedBackBar = (type !== 'exit_confirm' && window.ui.modalHistory && window.ui.modalHistory.length > 0)

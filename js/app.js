@@ -575,13 +575,14 @@ window.submitCreateRoom = async function() {
   window.SENTINEL.logSecurityEvent('ROOM_CREATED', 'DÜŞÜK', `Oda oluşturuldu (${isPrivate ? 'özel' : 'açık'})`);
   window.ui.createRoomDraft = null;
   window.ui.crExitConfirm = false;
-  window.closeModal();
+  window.closeAllModals();
   window.ui.activeRoomId = room.id;
   if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.subscribeRoomMessages === 'function') {
     window.LOBI_FIREBASE.subscribeRoomMessages(room.id);
   }
   window.progressQuest('q2');
   window.renderApp();
+  window.renderOverlays();
   window.showToast('🎙️ Odan açıldı!');
 };
 
@@ -734,7 +735,14 @@ window.deleteOwnRoom = function(roomId) {
   window.showToast('🗑️ Oda kapatıldı ve silindi. Yeni oda açabilirsin.');
 };
 
-window.leaveVoiceRoom = function() {
+window.leaveVoiceRoom = function(confirmed = false) {
+  if (!confirmed) {
+    if (window.ui.activeRoomId) {
+      window.openModal('room_exit_confirm');
+    }
+    return;
+  }
+  window.closeAllModals();
   const leavingId = window.ui.activeRoomId;
   if (leavingId) {
     const room = window.state.rooms.find(r => r.id === leavingId);
