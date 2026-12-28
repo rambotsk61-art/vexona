@@ -584,20 +584,39 @@ window.renderActiveModal = function(modal) {
     const followingIds = me.followingIds || [];
     const onlineFriends = window.state.users.filter(u => u.id !== me.id && u.online && followingIds.includes(u.id) && !blocked.includes(u.id));
     const suggestedNew = window.state.users.filter(u => u.id !== me.id && !followingIds.includes(u.id) && !blocked.includes(u.id));
-    const findUserRoom = uid => (window.state.rooms || []).find(r =>
-      (Array.isArray(r.seats) && r.seats.some(s => s && s.userId === uid)) ||
-      (Array.isArray(r.audienceIds) && r.audienceIds.includes(uid))
-    ) || null;
+    const findUserRoomInfo = u => {
+      const rooms = window.state.rooms || [];
+      for (const r of rooms) {
+        if (Array.isArray(r.seats) && r.seats.some(s => s && s.userId === u.id)) {
+          return { room: r, roleLabel: r.ownerId === u.id ? 'Oda Sahibi' : 'Koltukta' };
+        }
+      }
+      for (const r of rooms) {
+        if (Array.isArray(r.audienceIds) && r.audienceIds.includes(u.id)) {
+          return { room: r, roleLabel: 'Dinleyici' };
+        }
+      }
+      if (u.currentRoomId) {
+        const cr = rooms.find(r => r.id === u.currentRoomId);
+        if (cr) return { room: cr, roleLabel: 'Odada' };
+      }
+      return null;
+    };
     const renderFriendRow = u => {
-      const rm = findUserRoom(u.id);
+      const info = findUserRoomInfo(u);
+      const rm = info ? info.room : null;
       const roomLine = rm
-        ? `<div class="of-room-pill" onclick="window.closeModal();window.joinVoiceRoom('${rm.id}')">🎙️ ${window.esc(rm.name)} <span style="color:#a5f3fc;font-weight:800;">• Katıl</span></div>`
-        : `<div class="list-card-sub" style="font-size:10.5px;color:var(--text-muted);">○ Oda dışında (Lobide)</div>`;
+        ? `<div class="of-room-pill" onclick="event.stopPropagation();window.closeModal();window.joinVoiceRoom('${window.SENTINEL.escAttr(rm.id)}')" style="display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;cursor:pointer;">
+             <span>🎙️ <b>${window.esc(rm.name)}</b></span>
+             ${rm.roomCode ? `<span style="color:#67e8f9;font-size:9.5px;font-weight:700;">(${window.esc(rm.roomCode)})</span>` : ''}
+             <span style="color:#a5f3fc;font-size:9.5px;font-weight:800;">• ${window.esc(info.roleLabel)} • Katıl →</span>
+           </div>`
+        : `<div class="list-card-sub" style="font-size:10.5px;color:var(--text-muted);">○ Şu an oda dışında (Lobide)</div>`;
       return `
       <div class="list-card" style="gap:10px;align-items:flex-start;">
-        <div class="list-card-left" style="cursor:pointer;align-items:flex-start;" onclick="window.openUserProfileModal('${u.id}')">
+        <div class="list-card-left" style="cursor:pointer;align-items:flex-start;min-width:0;flex:1;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')">
           ${window.renderUserAvatar(u, 44, true)}
-          <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">
+          <div style="min-width:0;display:flex;flex-direction:column;gap:4px;">
             <div class="list-card-title" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
               <span>${window.esc(u.name)}</span>${window.renderGenderBadge(u)}
               <span class="badge-pill emerald" style="font-size:9px;padding:1px 6px;">Çevrimiçi</span>
@@ -607,27 +626,34 @@ window.renderActiveModal = function(modal) {
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
-          <button class="btn-primary" style="padding:5px 10px;font-size:10.5px;" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
-          <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.openUserProfileModal('${u.id}')">Profil</button>
+          ${rm ? `<button class="btn-gold" style="padding:5px 10px;font-size:10.5px;" onclick="window.closeModal();window.joinVoiceRoom('${window.SENTINEL.escAttr(rm.id)}')">Odaya Gir</button>` : ''}
+          <button class="btn-primary" style="padding:5px 10px;font-size:10.5px;" onclick="window.openDirectChat('${window.SENTINEL.escAttr(u.id)}')">Mesaj</button>
+          <button class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')">Profil</button>
         </div>
       </div>`;
     };
-    const renderSuggestRow = u => `
+    const renderSuggestRow = u => {
+      const info = findUserRoomInfo(u);
+      const rm = info ? info.room : null;
+      return `
       <div class="list-card" style="gap:10px;align-items:center;">
-        <div class="list-card-left" style="cursor:pointer;" onclick="window.openUserProfileModal('${u.id}')">
+        <div class="list-card-left" style="cursor:pointer;min-width:0;flex:1;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')">
           ${window.renderUserAvatar(u, 44, true)}
           <div style="min-width:0;">
             <div class="list-card-title" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
               <span>${window.esc(u.name)}</span>${window.renderGenderBadge(u)}
               <span class="badge-pill" style="font-size:9px;">Sv.${u.level}</span>
+              ${u.online ? `<span class="badge-pill emerald" style="font-size:8.5px;padding:1px 5px;">Çevrimiçi</span>` : ''}
             </div>
-            <div class="list-card-sub" style="font-size:10.5px;">${window.esc(u.bio || 'Yeni arkadaş önerisi')}</div>
+            <div class="list-card-sub" style="font-size:10.5px;">${rm ? `🎙️ ${window.esc(rm.name)}${rm.roomCode ? ` (${window.esc(rm.roomCode)})` : ''}` : window.esc(u.bio || 'Yeni arkadaş önerisi')}</div>
           </div>
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0;">
-          <button class="btn-primary" style="padding:6px 10px;font-size:11px;" onclick="window.toggleFollow('${u.id}')">Takip Et</button>
+          <button class="btn-primary" style="padding:6px 10px;font-size:11px;" onclick="window.toggleFollow('${window.SENTINEL.escAttr(u.id)}')">Takip Et</button>
         </div>
       </div>`;
+    };
+    const inRoomCount = onlineFriends.filter(u => Boolean(findUserRoomInfo(u))).length;
     const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
     return `
     <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Çevrimiçi Arkadaşlar">
@@ -635,7 +661,7 @@ window.renderActiveModal = function(modal) {
         <div class="sheet-header"><div class="sheet-title">🟢 Çevrimiçi Arkadaşlar (${onlineFriends.length})</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
         <div style="display:flex;flex-direction:column;gap:9px;">
           ${onlineFriends.length
-            ? `<div class="lb-section-lbl">Çevrimiçi Arkadaşların (${onlineFriends.length})</div>${onlineFriends.map(renderFriendRow).join('')}`
+            ? `<div class="lb-section-lbl">Çevrimiçi Arkadaşların (${onlineFriends.length}) • ${inRoomCount} kişi odada</div>${onlineFriends.map(renderFriendRow).join('')}`
             : `<div class="list-card" style="flex-direction:column;gap:4px;padding:14px;text-align:center;">
                  <div style="font-size:13px;font-weight:700;">Şu an çevrimiçi arkadaşın yok.</div>
                  <div style="font-size:11.5px;color:var(--text-secondary);">Aşağıdan yeni arkadaşlar ekleyebilirsin!</div>
