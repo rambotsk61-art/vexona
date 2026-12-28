@@ -645,7 +645,7 @@ window.renderSocialEcosystemModal = function(type) {
 
         <div style="padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--border-subtle);background:rgba(9,13,31,0.98);flex-shrink:0;">
           <button type="button" class="btn-primary" style="width:100%;padding:13px;font-size:13.5px;font-weight:800;" onclick="window.submitEcoPost()">
-            📝 Ücretsiz Paylaş
+            Paylaş
           </button>
         </div>
       </div>
