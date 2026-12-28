@@ -31,7 +31,12 @@ window.MKT_REPORT_REASONS = [
 ];
 
 window.MKT_DISCLAIMER_TEXT =
-  'Bu platform, kullanıcıların oyun hesaplarına ilişkin ilanlarını yayınlamalarına ve birbirleriyle iletişim kurmalarına imkân sağlayan bir ilan hizmetidir. Platform, kullanıcılar arasındaki hesap alım satımına, ödeme işlemlerine veya hesap devrine taraf değildir. İlan sahipleri paylaştıkları içeriklerden ve verdikleri bilgilerin doğruluğundan sorumludur. Kullanıcılar işlem yapmadan önce ilgili oyunun kullanım koşullarını ve hesap devri kurallarını kontrol etmelidir.';
+  '1) Yer Sağlayıcı / Raf Hizmeti: LobyGo, 5651 sayılı Kanun kapsamında yalnızca ilanların sergilendiği bir yer sağlayıcı (raf hizmeti) platformudur. LobyGo; alıcı ve satıcı arasındaki alım, satım, pazarlık, ödeme, teslimat, takas veya hesap devri işlemlerinin hiçbir aşamasına taraf değildir, aracılık etmez, güvence veya emanet (escrow) hizmeti sunmaz. ' +
+  '2) İçerik ve Doğruluk Sorumluluğu: İlan başlığı, açıklama, görseller ve verilen tüm bilgilerin doğruluğu, güncelliği ve hukuka uygunluğu münhasıran ilan sahibine aittir. ' +
+  '3) Oyun Kuralları: İlgili oyun yayıncılarının kullanım koşulları ve hesap devri yasakları nedeniyle doğabilecek hesap kapatma, askıya alma veya yaptırımlardan LobyGo sorumlu tutulamaz. ' +
+  '4) Yasaklı İşlemler: Çalıntı, ele geçirilmiş, hileli, yanıltıcı, üçüncü kişilerin haklarını ihlal eden veya yasa dışı içerik/hesap paylaşımı kesinlikle yasaktır; tespit veya şikâyet hâlinde ilan önceden bildirim yapılmaksızın kaldırılabilir ve hesap kısıtlanabilir. ' +
+  '5) Sorumluluk Reddi: Kullanıcılar arasındaki tüm iletişim ve işlemler tarafların kendi iradesi ve riskiyle gerçekleştirilir. Doğan doğrudan veya dolaylı her türlü maddi, manevi, hukuki ve cezai sorumluluk ilgili kullanıcılara aittir. ' +
+  'Bu kutuyu işaretleyerek yukarıdaki koşulları okuduğunuzu, anladığınızı ve kabul ettiğinizi beyan edersiniz.';
 
 window.MKT_LEGAL_REVIEW_NOTE =
   '⚠️ Hukuki Not: Bu metinler yayına alınmadan önce Türkiye’de dijital platformlar ve elektronik ticaret alanında uzman bir hukukçu tarafından incelenmeli ve onaylanmalıdır.';
@@ -885,6 +890,12 @@ window.mktConfirmPublish = function() {
   if (!d || d.publishing) return;
   const pkg = window.state.mktPackages.find(p => p.id === d.packageId);
   if (!pkg) { window.showToast('Geçersiz paket.'); return; }
+  if (!d.termsAccepted) {
+    d.confirming = false;
+    window.showToast('İlanı paylaşmak için bilgilendirme ve sorumluluk metnini işaretlemelisiniz.');
+    window.renderOverlays();
+    return;
+  }
   const gInfo = _mktGameInfo(d.gameId);
   if (!gInfo.allowed) {
     window.showToast(`${gInfo.name} için ilan yayınlanamaz.`);
@@ -1033,7 +1044,10 @@ window.renderMktCreateModal = function() {
 
   return `
     <div class="sheet-header"><div class="sheet-title">${d.editId ? '✏️ İlanı Düzenle' : '📢 Yeni İlan Ver'} (Adım ${d.step}/3)</div><button class="icon-btn" onclick="window.mktCloseCreateModal()">${window.VEXONA_ICONS.close}</button></div>
-    ${!d.editId ? `<div id="mkt-draft-status" style="font-size:10.5px;color:#67e8f9;margin-bottom:6px;font-weight:600;">${d.updatedAtMs ? (d.syncState === 'offline_pending' ? '📴 Çevrimdışı kaydedildi' : '✓ Taslak kaydedildi • ' + new Date(d.updatedAtMs).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })) : '✨ Otomatik taslak kaydı aktif'}</div>` : ''}
+    <div style="display:flex;align-items:flex-start;gap:8px;padding:9px 11px;margin-bottom:9px;border-radius:11px;background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.42);color:#fef3c7;font-size:11px;line-height:1.45;">
+      <span style="flex-shrink:0;width:19px;height:19px;border-radius:999px;background:rgba(245,158,11,0.28);border:1px solid rgba(251,191,36,0.75);color:#fde68a;display:inline-flex;align-items:center;justify-content:center;font-weight:900;font-size:12px;">!</span>
+      <span><b>LobyGo</b>, kullanıcılar arasındaki alım, satım, ödeme veya hesap devri işlemlerine kesinlikle karışmaz ve aracılık etmez; yalnızca ilanların sergilendiği bir <b>raf (yer sağlayıcı)</b> hizmeti sunar. Tüm hukuki ve mali sorumluluk ilan sahibine aittir.</span>
+    </div>
     <div style="display:flex;gap:6px;margin-bottom:10px;">
       ${[1, 2, 3].map(st => `<div style="flex:1;height:4px;border-radius:999px;background:${d.step >= st ? 'linear-gradient(90deg,#9333ea,#22d3ee)' : 'rgba(255,255,255,0.12)'};"></div>`).join('')}
     </div>
@@ -1041,10 +1055,9 @@ window.renderMktCreateModal = function() {
       <div style="display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
           <div style="font-size:12.5px;font-weight:700;color:#fff;">📷 Fotoğraf Ekle (${d.photos.length}/3)</div>
-          <span class="badge-pill emerald" style="font-size:10px;">Ücretsiz</span>
         </div>
         <div style="font-size:11px;color:var(--text-secondary);line-height:1.45;">
-          En fazla <b>3 fotoğraf</b> ekleyebilirsiniz (video yasaktır). Fotoğraflar ilan yayınlandığında eklenir.
+          En fazla <b>3 fotoğraf</b> ekleyebilirsiniz. ( video eklenmez sadece fotoğraf )
         </div>
         ${d.photos.length < 3 ? `
           <div class="grid-2" style="gap:8px;">
@@ -1120,16 +1133,18 @@ window.renderMktCreateModal = function() {
               </button>`;
             }).join('')}
           </div>` : ''}
-        <div class="list-card" style="flex-direction:column;align-items:flex-start;gap:6px;padding:11px;background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.3);">
-          <div style="font-size:11px;color:#fef3c7;line-height:1.45;">${window.esc(window.MKT_DISCLAIMER_TEXT)}</div>
+        <div class="list-card" style="flex-direction:column;align-items:flex-start;gap:8px;padding:11px;background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.38);">
+          <div style="font-size:11.5px;font-weight:800;color:#fde68a;">⚖️ Hukuki Bilgilendirme ve Sorumluluk Reddi</div>
+          <div style="font-size:10.5px;color:#fef3c7;line-height:1.5;max-height:140px;overflow-y:auto;padding-right:4px;">${window.esc(window.MKT_DISCLAIMER_TEXT)}</div>
+          <div style="font-size:10px;color:#fda4af;line-height:1.4;">${window.esc(window.MKT_LEGAL_REVIEW_NOTE)}</div>
           <label style="display:flex;align-items:flex-start;gap:8px;font-size:11.5px;color:#fff;font-weight:600;cursor:pointer;">
-            <input id="mkt-terms" type="checkbox" ${d.termsAccepted ? 'checked' : ''} onchange="window.ui.mkt.draft.termsAccepted=this.checked;window.mktFlushDraftSave('terms_change')" style="margin-top:2px;" />
-            <span>Yukarıdaki bilgilendirme metnini ve <button type="button" onclick="window.openModal('mkt_rules')" style="background:none;border:none;color:var(--accent-cyan);text-decoration:underline;padding:0;font-size:11.5px;font-weight:700;">İlan Kuralları ve Kullanım Koşulları</button>’nı okudum, kabul ediyorum.</span>
+            <input id="mkt-terms" type="checkbox" ${d.termsAccepted ? 'checked' : ''} onchange="window.ui.mkt.draft.termsAccepted=this.checked;window.mktFlushDraftSave('terms_change');window.renderOverlays();" style="margin-top:2px;accent-color:#f59e0b;" />
+            <span>Yukarıdaki hukuki bilgilendirme, sorumluluk reddi ve <button type="button" onclick="window.openModal('mkt_rules')" style="background:none;border:none;color:var(--accent-cyan);text-decoration:underline;padding:0;font-size:11.5px;font-weight:700;">İlan Kuralları ve Kullanım Koşulları</button>’nı okudum, anladım ve kabul ediyorum.</span>
           </label>
         </div>
         <div class="grid-2" style="gap:8px;">
           <button class="btn-secondary" style="padding:11px;" onclick="window.mktGoStep(2)">← Geri</button>
-          <button class="btn-gold" style="padding:11px;" onclick="window.mktAskConfirm()">${d.editId ? 'Değişiklikleri Kaydet' : 'İlanı Yayınla'}</button>
+          <button id="mkt-publish-btn" class="btn-gold" style="padding:11px;${!d.termsAccepted ? 'opacity:0.45;cursor:not-allowed;' : ''}" ${!d.termsAccepted ? 'disabled' : ''} onclick="window.mktAskConfirm()">${d.editId ? 'Değişiklikleri Kaydet' : 'İlanı Yayınla'}</button>
         </div>
       </div>
     `}
