@@ -1100,3 +1100,51 @@ CREATE TABLE IF NOT EXISTS marketplace_draft_photos (
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE, DELETE ON users, user_sessions, conversations, conversation_participants, private_media, verification_tokens, password_reset_tokens, recovery_codes, passkey_credentials, security_notifications, e2ee_devices, e2ee_one_time_prekeys, encrypted_attachments, idempotency_keys, webhook_events, withdrawal_requests, admin_approvals, play_purchases, global_languages, global_currencies, fx_rates, regional_coin_prices, user_global_preferences, payment_orders, gift_categories, gifts, couple_proposals, couple_relationships, geo_regions, user_league_scores, user_badges, social_clubs, social_events, anti_spam_flags, room_categories, chat_rooms, room_participants, room_backgrounds, user_background_inventory, room_moderation_states, room_locked_seats, gold_accounts, reports, report_assignments, moderation_notes, moderation_actions, moderation_roles, moderation_notifications, avatar_products, user_avatars, user_avatar_inventory, avatar_combinations, user_profile_photos, level_rewards, follows, follow_requests, social_posts, social_stories, user_statuses, close_friends, custom_visibility_lists, muted_users, blocked_users, post_interactions, lobby_gold_accounts, social_games, user_game_preferences, user_interests, social_chat_invites, social_compatibility_cache, social_hashtags, user_hashtag_interests, post_hashtags, post_likes, post_comments, meet_requests, status_viewers, marketplace_packages, marketplace_game_policies, marketplace_listings, marketplace_listing_photos, marketplace_listing_hashtags, marketplace_listing_reports, marketplace_drafts, marketplace_draft_photos TO vexona_app;
 GRANT SELECT, INSERT ON encrypted_messages, ledger_entries, security_audit_log, gift_transactions, league_snapshots, room_events, gold_transactions, moderation_audit_logs, user_xp_events, lobby_gold_transactions, marketplace_tx_log, marketplace_moderation_logs TO vexona_app; -- Append-only (no UPDATE/DELETE)
+
+-- ─── Permanent Feed Photo Credits (50 TL = 5 credits, never expire) & 30-day Photo TTL ───
+CREATE TABLE IF NOT EXISTS user_photo_credit_wallets (
+  user_id         VARCHAR(64) PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  balance         INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  total_purchased INTEGER NOT NULL DEFAULT 0 CHECK (total_purchased >= 0),
+  total_used      INTEGER NOT NULL DEFAULT 0 CHECK (total_used >= 0),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS photo_credit_ledger (
+  id              VARCHAR(64) PRIMARY KEY,
+  user_id         VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  entry_type      VARCHAR(16) NOT NULL CHECK (entry_type IN ('purchase','spend','rollback')),
+  delta           INTEGER NOT NULL,
+  balance_after   INTEGER NOT NULL CHECK (balance_after >= 0),
+  ref_id          VARCHAR(64),
+  idempotency_key VARCHAR(128) NOT NULL UNIQUE,
+  amount_minor    INTEGER NOT NULL DEFAULT 0,
+  currency        VARCHAR(8) NOT NULL DEFAULT 'TRY',
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_photo_credit_ledger_user ON photo_credit_ledger (user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS feed_posts (
+  id              VARCHAR(64) PRIMARY KEY,
+  user_id         VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  text_content    TEXT NOT NULL DEFAULT '',
+  hashtags        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  visibility      VARCHAR(24) NOT NULL DEFAULT 'followers',
+  idempotency_key VARCHAR(128) UNIQUE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS feed_post_photos (
+  id            VARCHAR(64) PRIMARY KEY,
+  post_id       VARCHAR(64) NOT NULL REFERENCES feed_posts(id) ON DELETE CASCADE,
+  user_id       VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sort_order    SMALLINT NOT NULL CHECK (sort_order >= 0 AND sort_order < 5),
+  photo_ref     TEXT NOT NULL,
+  published_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at    TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 days'),
+  deleted_at    TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS idx_feed_post_photos_expiry ON feed_post_photos (expires_at) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_feed_post_photos_user ON feed_post_photos (user_id, published_at DESC) WHERE deleted_at IS NULL;

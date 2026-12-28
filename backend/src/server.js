@@ -28,6 +28,7 @@ import { ModerationService } from './moderation/service.js';
 import { getModCatalog } from './moderation/catalog.js';
 import { AvatarProfileService } from './avatar/service.js';
 import { SocialFeedService } from './social/service.js';
+import { createPhotoCreditService } from './social/photo_credits.js';
 import { DiscoverSocialService } from './discover/service.js';
 import { MarketplaceService } from './marketplace/service.js';
 import {
@@ -104,6 +105,7 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
     pushNotification: (...args) => pushNotification(...args),
     audit,
   });
+  const photoCreditsSvc = createPhotoCreditService({ autoScheduleMs: 60 * 60 * 1000 });
   const usersByEmail = new Map();
   const sessions = new Map(); // sid -> { sid, userId, familyId, refreshHash, ipHash, userAgentHash, createdAt, revoked, mfaVerified }
   const refreshIndex = new Map(); // refreshHash -> sid
@@ -2589,6 +2591,65 @@ export function createVexonaSecurityServer(customConfig = null, { scanBuffer = n
           if (!auth.ok) return sendJson(res, 401, { error: auth.error });
           return sendJson(res, 200, marketplaceSvc.deleteDraft(auth.user.id, did));
         }
+      }
+
+      /* ── Feed Posts & Permanent Photo Credits (50 TL = 5 credits, 30-day photo TTL) ── */
+      if (req.method === 'GET' && p === '/api/v1/feed/photo-credits') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, {
+          pack: photoCreditsSvc.PHOTO_CREDIT_PACK,
+          maxPhotosPerPost: photoCreditsSvc.MAX_PHOTOS_PER_POST,
+          photoTtlMs: photoCreditsSvc.PHOTO_TTL_MS,
+          wallet: photoCreditsSvc.getWallet(auth.user.id),
+          ledger: photoCreditsSvc.getLedger(auth.user.id),
+        });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/feed/photo-credits/purchase') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req);
+        const out = photoCreditsSvc.purchasePhotoPack({
+          userId: auth.user.id,
+          paymentStatus: body.paymentStatus,
+          paymentRef: body.paymentRef,
+          idempotencyKey: body.idempotencyKey || req.headers['idempotency-key'],
+          amountMinor: body.amountMinor,
+          currency: body.currency || 'TRY',
+        });
+        return sendJson(res, out.ok ? (out.duplicate ? 200 : 201) : (out.status || 400), out);
+      }
+
+      if (req.method === 'GET' && p === '/api/v1/feed/posts') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        return sendJson(res, 200, {
+          posts: photoCreditsSvc.getFeed({ viewerId: auth.user.id }),
+          wallet: photoCreditsSvc.getWallet(auth.user.id),
+        });
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/feed/posts') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        const body = await readJsonBody(req, 8 * 1024 * 1024);
+        const out = photoCreditsSvc.publishPost({
+          userId: auth.user.id,
+          text: body.text,
+          hashtags: body.hashtags,
+          visibility: body.visibility,
+          photos: body.photos,
+          idempotencyKey: body.idempotencyKey || req.headers['idempotency-key'],
+        });
+        return sendJson(res, out.ok ? (out.duplicate ? 200 : 201) : (out.status || 400), out);
+      }
+
+      if (req.method === 'POST' && p === '/api/v1/feed/photos/sweep') {
+        const auth = authenticate(req);
+        if (!auth.ok) return sendJson(res, 401, { error: auth.error });
+        assertRole(auth.user, ['admin', 'moderator']);
+        return sendJson(res, 200, { ok: true, ...photoCreditsSvc.sweepExpiredPhotos(Date.now()) });
       }
 
       if (req.method === 'GET' && p === '/api/v1/admin/marketplace/stats') {

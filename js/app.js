@@ -1005,7 +1005,7 @@ window.togglePostSave = pid => { const p = window.state.posts.find(x => x.id ===
 window.submitNewPost = function() {
   if (typeof window.openEcoNewPost === 'function') {
     window.openEcoNewPost();
-    window.showToast('Paylaşım yapmak için Paylaş ekranından 20,00 ₺ ödeme yapmalısın.');
+    window.showToast('Yazı paylaşımı ücretsiz; fotoğraf için 50,00 ₺ (5 hak) paketi kullanabilirsin.');
   }
 };
 window.submitComment = function(pid) {
@@ -1615,7 +1615,7 @@ function formatBlogDateTR(d = new Date()) {
 window.submitBlogPost = function() {
   if (typeof window.openEcoNewPost === 'function') {
     window.openEcoNewPost();
-    window.showToast('Paylaşım yapmak için Paylaş ekranından 20,00 ₺ ödeme yapmalısın.');
+    window.showToast('Yazı paylaşımı ücretsiz; fotoğraf için 50,00 ₺ (5 hak) paketi kullanabilirsin.');
   }
 };
 

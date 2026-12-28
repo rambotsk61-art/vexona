@@ -637,7 +637,7 @@ window.renderMyBlogTab = function(me) {
       <div class="section-title" style="font-size:14px;">📝 Bloğum</div>
       <span class="badge-pill cyan">${posts.length} Kayıt</span>
     </div>
-    <p style="font-size:11.5px;color:var(--text-secondary);margin:0;">Paylaşımlar yalnızca Sosyal Akış'taki <b>Paylaş</b> butonundan yapılabilir (20 ₺ / en fazla 3 fotoğraf).</p>
+    <p style="font-size:11.5px;color:var(--text-secondary);margin:0;">Yazı paylaşımları tamamen ücretsizdir. Fotoğraflı paylaşım için <b>50,00 ₺</b> karşılığında süresiz <b>5 fotoğraf hakkı</b> alabilirsin.</p>
     <button class="btn-primary" style="width:100%;padding:9px;font-size:12px;" onclick="window.openEcoNewPost()">+ Paylaş</button>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
