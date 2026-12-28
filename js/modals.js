@@ -84,7 +84,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
 
   return `
   <div class="voice-room-overlay room-fx-${window.esc(effect)}${window.ui._renderNoAnimRoom ? ' no-anim' : ''}">
-    <div class="voice-room-bg"><img src="${room.cover}" alt="" /></div>
+    <div class="voice-room-bg${room.customBg ? ' has-custom-bg' : ''}">${room.customBg && room.cover ? `<img src="${room.cover}" alt="" />` : ''}</div>
     <div class="room-fx-layer" aria-hidden="true"></div>
     <header class="voice-room-header">
       <div style="display:flex;align-items:center;gap:9px;min-width:0;">

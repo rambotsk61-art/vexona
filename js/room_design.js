@@ -169,6 +169,7 @@ window.applyRoomBackground = function(roomId, bgId) {
   }
   room.backgroundId = bg.id;
   room.cover = bg.img;
+  room.customBg = true;
   window.addLog(`${room.name}: arka plan "${bg.name}" olarak değiştirildi`);
   window.saveVexonaState();
   window.renderOverlays();
