@@ -906,11 +906,16 @@ window.saveRoomRules = id => {
 window.toggleRoomLock = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.locked = !r.locked; window.addLog(`${r.name}: kilit ${r.locked ? 'açıldı' : 'kapatıldı'}`); window.renderOverlays(); window.saveVexonaState(); } };
 window.toggleRoomMatch = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.autoMatch = !r.autoMatch; window.renderOverlays(); window.saveVexonaState(); } };
 window.toggleRoomPrivacy = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.isPrivate = !r.isPrivate; window.renderOverlays(); window.saveVexonaState(); } };
+window.requestCloseRoom = id => {
+  window.openModal('close_room_confirm', id);
+};
 window.closeRoomPermanently = id => {
   window.state.rooms = window.state.rooms.filter(x => x.id !== id);
   window.ui.activeRoomId = null;
-  window.closeModal();
+  if (typeof window.closeAllModals === 'function') window.closeAllModals();
+  else window.closeModal();
   window.addLog(`Oda kapatıldı (${id})`);
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.renderApp();
   window.showToast('Oda kapatıldı');
 };
@@ -987,7 +992,27 @@ window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁'
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
 };
 
+window.handleGiftCardClick = function(giftId, targetId, roomId = '', fromDm = false) {
+  const ctxKey = fromDm ? `dm:${targetId}` : `room:${roomId || 'modal'}`;
+  const prev = window.ui.giftPickerState || {};
+  if (prev.ctxKey === ctxKey && prev.giftId === giftId && prev.stage === 'confirm') {
+    window.ui.giftPickerState = null;
+    window.sendGift(giftId, targetId, roomId, fromDm);
+    return;
+  }
+  if (prev.ctxKey === ctxKey && prev.giftId === giftId && prev.stage === 'selected') {
+    window.ui.giftPickerState = { ctxKey, giftId, stage: 'confirm' };
+  } else {
+    window.ui.giftPickerState = { ctxKey, giftId, stage: 'selected' };
+  }
+  if (!fromDm && targetId) window.ui._giftTargetId = targetId;
+  window.vibrateTap?.(8);
+  window.renderOverlays();
+};
+
 window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
+  window.ui.giftPickerState = null;
+  window.ui._giftTargetId = null;
   const gift = window.VEXONA_GIFTS.find(g => g.id === giftId);
   const me = window.getMe();
   const target = window.getUser(targetId);

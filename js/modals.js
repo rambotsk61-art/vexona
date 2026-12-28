@@ -21,6 +21,10 @@ window.renderOverlays = function() {
   const prevSheetScroll = (sameModal && prevSheet) ? prevSheet.scrollTop : 0;
   const prevBgGrid = document.getElementById('room-bg-grid');
   const prevBgGridScroll = (sameModal && prevBgGrid) ? prevBgGrid.scrollTop : 0;
+  const prevGiftGrid = document.getElementById('gift-picker-grid');
+  const prevGiftGridScroll = (sameModal && prevGiftGrid) ? prevGiftGrid.scrollTop : 0;
+  const prevDmGiftGrid = document.getElementById('dm-gift-grid');
+  const prevDmGiftGridScroll = (sameModal && prevDmGiftGrid) ? prevDmGiftGrid.scrollTop : 0;
 
   window.ui._renderNoAnimRoom = sameRoom;
   window.ui._renderNoAnimModal = sameModal;
@@ -59,6 +63,10 @@ window.renderOverlays = function() {
     if (nextSheet && prevSheetScroll > 0) nextSheet.scrollTop = prevSheetScroll;
     const nextBgGrid = document.getElementById('room-bg-grid');
     if (nextBgGrid && prevBgGridScroll > 0) nextBgGrid.scrollTop = prevBgGridScroll;
+    const nextGiftGrid = document.getElementById('gift-picker-grid');
+    if (nextGiftGrid && prevGiftGridScroll > 0) nextGiftGrid.scrollTop = prevGiftGridScroll;
+    const nextDmGiftGrid = document.getElementById('dm-gift-grid');
+    if (nextDmGiftGrid && prevDmGiftGridScroll > 0) nextDmGiftGrid.scrollTop = prevDmGiftGridScroll;
   }
 
   if (focusedId) {
@@ -378,7 +386,7 @@ window.renderActiveModal = function(modal) {
         <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${room.locked ? '🔓 Kilidi Aç' : '🔒 Odayı Kilitle'}</button>
         <button class="btn-secondary" onclick="window.toggleRoomMatch('${room.id}')">${room.autoMatch ? '⏸ Eşleşmeyi Durdur' : '⚡ Eşleşmeyi Başlat'}</button>
         <button class="btn-secondary" onclick="window.toggleRoomPrivacy('${room.id}')">${room.isPrivate ? '🌍 Herkese Açık Yap' : '🛡️ Özel Oda Yap'}</button>
-        <button class="btn-danger" onclick="window.closeRoomPermanently('${room.id}')">Odayı Kapat</button>
+        <button class="btn-danger" onclick="window.requestCloseRoom('${room.id}')">Odayı Kapat</button>
       </div>
       <div class="field">
         <label>Oda Kurallarını Düzenle</label>
@@ -454,21 +462,35 @@ window.renderActiveModal = function(modal) {
     const { giftId, roomId, targetUserId } = payload || {};
     const me = window.getMe();
     const targets = window.state.users.filter(u => u.id !== me.id);
-    const preselect = targetUserId && targets.some(u => u.id === targetUserId) ? targetUserId : (targets[0]?.id || '');
+    const savedTarget = window.ui._giftTargetId && targets.some(u => u.id === window.ui._giftTargetId) ? window.ui._giftTargetId : '';
+    const preselect = savedTarget || (targetUserId && targets.some(u => u.id === targetUserId) ? targetUserId : (targets[0]?.id || ''));
+    const ctxKey = `room:${roomId || 'modal'}`;
+    const ps = window.ui.giftPickerState || {};
+    const selectedHint = (ps.ctxKey === ctxKey && ps.stage === 'confirm')
+      ? 'Göndermek için <b>Gönder</b> butonuna dokun.'
+      : (ps.ctxKey === ctxKey && ps.stage === 'selected')
+        ? 'Gönder yazısını görmek için seçili hediyeye tekrar dokun.'
+        : 'Hediyeyi çerçevelemek için bir kez dokun.';
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎁 Dijital Hediye Gönder</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">🎁 Dijital Hediye Gönder</div><button class="icon-btn" aria-label="Kapat" onclick="window.ui.giftPickerState=null;window.ui._giftTargetId=null;window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="field"><label>Alıcı</label>
-        <select id="gift-target">${targets.map(u => `<option value="${u.id}" ${u.id === preselect ? 'selected' : ''}>${window.esc(u.name)} (${window.esc(u.username)})</option>`).join('')}</select>
+        <select id="gift-target" onchange="window.ui._giftTargetId=this.value">${targets.map(u => `<option value="${u.id}" ${u.id === preselect ? 'selected' : ''}>${window.esc(u.name)} (${window.esc(u.username)})</option>`).join('')}</select>
       </div>
-      <div class="grid-3" style="max-height:280px;overflow-y:auto;padding-right:2px;">
-        ${window.VEXONA_GIFTS.map(g => `
-          <button class="store-card gift-card-tier-${window.esc(g.cat || 'klasik')}" style="cursor:pointer;${g.id === giftId ? 'border-color:var(--accent-amber);' : ''}" onclick="window.sendGift('${g.id}', document.getElementById('gift-target').value, '${roomId || ''}')">
+      <div id="gift-picker-grid" class="grid-3" style="max-height:280px;overflow-y:auto;padding:4px 2px;">
+        ${window.VEXONA_GIFTS.map(g => {
+          const isFramed = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'selected';
+          const isConfirm = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'confirm';
+          const stateCls = isConfirm ? ' gift-card-confirm' : (isFramed ? ' gift-card-framed' : '');
+          return `
+          <button type="button" class="store-card gift-card-tier-${window.esc(g.cat || 'klasik')}${stateCls}" style="cursor:pointer;position:relative;${(!isFramed && !isConfirm && g.id === giftId) ? 'border-color:var(--accent-amber);' : ''}" onclick="window.handleGiftCardClick('${g.id}', document.getElementById('gift-target').value, '${roomId || ''}', false)">
+            ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
             <div style="font-size:28px;">${g.icon}</div>
             <div style="font-size:10px;font-weight:700;">${window.esc(g.name)}</div>
             <div class="store-price-tag">${window.VEXONA_ICONS.orb(11)} ${g.cost.toLocaleString('tr-TR')}</div>
-          </button>
-        `).join('')}
+          </button>`;
+        }).join('')}
       </div>
+      <div style="font-size:11px;color:#cbd5e1;text-align:center;">${selectedHint}</div>
       <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;">Bakiyen: <b style="color:#fde68a;">${me.orbs.toLocaleString('tr-TR')} Loby Gold</b></div>
     `;
   } else if (type === 'direct_chat') {
@@ -554,14 +576,21 @@ window.renderActiveModal = function(modal) {
             <span>🎁 ${window.esc(u.name)} için Hediye Gönder</span>
             <span style="color:#fde68a;font-size:11.5px;font-weight:700;">${window.VEXONA_ICONS.orb(12)} ${me.orbs.toLocaleString('tr-TR')}</span>
           </div>
-          <div class="dm-fs-gift-grid">
-            ${window.VEXONA_GIFTS.map(g => `
-              <button class="store-card" style="padding:8px 5px;cursor:pointer;" onclick="window.sendGift('${g.id}','${u.id}','', true)">
+          <div id="dm-gift-grid" class="dm-fs-gift-grid">
+            ${window.VEXONA_GIFTS.map(g => {
+              const ctxKey = `dm:${u.id}`;
+              const ps = window.ui.giftPickerState || {};
+              const isFramed = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'selected';
+              const isConfirm = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'confirm';
+              const stateCls = isConfirm ? ' gift-card-confirm' : (isFramed ? ' gift-card-framed' : '');
+              return `
+              <button type="button" class="store-card${stateCls}" style="padding:8px 5px;cursor:pointer;position:relative;" onclick="window.handleGiftCardClick('${g.id}','${u.id}','', true)">
+                ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
                 <div style="font-size:26px;line-height:1.1;">${g.icon}</div>
                 <div style="font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${window.esc(g.name)}</div>
                 <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost}</div>
-              </button>
-            `).join('')}
+              </button>`;
+            }).join('')}
           </div>
         </div>
       ` : ''}
@@ -1206,6 +1235,18 @@ window.renderActiveModal = function(modal) {
         <div class="grid-2" style="gap:10px;width:100%;">
           <button class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.confirmExitApp()">ÇIKIŞ</button>
           <button class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">VAZGEÇTİM</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (type === 'close_room_confirm') {
+    const roomId = payload;
+    return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="close-room-dialog-title">
+        <div class="exit-dialog-icon">⚠️</div>
+        <div id="close-room-dialog-title" class="exit-dialog-title">Odayı kapatmak istediğinize emin misiniz?</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
+          <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.closeRoomPermanently('${window.esc(roomId)}')">Kapat</button>
+          <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
         </div>
       </div>
     </div>`;

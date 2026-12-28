@@ -3095,6 +3095,41 @@
   color: #fde68a;
   margin: 0 4px;
 }
+.gift-card-framed {
+  position: relative;
+  border: 2px solid #fde68a !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35), 0 0 18px rgba(251, 191, 36, 0.32) !important;
+  transform: scale(1.03);
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.gift-card-confirm {
+  position: relative;
+  border: 2px solid #a855f7 !important;
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.45), 0 0 20px rgba(168, 85, 247, 0.4) !important;
+  transform: scale(1.03);
+  overflow: hidden;
+}
+.gift-send-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  padding: 6px;
+}
+.gift-send-pill {
+  background: var(--grad-brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 14px;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(139, 92, 246, 0.55);
+  letter-spacing: 0.2px;
+}
 @keyframes roomGiftRiseHold {
   0%   { transform: translateY(120px) scale(0.55); opacity: 0; }
   8%   { transform: translateY(0) scale(1); opacity: 1; }
