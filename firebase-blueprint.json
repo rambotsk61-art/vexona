@@ -1,145 +1,64 @@
 {
+  "projectId": "jumping-parity-4tpdm",
+  "databaseId": "lobiyogo-db",
+  "region": "europe-west2",
+  "securityModel": "zero-trust-otp-gated-rbac",
   "entities": {
     "UserProfile": {
-      "title": "User Profile",
-      "description": "LOBIYOGO user profile owned by Firebase Auth uid.",
-      "type": "object",
-      "properties": {
-        "uid": { "type": "string", "maxLength": 128 },
-        "profileId": { "type": "string", "maxLength": 24, "pattern": "^[A-Z0-9-]+$" },
-        "name": { "type": "string", "maxLength": 40 },
-        "username": { "type": "string", "maxLength": 32 },
-        "gender": { "type": "string", "maxLength": 16 },
-        "bio": { "type": "string", "maxLength": 240 },
-        "statusQuote": { "type": "string", "maxLength": 80 },
-        "avatarConfig": { "type": "object" },
-        "photoUrl": { "type": "string", "maxLength": 2048 },
-        "role": { "type": "string", "maxLength": 16 },
-        "lobyGold": { "type": "number" },
-        "aura": { "type": "number" },
-        "level": { "type": "number" },
-        "vip": { "type": "boolean" },
-        "lastNameChangeMs": { "type": "number" },
-        "updatedAt": { "type": "string", "maxLength": 40 }
-      },
-      "required": ["uid", "name"]
+      "collection": "users/{userId}",
+      "description": "Authenticated, OTP-verified user profile. Privileged fields (role, lobyGold, photoCredits, vip, aura, level) are immutable by clients."
+    },
+    "OtpChallenge": {
+      "collection": "otp_challenges/{challengeId}",
+      "description": "Server-only hashed 6-digit email OTP challenge (180s TTL, single-use, 60s cooldown, 5-attempt lockout). Never readable/writable by clients."
+    },
+    "PhotoCreditWallet": {
+      "collection": "photo_credit_wallets/{userId}",
+      "description": "Permanent (never-expiring) photo credit wallet (50 TRY = 5 credits). Server write-only."
+    },
+    "PhotoCreditLedger": {
+      "collection": "photo_credit_ledger/{entryId}",
+      "description": "Immutable append-only photo credit ledger with idempotency keys. Server write-only."
+    },
+    "Payment": {
+      "collection": "payments/{paymentId}",
+      "description": "Server-verified payment records (no card details stored). Server write-only."
+    },
+    "SecurityAuditLog": {
+      "collection": "security_audit_logs/{logId}",
+      "description": "Redacted security events (no passwords, OTPs, tokens, or secrets). Admin (MFA level 2) read-only, server write-only."
+    },
+    "FeedPost": {
+      "collection": "posts/{postId}",
+      "description": "Feed posts. Free text allowed from OTP-verified owners; paid photos (max 5, 30-day TTL) created via server only."
+    },
+    "Report": {
+      "collection": "reports/{reportId}",
+      "description": "User/content reports visible to reporter and moderators/admins."
     },
     "MarketplaceListing": {
-      "title": "Marketplace Listing",
-      "description": "Sahibinden-style game account classified listing (no sale price field).",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "sellerId": { "type": "string", "maxLength": 128 },
-        "title": { "type": "string", "maxLength": 80 },
-        "categoryId": { "type": "string", "maxLength": 32 },
-        "categoryName": { "type": "string", "maxLength": 40 },
-        "description": { "type": "string", "maxLength": 5000 },
-        "hashtags": { "type": "array" },
-        "photos": { "type": "array" },
-        "coverIndex": { "type": "number" },
-        "status": { "type": "string", "maxLength": 24 },
-        "packageId": { "type": "string", "maxLength": 32 },
-        "publishedAtMs": { "type": "number" },
-        "expiresAtMs": { "type": "number" }
-      },
-      "required": ["sellerId", "title", "categoryId", "status"]
+      "collection": "listings/{listingId}",
+      "description": "Game account listing (no sale price field). Active listings readable by OTP-verified users."
     },
     "MarketplaceDraft": {
-      "title": "Marketplace Draft",
-      "description": "Private auto-saved listing draft owned by a single user.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "userId": { "type": "string", "maxLength": 128 },
-        "version": { "type": "number" },
-        "title": { "type": "string", "maxLength": 80 },
-        "categoryId": { "type": "string", "maxLength": 32 },
-        "hashtagsText": { "type": "string", "maxLength": 500 },
-        "description": { "type": "string", "maxLength": 5000 },
-        "coverIndex": { "type": "number" },
-        "packageId": { "type": "string", "maxLength": 32 },
-        "termsAccepted": { "type": "boolean" },
-        "step": { "type": "number" },
-        "updatedAtMs": { "type": "number" }
-      },
-      "required": ["userId", "version"]
+      "collection": "drafts/{draftId}",
+      "description": "Per-user private marketplace draft."
     },
     "ChatRoom": {
-      "title": "Chat Room",
-      "description": "Category-isolated voice/chat room synced in real time.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "roomCode": { "type": "string", "maxLength": 24 },
-        "name": { "type": "string", "maxLength": 80 },
-        "categoryId": { "type": "string", "maxLength": 32 },
-        "ownerId": { "type": "string", "maxLength": 128 },
-        "ownerName": { "type": "string", "maxLength": 40 },
-        "maxUsers": { "type": "number" },
-        "isPrivate": { "type": "boolean" },
-        "status": { "type": "string", "maxLength": 20 },
-        "createdAtMs": { "type": "number" },
-        "updatedAtMs": { "type": "number" }
-      },
-      "required": ["name", "categoryId", "ownerId", "status"]
+      "collection": "rooms/{roomId}",
+      "description": "Category-isolated chat room (max 10 seats). Private rooms visible only to owner/moderators."
     },
     "RoomMessage": {
-      "title": "Room Message",
-      "description": "Message inside a voice/chat room mini-chat.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "roomId": { "type": "string", "maxLength": 64 },
-        "senderId": { "type": "string", "maxLength": 128 },
-        "senderName": { "type": "string", "maxLength": 40 },
-        "text": { "type": "string", "maxLength": 1000 },
-        "type": { "type": "string", "maxLength": 24 },
-        "createdAtMs": { "type": "number" }
-      },
-      "required": ["roomId", "senderId", "text", "createdAtMs"]
+      "collection": "rooms/{roomId}/messages/{messageId}",
+      "description": "Room message inheriting parent room visibility rules."
     },
     "DirectMessage": {
-      "title": "Direct Message",
-      "description": "Private 1:1 DM message between two participants.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "threadId": { "type": "string", "maxLength": 160 },
-        "participants": { "type": "array" },
-        "senderId": { "type": "string", "maxLength": 128 },
-        "senderName": { "type": "string", "maxLength": 40 },
-        "text": { "type": "string", "maxLength": 2000 },
-        "type": { "type": "string", "maxLength": 24 },
-        "createdAtMs": { "type": "number" }
-      },
-      "required": ["threadId", "participants", "senderId", "text", "createdAtMs"]
-    }
-  },
-  "firestore": {
-    "/users/{userId}": {
-      "schema": "UserProfile",
-      "description": "Per-user profile document; owner write (non-privileged fields only)."
+      "collection": "dm_threads/{threadId}/messages/{messageId}",
+      "description": "Strict 2-participant direct message thread."
     },
-    "/listings/{listingId}": {
-      "schema": "MarketplaceListing",
-      "description": "Marketplace classified listings; active readable by signed-in users, writable by sellerId."
-    },
-    "/drafts/{draftId}": {
-      "schema": "MarketplaceDraft",
-      "description": "Private listing drafts; readable/writable strictly by userId owner."
-    },
-    "/rooms/{roomId}": {
-      "schema": "ChatRoom",
-      "description": "Voice/chat rooms; active public rooms readable by signed-in users, managed by ownerId."
-    },
-    "/rooms/{roomId}/messages/{messageId}": {
-      "schema": "RoomMessage",
-      "description": "Realtime mini-chat messages inside a room."
-    },
-    "/dm_threads/{threadId}/messages/{messageId}": {
-      "schema": "DirectMessage",
-      "description": "Realtime 1:1 DM messages; participant-only read/write."
+    "AdminConfig": {
+      "collection": "admin_config/{docId}",
+      "description": "Critical admin config readable only by super_admin (MFA level 2), server write-only."
     }
   }
 }
