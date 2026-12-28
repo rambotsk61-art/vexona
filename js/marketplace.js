@@ -1007,7 +1007,7 @@ window.renderMktCreateModal = function() {
         </div>
         <div class="grid-2" style="gap:8px;">
           <button class="btn-secondary" style="padding:11px;" onclick="window.mktCancelDiscard()">Vazgeç</button>
-          <button class="btn-danger" style="padding:11px;" onclick="window.mktConfirmDiscardAndExit()">Çık ve Sil</button>
+          <button class="btn-danger" style="padding:11px;" onclick="window.mktConfirmDiscardAndExit()">Çık</button>
         </div>
       </div>`;
   }
