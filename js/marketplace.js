@@ -283,12 +283,13 @@ window.renderMarketplaceBoard = function() {
       </div>
 
       <!-- Sort Filter (STRICTLY NO PRICE FILTER) -->
-      <div style="display:flex;gap:6px;">
-        <select onchange="window.mktSetSort(this.value)" style="width:100%;padding:9px 11px;border-radius:11px;border:1px solid rgba(255,255,255,0.12);background:rgba(15,23,42,0.9);color:#fff;font-size:12px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <select aria-label="Sırala" onchange="window.mktSetSort(this.value)" style="flex:1;min-width:0;padding:9px 11px;border-radius:11px;border:1px solid rgba(255,255,255,0.12);background:rgba(15,23,42,0.9);color:#fff;font-size:12px;">
           <option value="newest" ${mu.sort === 'newest' ? 'selected' : ''}>En Yeni</option>
           <option value="oldest" ${mu.sort === 'oldest' ? 'selected' : ''}>En Eski</option>
           <option value="most_viewed" ${mu.sort === 'most_viewed' ? 'selected' : ''}>En Popüler</option>
         </select>
+        <span style="font-size:12px;font-weight:700;color:var(--text-secondary);white-space:nowrap;flex-shrink:0;">Sırala</span>
       </div>
 
       ${tagFilter ? `
