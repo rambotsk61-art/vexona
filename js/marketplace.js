@@ -462,6 +462,9 @@ window.mktFlushDraftSave = function(reason = 'manual') {
     const hm = new Date(d.updatedAtMs).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
     badge.textContent = isOnline ? `✓ Taslak kaydedildi • ${hm}` : `📴 Çevrimdışı kaydedildi • ${hm}`;
   }
+  if (isOnline && window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.saveDraftToFirestore === 'function') {
+    window.LOBI_FIREBASE.saveDraftToFirestore(record);
+  }
   return record;
 };
 
@@ -478,6 +481,9 @@ window.mktScheduleDraftSave = function() {
 window.mktDeleteDraftById = function(draftId, userId = _mktCurrentUserId()) {
   const list = window.mktLoadDrafts(userId).filter(x => x.id !== draftId);
   _mktSaveDraftsArray(userId, list);
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.deleteDraftFromFirestore === 'function') {
+    window.LOBI_FIREBASE.deleteDraftFromFirestore(draftId);
+  }
 };
 
 window.mktPushDraftToServer = async function(record) {
@@ -876,7 +882,7 @@ window.mktConfirmPublish = function() {
   const photos = window.mktGetDraftPhotoSrcs(d);
   const coverIdx = Math.max(0, Math.min(Math.max(0, photos.length - 1), d.coverIndex || 0));
 
-  window.state.exchangeListings.unshift({
+  const newListingObj = {
     id: listingId,
     sellerId: me.id,
     title: String(d.title || '').trim().slice(0, 80),
@@ -898,7 +904,11 @@ window.mktConfirmPublish = function() {
     expiresAtMs: now + pkg.durationHours * 3600000,
     expiringSoonNotified: false,
     expiredNotified: false,
-  });
+  };
+  window.state.exchangeListings.unshift(newListingObj);
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.publishListingToFirestore === 'function') {
+    window.LOBI_FIREBASE.publishListingToFirestore(newListingObj);
+  }
 
   if (!Array.isArray(window.state.transactions)) window.state.transactions = [];
   window.state.transactions.unshift({

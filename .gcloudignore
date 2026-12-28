@@ -1,0 +1,10 @@
+.git/
+.gitignore
+android/
+backend/test/
+scripts/
+*.apk
+*.idsig
+*.log
+.env*
+node_modules/

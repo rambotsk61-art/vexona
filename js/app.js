@@ -476,10 +476,16 @@ window.submitCreateRoom = async function() {
     messages: [{ id: 'ms_' + nowMs, type: 'system', text: `Oda kuruldu! Oda ID: ${roomCode} (-${fee} Loby Gold)` }]
   };
   window.state.rooms.unshift(room);
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.createRoomInFirestore === 'function') {
+    window.LOBI_FIREBASE.createRoomInFirestore(room);
+  }
   window.addLog(`Yeni oda açıldı: ${name}`);
   window.SENTINEL.logSecurityEvent('ROOM_CREATED', 'DÜŞÜK', `Oda oluşturuldu (${isPrivate ? 'özel' : 'açık'})`);
   window.closeModal();
   window.ui.activeRoomId = room.id;
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.subscribeRoomMessages === 'function') {
+    window.LOBI_FIREBASE.subscribeRoomMessages(room.id);
+  }
   window.progressQuest('q2');
   window.renderApp();
   window.showToast('🎙️ Odan açıldı!');
@@ -708,7 +714,11 @@ window.sendRoomMessage = function(roomId) {
     window.showToast('🔇 Bu odada yazılı mesajların oda sahibi tarafından susturuldu.');
     return;
   }
-  room.messages.push({ id: 'rm_' + Date.now(), author: me.name, text });
+  const msgObj = { id: 'rm_' + Date.now(), author: me.name, text };
+  room.messages.push(msgObj);
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendRoomMessageToFirestore === 'function') {
+    window.LOBI_FIREBASE.sendRoomMessageToFirestore(roomId, msgObj);
+  }
   if (input) input.value = '';
   window.renderOverlays();
   window.saveVexonaState();
@@ -1048,7 +1058,11 @@ window.sendDirectMessage = function(targetId) {
   let conv = window.state.conversations.find(c => c.userId === targetId);
   if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
   conv.request = false;
-  conv.messages.push({ from: 'me', text, time: window.nowTime() });
+  const dmObj = { id: 'dm_' + Date.now(), from: 'me', text, time: window.nowTime() };
+  conv.messages.push(dmObj);
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendDmMessageToFirestore === 'function') {
+    window.LOBI_FIREBASE.sendDmMessageToFirestore(targetId, dmObj);
+  }
   if (inp) inp.value = '';
   window.renderOverlays();
   window.saveVexonaState();
@@ -1219,6 +1233,9 @@ window.saveProfileEdit = function() {
   if (bio) me.bio = bio;
   me.statusQuote = quote;
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.saveUserProfile === 'function') {
+    window.LOBI_FIREBASE.saveUserProfile(me);
+  }
   window.addLog('Profil bilgileri güncellendi: ' + me.name);
   window.vibrateTap(14);
   window.closeModal();

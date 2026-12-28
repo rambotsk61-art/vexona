@@ -12,6 +12,8 @@
         "gender": { "type": "string", "maxLength": 16 },
         "bio": { "type": "string", "maxLength": 240 },
         "statusQuote": { "type": "string", "maxLength": 80 },
+        "avatarConfig": { "type": "object" },
+        "photoUrl": { "type": "string", "maxLength": 2048 },
         "role": { "type": "string", "maxLength": 16 },
         "lobyGold": { "type": "number" },
         "aura": { "type": "number" },
@@ -62,20 +64,82 @@
         "updatedAtMs": { "type": "number" }
       },
       "required": ["userId", "version"]
+    },
+    "ChatRoom": {
+      "title": "Chat Room",
+      "description": "Category-isolated voice/chat room synced in real time.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "roomCode": { "type": "string", "maxLength": 24 },
+        "name": { "type": "string", "maxLength": 80 },
+        "categoryId": { "type": "string", "maxLength": 32 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "maxLength": 40 },
+        "maxUsers": { "type": "number" },
+        "isPrivate": { "type": "boolean" },
+        "status": { "type": "string", "maxLength": 20 },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["name", "categoryId", "ownerId", "status"]
+    },
+    "RoomMessage": {
+      "title": "Room Message",
+      "description": "Message inside a voice/chat room mini-chat.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "roomId": { "type": "string", "maxLength": 64 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 40 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "type": { "type": "string", "maxLength": 24 },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["roomId", "senderId", "text", "createdAtMs"]
+    },
+    "DirectMessage": {
+      "title": "Direct Message",
+      "description": "Private 1:1 DM message between two participants.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "threadId": { "type": "string", "maxLength": 160 },
+        "participants": { "type": "array" },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 40 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "type": { "type": "string", "maxLength": 24 },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["threadId", "participants", "senderId", "text", "createdAtMs"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Per-user profile document; owner read/write, safe non-privileged self updates."
+      "description": "Per-user profile document; owner write (non-privileged fields only)."
     },
     "/listings/{listingId}": {
       "schema": "MarketplaceListing",
-      "description": "Marketplace classified listings; readable when active, writable only by sellerId."
+      "description": "Marketplace classified listings; active readable by signed-in users, writable by sellerId."
     },
     "/drafts/{draftId}": {
       "schema": "MarketplaceDraft",
       "description": "Private listing drafts; readable/writable strictly by userId owner."
+    },
+    "/rooms/{roomId}": {
+      "schema": "ChatRoom",
+      "description": "Voice/chat rooms; active public rooms readable by signed-in users, managed by ownerId."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": "RoomMessage",
+      "description": "Realtime mini-chat messages inside a room."
+    },
+    "/dm_threads/{threadId}/messages/{messageId}": {
+      "schema": "DirectMessage",
+      "description": "Realtime 1:1 DM messages; participant-only read/write."
     }
   }
 }

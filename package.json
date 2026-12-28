@@ -1,0 +1,13 @@
+{
+  "name": "lobiyogo-web",
+  "version": "1.0.107",
+  "private": true,
+  "description": "LOBIYOGO web application (Cloud Run + Firebase)",
+  "main": "cloudrun_server.js",
+  "scripts": {
+    "start": "node cloudrun_server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
