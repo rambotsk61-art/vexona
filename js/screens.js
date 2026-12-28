@@ -549,9 +549,9 @@ window.renderProfileScreen = function() {
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${sub === 'overview' ? 'active' : ''}" onclick="window.setProfileSubTab('overview')">Genel</button>
       <button class="pill-tab ${sub === 'blog' ? 'active' : ''}" onclick="window.setProfileSubTab('blog')">Bloğum</button>
-      <button class="pill-tab ${sub === 'avatar' ? 'active' : ''}" onclick="window.setProfileSubTab('avatar')">Avatar Atölyesi</button>
-      <button class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setProfileSubTab('gifts')">Hediyeler</button>
       <button class="pill-tab ${sub === 'visitors' ? 'active' : ''}" onclick="window.setProfileSubTab('visitors')">👀 Ziyaretçiler</button>
+      <button class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setProfileSubTab('gifts')">Hediyeler</button>
+      <button class="pill-tab ${sub === 'avatar' ? 'active' : ''}" onclick="window.setProfileSubTab('avatar')">Avatar Atölyesi</button>
       <button class="pill-tab ${sub === 'badges' ? 'active' : ''}" onclick="window.setProfileSubTab('badges')">Rozetler</button>
       <button class="pill-tab ${sub === 'wallet' ? 'active' : ''}" onclick="window.setProfileSubTab('wallet')">Cüzdan</button>
       <button class="pill-tab ${sub === 'admin' ? 'active' : ''}" onclick="window.setProfileSubTab('admin')">🛡️ Yönetici</button>
