@@ -317,7 +317,21 @@ window.confirmExitApp = function() {
 };
 
 window.openCategoryActionModal = catId => window.openModal('category_action', catId);
-window.openUserProfileModal = uid => window.openModal('user_profile', uid);
+window.openFullUserProfile = uid => {
+  if (!uid) return;
+  if (typeof window.flappyRecordProfileVisit === 'function') {
+    window.flappyRecordProfileVisit(uid);
+  }
+  window.openModal('user_profile', uid);
+};
+window.openUserProfileModal = uid => {
+  const me = typeof window.getMe === 'function' ? window.getMe() : null;
+  if (me && uid && uid !== me.id && typeof window.flappyOpenMiniUserCard === 'function') {
+    window.flappyOpenMiniUserCard(uid);
+    return;
+  }
+  window.openModal('user_profile', uid);
+};
 window.openDirectChat = uid => window.openModal('direct_chat', uid);
 window.openSendGiftModal = (giftId, roomId = '', targetUserId = '') => window.openModal('send_gift', { giftId, roomId, targetUserId });
 window.openCommentsModal = pid => window.openModal('comments', pid);

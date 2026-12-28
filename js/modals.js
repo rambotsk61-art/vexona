@@ -524,7 +524,12 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title" style="display:flex;align-items:center;gap:4px;">${window.esc(u.name)}${window.renderGenderBadge(u)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;align-items:center;gap:14px;">
-        <div class="avatar-showcase" style="width:94px;height:112px;">${window.renderAvatarSVG(u.avatarConfig || {}, 'full')}</div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;">
+          <div role="button" tabindex="0" title="Profil fotoğrafını büyük gör" onclick="window.flappyOpenProfilePhoto && window.flappyOpenProfilePhoto('${window.SENTINEL.escAttr(u.id)}')" style="cursor:pointer;border-radius:50%;">
+            ${window.renderUserAvatar(u, 64, true)}
+          </div>
+          <div style="font-size:9.5px;color:var(--text-muted);">Fotoğrafa dokun</div>
+        </div>
         <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
           <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(u.username)} • Sv.${u.level}</div>
           <button class="profile-id-pill" onclick="window.copyProfileId('${window.SENTINEL.escAttr(u.profileId || 'VX-100100')}')" title="ID'yi Kopyala">
@@ -1153,7 +1158,7 @@ window.renderActiveModal = function(modal) {
     const isVip = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(u) : false;
     body = `
       <div class="sheet-header"><div class="sheet-title">👤 Kullanıcı Kartı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div class="list-card${isVip ? ' vip-profile-card' : ''}" style="cursor:pointer;padding:14px;" onclick="window.closeAllModals();window.openUserProfile && window.openUserProfile('${window.SENTINEL.escAttr(u.id)}');">
+      <div class="list-card${isVip ? ' vip-profile-card' : ''}" style="cursor:pointer;padding:14px;" onclick="window.openFullUserProfile && window.openFullUserProfile('${window.SENTINEL.escAttr(u.id)}');">
         <div class="list-card-left">
           ${window.renderUserAvatar(u, 52, true)}
           <div>

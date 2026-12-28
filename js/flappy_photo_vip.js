@@ -259,7 +259,100 @@
     window.showToast('Profil fotoğrafın kaldırıldı.');
   };
 
-  // Sohbet odasında küçük fotoğrafa tıklama → mini kullanıcı kartı
+  window.FLAPPY_VISITOR_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 1 hafta
+
+  window.flappyFormatAgoTR = function(tsMs) {
+    const diff = Math.max(0, Date.now() - (Number(tsMs) || Date.now()));
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'Az önce';
+    if (mins < 60) return `${mins} dk önce`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} sa önce`;
+    const days = Math.floor(hours / 24);
+    return `${days} gün önce`;
+  };
+
+  window.flappyPruneVisitors = function(list) {
+    if (!Array.isArray(list)) return [];
+    const cutoff = Date.now() - window.FLAPPY_VISITOR_TTL_MS;
+    return list
+      .filter(v => v && Number(v.visitedAtMs) >= cutoff)
+      .sort((a, b) => Number(b.visitedAtMs) - Number(a.visitedAtMs));
+  };
+
+  window.flappyRecordProfileVisit = function(targetUserId) {
+    const me = typeof window.getMe === 'function' ? window.getMe() : null;
+    if (!me || !targetUserId || targetUserId === me.id) return;
+    const target = (window.state?.users || []).find(u => u.id === targetUserId);
+    if (!target) return;
+    const now = Date.now();
+    const list = window.flappyPruneVisitors(target.profileVisitors);
+    const filtered = list.filter(v => v.visitorId !== me.id);
+    filtered.unshift({
+      visitorId: me.id,
+      visitorName: me.name || 'Kullanıcı',
+      visitedAtMs: now,
+    });
+    target.profileVisitors = filtered;
+
+    // Ziyaret edilen kullanıcı için bildirim kaydı
+    if (window.state) {
+      window.state.notifications = Array.isArray(window.state.notifications) ? window.state.notifications : [];
+      window.state.notifications.unshift({
+        id: 'vis_' + now + '_' + Math.random().toString(36).slice(2, 5),
+        type: 'profile_visit',
+        recipientId: target.id,
+        senderId: me.id,
+        text: `${me.name} profilini ziyaret etti.`,
+        ts: new Date(now).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+        read: false,
+      });
+    }
+    window.saveState?.();
+    if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  };
+
+  window.flappyGetMyVisitors = function() {
+    const me = typeof window.getMe === 'function' ? window.getMe() : null;
+    if (!me) return [];
+    const pruned = window.flappyPruneVisitors(me.profileVisitors);
+    if (Array.isArray(me.profileVisitors) && pruned.length !== me.profileVisitors.length) {
+      me.profileVisitors = pruned;
+      window.saveState?.();
+    } else {
+      me.profileVisitors = pruned;
+    }
+    return pruned;
+  };
+
+  window.flappyShowBottomVipNotice = function() {
+    const old = document.getElementById('flappy-vip-bottom-notice');
+    if (old) old.remove();
+    if (typeof document === 'undefined' || !document.body) {
+      if (typeof window.showToast === 'function') window.showToast('🔒 Sadece VIP üyeler büyük profil fotoğrafını görebilir.');
+      return;
+    }
+    const bar = document.createElement('div');
+    bar.id = 'flappy-vip-bottom-notice';
+    bar.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:99999;background:rgba(15,23,42,0.96);border:1px solid rgba(251,191,36,0.55);color:#fef3c7;border-radius:14px;padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 12px 32px rgba(0,0,0,0.55);font-size:12.5px;font-weight:700;';
+    bar.innerHTML = '<span>🔒 Sadece VIP üyeler</span><button type="button" style="background:linear-gradient(135deg,#f59e0b,#eab308);color:#111827;border:none;border-radius:9px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">VIP Ol</button>';
+    const btn = bar.querySelector('button');
+    if (btn) {
+      btn.onclick = () => {
+        bar.remove();
+        window.closeAllModals?.();
+        if (window.state) {
+          window.state.activeTab = 'store';
+          window.state.storeTab = 'vip';
+          window.renderApp?.();
+        }
+      };
+    }
+    document.body.appendChild(bar);
+    setTimeout(() => { if (bar.parentNode) bar.remove(); }, 3800);
+  };
+
+  // Sohbet odasında veya herhangi bir yerde kullanıcıya tıklama → önce küçük kullanıcı kartı
   window.flappyOpenMiniUserCard = function(userId) {
     window.ui = window.ui || {};
     window.ui.flappyTargetUserId = userId;
@@ -273,13 +366,13 @@
     window.ui = window.ui || {};
     window.ui.flappyTargetUserId = target ? target.id : userId;
 
-    // Kendi fotoğrafı veya aktif VIP ise aç
+    // Kendi fotoğrafı veya aktif VIP ise büyük ekran aç
     if (window.flappyIsUserVipActive(me) || (target && target.id === me.id)) {
       window.openModal('flappy_profile_photo_full');
       return;
     }
-    // Normal kullanıcı veya süresi dolmuş VIP → KESİN engel!
-    window.openModal('flappy_vip_gate');
+    // Normal kullanıcı veya süresi dolmuş VIP → altta "Sadece VIP üyeler" bildirimi!
+    window.flappyShowBottomVipNotice();
   };
 
   // Gerçek ödeme sağlayıcısı olmadan sahte ödeme YAPILMAZ!

@@ -551,6 +551,7 @@ window.renderProfileScreen = function() {
       <button class="pill-tab ${sub === 'blog' ? 'active' : ''}" onclick="window.setProfileSubTab('blog')">Bloğum</button>
       <button class="pill-tab ${sub === 'avatar' ? 'active' : ''}" onclick="window.setProfileSubTab('avatar')">Avatar Atölyesi</button>
       <button class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setProfileSubTab('gifts')">Hediyeler</button>
+      <button class="pill-tab ${sub === 'visitors' ? 'active' : ''}" onclick="window.setProfileSubTab('visitors')">👀 Ziyaretçiler</button>
       <button class="pill-tab ${sub === 'badges' ? 'active' : ''}" onclick="window.setProfileSubTab('badges')">Rozetler</button>
       <button class="pill-tab ${sub === 'wallet' ? 'active' : ''}" onclick="window.setProfileSubTab('wallet')">Cüzdan</button>
       <button class="pill-tab ${sub === 'admin' ? 'active' : ''}" onclick="window.setProfileSubTab('admin')">🛡️ Yönetici</button>
@@ -558,6 +559,35 @@ window.renderProfileScreen = function() {
 
     ${sub === 'blog' ? window.renderMyBlogTab(me) :
       sub === 'avatar' ? window.renderAvatarEditor(me) :
+      sub === 'visitors' ? (() => {
+        const visitors = typeof window.flappyGetMyVisitors === 'function' ? window.flappyGetMyVisitors() : [];
+        return `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="font-size:13px;font-weight:800;color:#fff;">👀 Beni Kim Ziyaret Etti (${visitors.length})</div>
+            <span style="font-size:10px;color:var(--text-muted);">1 hafta sonra silinir</span>
+          </div>
+          ${visitors.length ? visitors.map(v => {
+            const vu = (window.state.users || []).find(x => x.id === v.visitorId) || { id: v.visitorId, name: v.visitorName || 'Kullanıcı' };
+            const ago = typeof window.flappyFormatAgoTR === 'function' ? window.flappyFormatAgoTR(v.visitedAtMs) : '';
+            const daysLeft = Math.max(1, Math.ceil(((Number(v.visitedAtMs) + 7 * 86400000) - Date.now()) / 86400000));
+            return `
+            <div class="list-card" style="cursor:pointer;padding:9px 11px;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(vu.id)}')">
+              <div class="list-card-left">
+                ${window.renderUserAvatar(vu, 40, true)}
+                <div>
+                  <div class="list-card-title" style="font-size:12.5px;">${window.esc(vu.name || v.visitorName || 'Kullanıcı')}</div>
+                  <div class="list-card-sub" style="font-size:10.5px;">${window.esc(ago)} • ${daysLeft} gün kaldı</div>
+                </div>
+              </div>
+              <span style="font-size:11px;color:var(--accent-cyan);font-weight:700;">Profil →</span>
+            </div>`;
+          }).join('') : `
+            <div class="list-card" style="padding:14px;justify-content:center;">
+              <span style="font-size:12px;color:var(--text-secondary);">Son 1 hafta içinde profilini ziyaret eden olmadı.</span>
+            </div>`}
+        </div>`;
+      })() :
       sub === 'gifts' ? `
         <div class="grid-3">
           ${giftEntries.map(([gid, count]) => {
