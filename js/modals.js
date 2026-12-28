@@ -105,7 +105,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
 
     <div style="position:relative;z-index:2;padding:6px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5f5;">
       <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📜 ${window.esc(room.rules)}</span>
-      ${room.roomCode ? `<button type="button" onclick="window.copyRoomCode('${window.esc(room.roomCode)}')" title="Oda ID Kopyala" style="flex-shrink:0;display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;background:rgba(34,211,238,0.16);border:1px solid rgba(34,211,238,0.45);color:#67e8f9;font-size:10.5px;font-weight:800;letter-spacing:0.03em;cursor:pointer;">ODA ID: ${window.esc(room.roomCode)} <span>📋</span></button>` : ''}
+      ${room.roomCode ? `<button type="button" onclick="window.copyRoomCode('${window.esc(room.roomCode)}')" title="Oda ID Kopyala" style="flex-shrink:0;display:inline-flex;align-items:center;gap:2px;padding:1.5px 5px;border-radius:99px;background:rgba(34,211,238,0.16);border:1px solid rgba(34,211,238,0.45);color:#67e8f9;font-size:6.5px;font-weight:800;letter-spacing:0.02em;line-height:1.2;cursor:pointer;">ID: ${window.esc(room.roomCode)} <span>📋</span></button>` : ''}
     </div>
 
     <!-- Circular Seats Stage -->
@@ -164,7 +164,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
       <div class="room-chat-area" id="room-chat-scroll">
         ${room.messages.map(m => {
           if (m.type === 'system') return `<div class="chat-bubble system">${window.esc(m.text)}</div>`;
-          if (m.type === 'gift') return `<div class="chat-bubble gift">🎁 <b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
+          if (m.type === 'gift') return `<div class="chat-bubble system">🎁 <b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
           return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author)}</span>${window.esc(m.text)}</div>`;
         }).join('')}
       </div>

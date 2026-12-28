@@ -988,9 +988,6 @@ window.rollRoomDice = function(roomId) {
   window.ui.emojiPickerOpen = false;
   window.vibrateTap?.(16);
 
-  // Add result to room mini chat
-  room.messages.push({ id: 'dice_' + Date.now(), type: 'system', text: `🎲 ${me.name} zar attı: ${finalFace} ${finalVal}` });
-  window.saveVexonaState();
   window.renderOverlays();
 
   const animateBadge = (badgeEl, onDone) => {
