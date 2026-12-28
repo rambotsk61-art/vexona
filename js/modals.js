@@ -150,7 +150,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
         <div class="audience-list">
           ${uniqueAud.map(uid => {
             const au = window.getUser(uid);
-            return `<button class="audience-item" onclick="window.openUserProfileModal('${au.id}')" title="${window.esc(au.name)}">
+            return `<button class="audience-item" onclick="window.openFullUserProfile('${au.id}')" title="${window.esc(au.name)}">
               ${window.renderUserAvatar(au, 24, false)}
               <span>${window.esc(au.name)}</span>
             </button>`;

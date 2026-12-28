@@ -203,15 +203,33 @@ window.confirmGiftWorldSend = function() {
     });
   }
   const targetRoomId = cfg.roomId || window.ui.activeRoomId || '';
-  if (targetRoomId) {
-    const r = (window.state.rooms || []).find(x => x.id === targetRoomId);
-    if (r) r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: me.name, text: `${target.name} kişisine ${gift.icon} ${gift.name}${qty > 1 ? ` ×${qty}` : ''} gönderdi!` });
-  }
   window.vibrateTap?.(18);
-  window.closeModal();
+  if (targetRoomId) {
+    window.closeAllModals();
+  } else {
+    window.closeModal();
+  }
   window.renderApp();
-  if (targetRoomId && window.triggerGiftAnim) {
-    window.triggerGiftAnim({ ...gift, name: qty > 1 ? `${gift.name} ×${qty}` : gift.name }, me.name, target.name);
+  window.renderOverlays();
+  if (targetRoomId) {
+    if (typeof window.showToast === 'function') {
+      window.showToast(`🎁 ${gift.name} gönderildi! 3 saniye içinde odada görünecek...`);
+    }
+    const senderName = me.name;
+    const targetName = target.name;
+    setTimeout(() => {
+      const r = (window.state.rooms || []).find(x => x.id === targetRoomId);
+      if (r) {
+        r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: senderName, text: `${targetName} kişisine ${gift.icon} ${gift.name}${qty > 1 ? ` ×${qty}` : ''} gönderdi!` });
+        if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+      }
+      window.renderOverlays();
+      if (window.triggerGiftAnim) {
+        window.triggerGiftAnim({ ...gift, name: qty > 1 ? `${gift.name} ×${qty}` : gift.name }, senderName, targetName);
+      } else {
+        window.playGiftWorldAnimation(gift, qty, targetName);
+      }
+    }, 3000);
   } else {
     window.playGiftWorldAnimation(gift, qty, target.name);
   }

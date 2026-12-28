@@ -798,7 +798,7 @@ window.clickSeat = function(roomId, idx) {
   } else if (isModOrOwner) {
     window.openModal('seat_actions', { roomId, seatIdx: idx });
   } else {
-    window.openUserProfileModal(seat.userId);
+    window.openFullUserProfile(seat.userId);
   }
 };
 
@@ -1014,17 +1014,36 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   window.vibrateTap(22);
 
   const effectiveRoomId = roomId || (!fromDm ? (window.ui.activeRoomId || '') : '');
-  if (effectiveRoomId) {
-    const r = window.state.rooms.find(x => x.id === effectiveRoomId);
-    if (r) r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: me.name, text: `${target.name} kişisine ${gift.icon} ${gift.name} gönderdi!` });
-  }
   if (fromDm) {
     window.ui.dmGiftOpen = false;
+  } else if (effectiveRoomId) {
+    window.closeAllModals();
   } else {
     window.closeModal();
   }
   window.renderApp();
-  window.triggerGiftAnim(gift, me.name, target.name);
+  window.renderOverlays();
+
+  if (effectiveRoomId) {
+    if (typeof window.showToast === 'function') {
+      window.showToast(`🎁 ${gift.name} gönderildi! 3 saniye içinde odada görünecek...`);
+    }
+    const senderName = me.name;
+    const targetName = target.name;
+    setTimeout(() => {
+      const r = (window.state.rooms || []).find(x => x.id === effectiveRoomId);
+      if (r) {
+        r.messages.push({ id: 'gf_' + Date.now(), type: 'gift', author: senderName, text: `${targetName} kişisine ${gift.icon} ${gift.name} gönderdi!` });
+        if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+      }
+      window.renderOverlays();
+      if (typeof window.triggerGiftAnim === 'function') {
+        window.triggerGiftAnim(gift, senderName, targetName);
+      }
+    }, 3000);
+  } else {
+    window.triggerGiftAnim(gift, me.name, target.name);
+  }
 };
 
 window.toggleRoomSpeaker = function() {
