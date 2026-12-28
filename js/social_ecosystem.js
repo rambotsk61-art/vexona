@@ -431,6 +431,22 @@ window.submitEcoPost = function() {
   };
 
   window.state.posts.unshift(post);
+
+  // Permanently archive into Bloğum with creation date (never auto-deleted)
+  me.blogPosts = Array.isArray(me.blogPosts) ? me.blogPosts : [];
+  const permanentDate = typeof window.formatPermanentDateTR === 'function'
+    ? window.formatPermanentDateTR(now)
+    : new Date(now).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  me.blogPosts.unshift({
+    id: 'bp_' + now,
+    postId: post.id,
+    text: finalText,
+    photoUrl: '',
+    date: permanentDate,
+    createdAtMs: now,
+    permanent: true,
+  });
+
   window.ui.ecoDraft = null;
   window.ui.showPhotoPackBox = false;
   if (typeof window.progressQuest === 'function') window.progressQuest('q5');
@@ -441,61 +457,62 @@ window.submitEcoPost = function() {
   window.showToast('✅ Paylaşıldı!');
 };
 
-/* ─── 30-Day Per-Photo Expiry (Text Posts Stay!) & Active Posters Strip ─── */
+window.FEED_POST_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 1 hafta (Akış)
+
+window.formatPermanentDateTR = function(tsMs = Date.now()) {
+  const d = new Date(Number(tsMs) || Date.now());
+  try {
+    const dayMonthYear = d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+    const time = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    return `${dayMonthYear} • ${time}`;
+  } catch (_) {
+    return d.toISOString().slice(0, 16).replace('T', ' ');
+  }
+};
+
+/* ─── 1-Week Feed Expiry (Bloğum Keeps Posts Permanently With Date!) ─── */
 window.pruneExpiredPosts = function(nowMs = Date.now()) {
   if (!window.state || !Array.isArray(window.state.posts)) return 0;
-  const ttl = window.PHOTO_TTL_MS || (30 * 24 * 60 * 60 * 1000);
-  let removedPhotos = 0;
+  const feedTtl = window.FEED_POST_TTL_MS || (7 * 24 * 60 * 60 * 1000);
+  let removedFromFeed = 0;
   let mutated = false;
+
+  const ensureArchivedToBlog = (p, createdBase) => {
+    if (!p || !p.userId || !String(p.text || '').trim()) return;
+    const owner = (window.state.users || []).find(u => u.id === p.userId);
+    if (!owner) return;
+    owner.blogPosts = Array.isArray(owner.blogPosts) ? owner.blogPosts : [];
+    const exists = owner.blogPosts.some(bp => bp && (bp.postId === p.id || (bp.text === p.text && bp.createdAtMs === createdBase)));
+    if (!exists) {
+      owner.blogPosts.unshift({
+        id: 'bp_' + (p.id || createdBase),
+        postId: p.id,
+        text: p.text,
+        photoUrl: '',
+        date: window.formatPermanentDateTR(createdBase),
+        createdAtMs: createdBase,
+        permanent: true,
+      });
+    }
+  };
 
   window.state.posts = window.state.posts.filter((p) => {
     if (!p || typeof p !== 'object') { mutated = true; return false; }
 
-    // Normalize per-photo array if legacy post only had img/images
-    if (!Array.isArray(p.photos)) {
-      const createdBase = Number.isFinite(Number(p.createdAtMs)) && Number(p.createdAtMs) > 0
-        ? Number(p.createdAtMs)
-        : (() => {
-            const m = typeof p.id === 'string' ? p.id.match(/^p_(\d{10,})$/) : null;
-            return m ? Number(m[1]) : nowMs;
-          })();
-      const rawImgs = Array.isArray(p.images) && p.images.length
-        ? p.images
-        : (p.img ? [p.img] : []);
-      if (rawImgs.length > 0) {
-        p.photos = rawImgs.map((url, idx) => ({
-          id: `ph_${p.id}_${idx}`,
-          url,
-          publishedAtMs: createdBase,
-          expiresAtMs: createdBase + ttl,
-        }));
-        mutated = true;
-      } else {
-        p.photos = [];
-      }
-      p.createdAtMs = createdBase;
-    }
+    const createdBase = Number.isFinite(Number(p.createdAtMs)) && Number(p.createdAtMs) > 0
+      ? Number(p.createdAtMs)
+      : (() => {
+          const m = typeof p.id === 'string' ? p.id.match(/^p_(\d{10,})$/) : null;
+          return m ? Number(m[1]) : nowMs;
+        })();
+    p.createdAtMs = createdBase;
 
-    if (p.photos.length > 0) {
-      const before = p.photos.length;
-      p.photos = p.photos.filter((ph) => {
-        const exp = Number(ph.expiresAtMs);
-        if (Number.isFinite(exp) && exp <= nowMs) {
-          removedPhotos += 1;
-          mutated = true;
-          return false;
-        }
-        return true;
-      });
-      if (p.photos.length !== before) {
-        p.images = p.photos.map(ph => ph.url);
-        p.img = p.images[0] || '';
-      }
-    }
+    // Ensure every post has a permanent copy inside author's Bloğum
+    ensureArchivedToBlog(p, createdBase);
 
-    // Text posts ALWAYS remain! Remove only photo-only posts whose photos all expired
-    const hasText = Boolean(String(p.text || '').trim());
-    if (!hasText && p.photos.length === 0) {
+    // Expire post from Akış (Feed) after 1 week; Bloğum copy remains permanently!
+    if (nowMs - createdBase >= feedTtl) {
+      removedFromFeed += 1;
       mutated = true;
       return false;
     }
@@ -506,7 +523,7 @@ window.pruneExpiredPosts = function(nowMs = Date.now()) {
     if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
     else if (typeof window.saveState === 'function') window.saveState();
   }
-  return removedPhotos;
+  return removedFromFeed;
 };
 
 window.getActivePostAuthors = function(nowMs = Date.now()) {

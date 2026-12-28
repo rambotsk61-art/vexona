@@ -699,22 +699,23 @@ window.renderMyBlogTab = function(me) {
       <div class="section-title" style="font-size:14px;">📝 Bloğum</div>
       <span class="badge-pill cyan">${posts.length} Kayıt</span>
     </div>
-    <p style="font-size:11.5px;color:var(--text-secondary);margin:0;">LobyGo metin tabanlıdır. Yazı paylaşımları tamamen ücretsizdir; fotoğraf ve video yükleme kapalıdır.</p>
+    <p style="font-size:11.5px;color:var(--text-secondary);margin:0;">Paylaşımların Akış’ta <b>1 hafta</b> durur; <b>Bloğum</b> bölümünde tarihleriyle kalıcı olarak saklanır.</p>
     <button class="btn-primary" style="width:100%;padding:9px;font-size:12px;" onclick="window.openEcoNewPost()">+ Paylaş</button>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
     ${posts.length ? posts.map(bp => {
       const safeImg = (typeof bp.photoUrl === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(bp.photoUrl)) ? bp.photoUrl : '';
+      const dateTxt = bp.date || (bp.createdAtMs && typeof window.formatPermanentDateTR === 'function' ? window.formatPermanentDateTR(bp.createdAtMs) : '');
       return `
       <article class="blog-card">
         <div class="blog-card-head">
-          <span class="blog-date-pill">📅 ${window.esc(bp.date || '')}</span>
+          <span class="blog-date-pill">📅 ${window.esc(dateTxt || 'Tarih yok')}</span>
           <button style="font-size:12px;color:var(--accent-rose);" onclick="window.deleteBlogPost('${window.SENTINEL.escAttr(bp.id)}')" title="Sil">🗑️</button>
         </div>
         ${bp.text ? `<p class="post-text" style="margin:0;">${window.esc(bp.text)}</p>` : ''}
         ${safeImg ? `<img class="blog-img" src="${safeImg}" alt="Blog fotoğrafı" loading="lazy" />` : ''}
       </article>`;
-    }).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz blog kaydın yok. İlk fotoğrafını veya notunu yukarıdan paylaş!</span></div>`}
+    }).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz blog kaydın yok. Yaptığın paylaşımlar burada tarihiyle kalıcı olarak görünecek.</span></div>`}
   </div>`;
 };
 
