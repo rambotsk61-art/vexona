@@ -712,35 +712,10 @@ window.mktCloseCreateModal = function() {
 };
 
 window.mktHandlePhotoFiles = function(input) {
-  const d = _mktUi().draft;
-  if (!d || !input || !input.files) return;
-  const files = Array.from(input.files);
-  const remain = 10 - d.photos.length;
-  if (remain <= 0) { window.showToast('En fazla 10 fotoğraf ekleyebilirsiniz.'); input.value = ''; return; }
-  const existingSrcs = new Set(window.mktGetDraftPhotoSrcs(d));
-  files.slice(0, remain).forEach(file => {
-    if (!String(file.type || '').startsWith('image/')) {
-      window.showToast('Yalnızca fotoğraf dosyası yükleyebilirsiniz.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const dataUrl = String(ev.target.result || '');
-      if (!_mktSafeImg(dataUrl)) return;
-      if (existingSrcs.has(dataUrl)) {
-        window.showToast('Aynı fotoğraf zaten eklendi.');
-        return;
-      }
-      if (d.photos.length < 10) {
-        existingSrcs.add(dataUrl);
-        d.photos.push({ src: dataUrl, uploadState: 'uploaded' });
-        window.mktFlushDraftSave('photo_add');
-        if (typeof window.renderOverlays === 'function') window.renderOverlays();
-      }
-    };
-    reader.readAsDataURL(file);
-  });
-  input.value = '';
+  if (input) input.value = '';
+  if (typeof window.showToast === 'function') {
+    window.showToast('⛔ LobyGo metin tabanlıdır; fotoğraf/video yüklenemez.');
+  }
 };
 
 window.mktMovePhoto = function(idx, delta) {
@@ -1001,16 +976,8 @@ window.renderMktCreateModal = function() {
     </div>
     ${d.step === 1 ? `
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="font-size:12px;color:var(--text-secondary);">En fazla <b>10 fotoğraf</b> ekleyebilirsiniz. İlk fotoğraf otomatik kapaktır. <i>Video desteklenmez.</i></div>
-        <div class="grid-2" style="gap:8px;">
-          <label class="btn-primary" style="text-align:center;cursor:pointer;padding:10px;font-size:12px;">
-            🖼️ Galeriden Seç (${d.photos.length}/10)
-            <input type="file" accept="image/*" multiple style="display:none;" onchange="window.mktHandlePhotoFiles(this)" />
-          </label>
-          <label class="btn-secondary" style="text-align:center;cursor:pointer;padding:10px;font-size:12px;">
-            📷 Kamera
-            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window.mktHandlePhotoFiles(this)" />
-          </label>
+        <div style="font-size:12px;color:var(--text-secondary);padding:10px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid var(--border-subtle);">
+          📝 LobyGo metin tabanlıdır; ilanlarda fotoğraf veya video yüklenemez. Hesap detaylarını metin olarak açıklayabilirsiniz.
         </div>
         ${d.photos.length ? `
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">

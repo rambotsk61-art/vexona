@@ -88,32 +88,18 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (urlPath === '/api/v1/video' || urlPath.startsWith('/api/v1/video/')) {
-      sendJson(res, 403, { ok: false, error: 'video_disabled', message: 'Video yükleme ve paylaşımı tamamen kapalıdır.' });
+    if (
+      urlPath === '/api/v1/video' || urlPath.startsWith('/api/v1/video/') ||
+      urlPath === '/api/v1/media' || urlPath.startsWith('/api/v1/media/') ||
+      urlPath === '/api/v1/upload' || urlPath.startsWith('/api/v1/upload/') ||
+      urlPath === '/api/v1/dm/photos' || urlPath.startsWith('/api/v1/dm/photos/')
+    ) {
+      sendJson(res, 403, {
+        ok: false,
+        error: 'media_disabled',
+        message: 'LobyGo metin tabanlıdır; fotoğraf ve video yükleme/paylaşma tamamen kapalıdır.',
+      });
       return;
-    }
-
-    if (req.method === 'POST' && (urlPath === '/api/v1/dm/photos' || urlPath === '/api/v1/media/validate')) {
-      try {
-        const body = await readJson(req);
-        const mime = String(body.mime || '').toLowerCase();
-        const filename = String(body.filename || '').toLowerCase();
-        const url = String(body.url || body.dataUrl || '');
-        if (mime.startsWith('video/') || VIDEO_EXT_RE.test(filename) || VIDEO_EXT_RE.test(url) || url.startsWith('data:video/')) {
-          sendJson(res, 400, { ok: false, error: 'video_blocked', message: 'Video dosyaları kesinlikle kabul edilmez.' });
-          return;
-        }
-        // Note: Full Firebase Admin SDK ID token + OTP verification runs on Cloud Functions / Blaze deployment.
-        sendJson(res, 503, {
-          ok: false,
-          error: 'firebase_functions_not_deployed',
-          message: 'Canlı doğrulama için Cloud Functions + Secret Manager kurulumu tamamlanmalıdır.',
-        });
-        return;
-      } catch (err) {
-        sendJson(res, 400, { ok: false, error: err.message || 'bad_request' });
-        return;
-      }
     }
 
     sendJson(res, 404, { ok: false, error: 'not_found' });

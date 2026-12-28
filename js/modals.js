@@ -509,34 +509,7 @@ window.renderActiveModal = function(modal) {
         </div>
       ` : ''}
 
-      ${window.ui.dmPhotoDraft && window.ui.dmPhotoDraft.targetId === u.id && window.ui.dmPhotoDraft.images.length ? `
-        <div class="dm-fs-drawer" style="display:flex;flex-direction:column;gap:8px;">
-          <div class="dm-fs-drawer-head">
-            <span>📷 Fotoğraf Gönder (${window.ui.dmPhotoDraft.images.length} adet • <b>${window.ui.dmPhotoDraft.images.length * 100} Loby Gold</b>)</span>
-            <button class="icon-btn" style="width:26px;height:26px;font-size:12px;" onclick="window.ui.dmPhotoDraft=null;window.renderOverlays()">✕</button>
-          </div>
-          <div style="display:flex;gap:6px;overflow-x:auto;">
-            ${window.ui.dmPhotoDraft.images.map((src, i) => `
-              <div style="position:relative;flex:0 0 64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--border-subtle);">
-                <img src="${src}" style="width:100%;height:100%;object-fit:cover;" alt="DM önizleme" />
-                <button onclick="window.removeDmDraftPhoto(${i})" style="position:absolute;top:2px;right:2px;background:rgba(244,63,94,0.92);color:#fff;border:none;border-radius:4px;font-size:10px;padding:0 4px;">×</button>
-              </div>
-            `).join('')}
-          </div>
-          <div class="grid-2" style="gap:6px;">
-            <button class="pill-tab ${window.ui.dmPhotoDraft.viewMode === 'once' ? 'active' : ''}" style="font-size:11px;padding:6px;" onclick="window.setDmPhotoViewMode('once')">1️⃣ Bir Kerelik Görüntüleme</button>
-            <button class="pill-tab ${window.ui.dmPhotoDraft.viewMode === 'permanent' ? 'active' : ''}" style="font-size:11px;padding:6px;" onclick="window.setDmPhotoViewMode('permanent')">♾️ Süresiz Görüntüleme</button>
-          </div>
-          <div style="font-size:10.5px;color:var(--text-secondary);">Her fotoğraf <b>100 Loby Gold</b>. Video gönderimi kapalıdır. ${window.ui.dmPhotoDraft.viewMode === 'once' ? 'Bir kerelik fotoğraflar açıldıktan sonra tekrar açılamaz.' : 'Süresiz fotoğraflar silinene kadar sohbet içinde kalır.'}</div>
-          <button class="btn-gold" style="width:100%;padding:9px;font-size:12px;" onclick="window.sendDmPhotosUI('${u.id}')">📤 Gönder (-${window.ui.dmPhotoDraft.images.length * 100} Loby Gold)</button>
-        </div>
-      ` : ''}
-
       <div class="dm-fs-composer">
-        <label class="icon-btn" title="Fotoğraf Gönder (100 Loby Gold / foto • Video yok)" style="cursor:pointer;">
-          📷
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="display:none;" onchange="window.handleDmPhotoPick('${u.id}', this)" />
-        </label>
         <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo)">🎙️</button>
         <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
         <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
@@ -699,19 +672,9 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="field"><label>Açıklama</label><textarea id="ex-desc" rows="2" placeholder="Hesap içeriği ve iletişim notu...">${window.esc(window.ui.exDraftDesc || '')}</textarea></div>
       <div class="field">
-        <label>Oyun Hesabı Fotoğrafları (${draftImgs.length}/4)</label>
-        <div class="ex-draft-grid">
-          ${draftImgs.map((src, i) => `
-            <div class="ex-draft-thumb">
-              <img src="${src}" alt="Fotoğraf ${i + 1}" />
-              <button class="icon-btn ex-draft-rm" onclick="window.removeExchangeDraftPhoto(${i})" aria-label="Fotoğrafı kaldır">✕</button>
-            </div>`).join('')}
-          ${draftImgs.length < 4 ? `
-            <label class="ex-draft-add">
-              <span style="font-size:20px;">📷</span>
-              <span>Fotoğraf Ekle</span>
-              <input type="file" hidden accept="image/*" onchange="window.handleExchangePhotoPick(this.files[0]);this.value=''" />
-            </label>` : ''}
+        <label>Oyun Hesabı Detayı (Yalnızca Metin)</label>
+        <div style="font-size:11.5px;color:var(--text-secondary);padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+          LobyGo metin tabanlıdır; ilanlarda fotoğraf veya video paylaşılamaz.
         </div>
       </div>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.submitExchangeListing()">İlanı Panoya Ekle</button>
@@ -746,7 +709,7 @@ window.renderActiveModal = function(modal) {
       </div>
       <button class="btn-secondary" style="width:100%;font-size:11.5px;border-color:rgba(244,63,94,0.4);color:#fecdd3;" onclick="window.openSafetyFeedback()">🚨 Güvenlik / CSAE Endişesi Bildir</button>
       <div class="list-card"><div><div class="list-card-title">Çocuk & Hassas Kullanıcı Koruması</div><div class="list-card-sub">Varsayılan sıkı gizlilik ve mesaj filtresi</div></div><button class="${sec.minorProtection ? 'badge-pill cyan' : 'badge-pill'}" onclick="window.toggleMinorProtection()">${sec.minorProtection ? 'Açık' : 'Kapalı'}</button></div>
-      <div class="list-card"><div><div class="list-card-title">Dosya İmza Kontrolü Testi</div><div class="list-card-sub">PNG / JPEG / GIF / WebP magic-byte doğrulama</div></div><label class="btn-secondary" style="padding:5px 9px;font-size:11px;cursor:pointer;">Test Et<input type="file" hidden accept="image/*" onchange="window.testMediaFile(this.files[0])" /></label></div>
+      <div class="list-card"><div><div class="list-card-title">Dosya / Medya Yükleme Politikası</div><div class="list-card-sub">LobyGo tamamen metin tabanlıdır; fotoğraf/video yükleme kapalıdır</div></div><span class="badge-pill emerald">Kapalı</span></div>
 
       <div class="field">
         <label>Güvenli Bağlantı Kontrolü (<code>https://</code> / Oltalama Engel)</label>
@@ -1017,14 +980,11 @@ window.renderActiveModal = function(modal) {
           <div class="list-card-left">
             ${window.renderUserAvatar(me, 48, true)}
             <div>
-              <div class="list-card-title" style="font-size:12.5px;">Profil Fotoğrafı</div>
-              <div class="list-card-sub">Telefon galerinden seç • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
+              <div class="list-card-title" style="font-size:12.5px;">Profil Simgesi</div>
+              <div class="list-card-sub">Fotoğraf yükleme kapalı • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
             </div>
           </div>
-          <div style="display:flex;gap:6px;">
-            <label class="btn-primary" style="padding:5px 9px;font-size:11px;cursor:pointer;white-space:nowrap;">📷 Seç<input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" /></label>
-            ${me.photoUrl ? `<button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.removeProfilePhoto()">Avatar</button>` : ''}
-          </div>
+          <span class="badge-pill emerald">Metin Tabanlı</span>
         </div>
         <div class="field">
           <label style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><span>Görünen Ad</span>${nameHint}</label>

@@ -479,14 +479,9 @@ window.renderProfileScreen = function() {
         <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
           <div style="display:flex;align-items:center;gap:10px;">
             <div style="position:relative;flex-shrink:0;">
-              <button type="button" onclick="window.openModal('avatar_preview')" title="Profil fotoğrafını büyüt"
-                style="border:none;background:none;padding:0;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+              <div style="border-radius:50%;display:flex;align-items:center;justify-content:center;">
                 ${window.renderUserAvatar(me, 54, true)}
-              </button>
-              <label class="av-cam-badge" title="Galeriden profil fotoğrafı seç" style="cursor:pointer;">
-                📷
-                <input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" />
-              </label>
+              </div>
             </div>
             <div style="min-width:0;">
               <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
@@ -637,7 +632,7 @@ window.renderMyBlogTab = function(me) {
       <div class="section-title" style="font-size:14px;">📝 Bloğum</div>
       <span class="badge-pill cyan">${posts.length} Kayıt</span>
     </div>
-    <p style="font-size:11.5px;color:var(--text-secondary);margin:0;">Yazı paylaşımları tamamen ücretsizdir. Fotoğraflı paylaşım için <b>50,00 ₺</b> karşılığında süresiz <b>5 fotoğraf hakkı</b> alabilirsin.</p>
+    <p style="font-size:11.5px;color:var(--text-secondary);margin:0;">LobyGo metin tabanlıdır. Yazı paylaşımları tamamen ücretsizdir; fotoğraf ve video yükleme kapalıdır.</p>
     <button class="btn-primary" style="width:100%;padding:9px;font-size:12px;" onclick="window.openEcoNewPost()">+ Paylaş</button>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">

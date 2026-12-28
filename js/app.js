@@ -1060,93 +1060,35 @@ window.sendDirectMessage = function(targetId) {
   window.saveVexonaState();
 };
 
-/* Paid DM Photos (100 Loby Gold / photo • No Video • Once vs Permanent) */
-window.DM_PHOTO_GOLD_COST = 100;
-
-window.handleDmPhotoPick = function(targetId, input) {
-  const files = [...(input?.files || [])];
-  if (!files.length) return;
-  const draft = (window.ui.dmPhotoDraft && window.ui.dmPhotoDraft.targetId === targetId)
-    ? window.ui.dmPhotoDraft
-    : { targetId, images: [], viewMode: 'once' };
-  for (const f of files) {
-    const type = String(f.type || '').toLowerCase();
-    const name = String(f.name || '').toLowerCase();
-    if (type.startsWith('video/') || /\.(mp4|mov|avi|webm|mkv|m4v|3gp|wmv|flv)$/i.test(name) || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(type)) {
-      window.showToast('⛔ Video gönderimi tamamen kapalıdır. Yalnızca fotoğraf (JPG/PNG/WebP/GIF) seçebilirsin.');
-      continue;
+/* Global Media Block: LobyGo is strictly text-only — block clipboard paste & drag/drop of any file/image/video */
+if (typeof document !== 'undefined' && !window._lobygoMediaGuardBound) {
+  window._lobygoMediaGuardBound = true;
+  document.addEventListener('paste', (ev) => {
+    const dt = ev.clipboardData;
+    if (!dt) return;
+    if (dt.files && dt.files.length > 0) {
+      ev.preventDefault();
+      if (typeof window.showToast === 'function') window.showToast('⛔ LobyGo metin tabanlıdır; fotoğraf, video veya dosya yapıştırılamaz.');
+      return;
     }
-    if (f.size > 1.5 * 1024 * 1024) {
-      window.showToast('⚠️ Fotoğraf en fazla 1,5 MB olabilir.');
-      continue;
+    const items = [...(dt.items || [])];
+    if (items.some(it => it.kind === 'file' || /^image\/|^video\//i.test(it.type || ''))) {
+      ev.preventDefault();
+      if (typeof window.showToast === 'function') window.showToast('⛔ LobyGo metin tabanlıdır; görsel veya video yapıştırılamaz.');
     }
-    if (draft.images.length >= 5) {
-      window.showToast('⚠️ Tek mesajda en fazla 5 fotoğraf gönderebilirsin.');
-      break;
+  }, true);
+  document.addEventListener('dragover', (ev) => {
+    if (ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes('Files')) {
+      ev.preventDefault();
     }
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const res = String(ev.target?.result || '');
-      if (!/^data:image\/(jpeg|png|webp|gif);base64,/i.test(res)) return;
-      if (draft.images.length >= 5) return;
-      draft.images.push(res);
-      window.ui.dmPhotoDraft = draft;
-      window.renderOverlays();
-    };
-    reader.readAsDataURL(f);
-  }
-  if (input) input.value = '';
-};
-
-window.setDmPhotoViewMode = function(mode) {
-  if (!window.ui.dmPhotoDraft) return;
-  window.ui.dmPhotoDraft.viewMode = mode === 'permanent' ? 'permanent' : 'once';
-  window.renderOverlays();
-};
-
-window.removeDmDraftPhoto = function(idx) {
-  if (!window.ui.dmPhotoDraft?.images) return;
-  window.ui.dmPhotoDraft.images.splice(idx, 1);
-  if (window.ui.dmPhotoDraft.images.length === 0) window.ui.dmPhotoDraft = null;
-  window.renderOverlays();
-};
-
-window.sendDmPhotosUI = function(targetId) {
-  const draft = window.ui.dmPhotoDraft;
-  if (!draft || draft.targetId !== targetId || !draft.images.length) return;
-  const me = window.getMe();
-  const count = draft.images.length;
-  const totalGold = count * window.DM_PHOTO_GOLD_COST;
-  const currentGold = Number(me.orbs) || 0;
-  if (currentGold < totalGold) {
-    window.showToast(`⚠️ Yetersiz Loby Gold! ${count} fotoğraf için ${totalGold} Loby Gold gerekli (Mevcut: ${currentGold}).`);
-    return;
-  }
-  const modeLabel = draft.viewMode === 'once' ? 'Bir kerelik görüntüleme' : 'Süresiz görüntüleme';
-  const ok = typeof window.confirm === 'function'
-    ? window.confirm(`${count} fotoğraf gönderilecek (${modeLabel}).\n\nToplam ücret: ${totalGold} Loby Gold.\nOnaylıyor musun?`)
-    : true;
-  if (!ok) return;
-
-  me.orbs = currentGold - totalGold;
-  if (typeof window.addTx === 'function') window.addTx(`DM Fotoğraf (${count} adet • ${modeLabel})`, -totalGold, 'spend');
-  let conv = window.state.conversations.find(c => c.userId === targetId);
-  if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
-  conv.request = false;
-  conv.messages.push({
-    id: 'dmph_' + Date.now(),
-    from: 'me',
-    text: draft.viewMode === 'once'
-      ? `📷 ${count} fotoğraf gönderildi (1 kerelik görüntüleme)`
-      : `📷 ${count} fotoğraf gönderildi (süresiz görüntüleme)`,
-    time: window.nowTime(),
-    dmPhotoMeta: { count, viewMode: draft.viewMode, goldCharged: totalGold, viewed: false },
-  });
-  window.ui.dmPhotoDraft = null;
-  window.saveVexonaState();
-  window.renderOverlays();
-  window.showToast(`✅ ${count} fotoğraf gönderildi (-${totalGold} Loby Gold).`);
-};
+  }, true);
+  document.addEventListener('drop', (ev) => {
+    if (ev.dataTransfer && ((ev.dataTransfer.files && ev.dataTransfer.files.length > 0) || [...(ev.dataTransfer.types || [])].includes('Files'))) {
+      ev.preventDefault();
+      if (typeof window.showToast === 'function') window.showToast('⛔ LobyGo metin tabanlıdır; dosya veya medya eklenemez.');
+    }
+  }, true);
+}
 
 window.blockUser = uid => {
   if (!window.state.blockedUsers.includes(uid)) window.state.blockedUsers.push(uid);
@@ -1169,24 +1111,9 @@ window.openExchangeBoard = function() {
   window.renderApp();
   window.scrollActiveTabsIntoView();
 };
-window.handleExchangePhotoPick = async function(file) {
-  if (!file) return;
-  window.ui.exDraftTitle = document.getElementById('ex-title')?.value || window.ui.exDraftTitle || '';
-  window.ui.exDraftPrice = document.getElementById('ex-price')?.value || window.ui.exDraftPrice || '';
-  window.ui.exDraftDesc = document.getElementById('ex-desc')?.value || window.ui.exDraftDesc || '';
-  window.ui.exDraftPhotos = Array.isArray(window.ui.exDraftPhotos) ? window.ui.exDraftPhotos : [];
-  if (window.ui.exDraftPhotos.length >= 4) {
-    window.showToast('En fazla 4 fotoğraf ekleyebilirsin');
-    return;
-  }
-  try {
-    const img = await window.readAndResizeImage(file, 640, 0.78);
-    window.ui.exDraftPhotos.push(img);
-    window.vibrateTap(12);
-    window.renderOverlays();
-    window.showToast(`📷 Fotoğraf eklendi (${window.ui.exDraftPhotos.length}/4)`);
-  } catch (err) {
-    window.showToast('⛔ ' + (err?.message || 'Fotoğraf eklenemedi'));
+window.handleExchangePhotoPick = async function() {
+  if (typeof window.showToast === 'function') {
+    window.showToast('⛔ LobyGo metin tabanlıdır; fotoğraf veya video eklenemez.');
   }
 };
 window.removeExchangeDraftPhoto = function(idx) {
@@ -1669,16 +1596,9 @@ window.readAndResizeImage = async function(file, maxDim = 480, quality = 0.82) {
   });
 };
 
-window.uploadProfilePhoto = async function(file) {
-  if (!file) return;
-  try {
-    const resized = await window.readAndResizeImage(file, 320, 0.82);
-    window.getMe().photoUrl = resized;
-    window.vibrateTap(16);
-    window.renderApp();
-    window.showToast('📷 Profil fotoğrafın güncellendi!');
-  } catch (err) {
-    window.showToast('⛔ ' + (err?.message || 'Fotoğraf yüklenemedi'));
+window.uploadProfilePhoto = async function() {
+  if (typeof window.showToast === 'function') {
+    window.showToast('⛔ LobyGo metin tabanlıdır; profil fotoğrafı yüklenemez.');
   }
 };
 
@@ -1686,20 +1606,12 @@ window.removeProfilePhoto = function() {
   window.getMe().photoUrl = '';
   window.vibrateTap(10);
   window.renderApp();
-  window.showToast('Avatar görünümüne dönüldü');
+  window.showToast('Profil simgesi yenilendi');
 };
 
-window.handleBlogPhotoPick = async function(file) {
-  if (!file) return;
-  const txtEl = document.getElementById('blog-draft-text');
-  if (txtEl) window.ui.blogDraftText = txtEl.value;
-  try {
-    window.ui.blogDraftPhoto = await window.readAndResizeImage(file, 720, 0.8);
-    window.vibrateTap(12);
-    window.renderApp();
-    window.showToast('📷 Fotoğraf eklendi');
-  } catch (err) {
-    window.showToast('⛔ ' + (err?.message || 'Fotoğraf eklenemedi'));
+window.handleBlogPhotoPick = async function() {
+  if (typeof window.showToast === 'function') {
+    window.showToast('⛔ LobyGo metin tabanlıdır; fotoğraf veya video eklenemez.');
   }
 };
 
@@ -1723,7 +1635,7 @@ function formatBlogDateTR(d = new Date()) {
 window.submitBlogPost = function() {
   if (typeof window.openEcoNewPost === 'function') {
     window.openEcoNewPost();
-    window.showToast('Yazı paylaşımı ücretsiz; fotoğraf için 50,00 ₺ (5 hak) paketi kullanabilirsin.');
+    window.showToast('Yazı paylaşımları tamamen ücretsizdir; fotoğraf ve video kapalıdır.');
   }
 };
 

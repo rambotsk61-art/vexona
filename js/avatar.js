@@ -181,10 +181,11 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
 
 window.renderUserAvatar = function(user, size = 40, showFrame = true) {
   const frameClass = showFrame && user?.frame ? `av-frame-${user.frame}` : '';
-  const safePhoto = (typeof user?.photoUrl === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(user.photoUrl))
-    ? user.photoUrl
-    : '';
-  return `<div class="av-circle ${frameClass}" style="width:${size}px;height:${size}px;">
-    ${safePhoto ? `<img class="av-photo" src="${safePhoto}" alt="" />` : window.renderAvatarSVG(user?.avatarConfig || {}, 'portrait')}
+  const rawName = String(user?.name || 'L').trim();
+  const initials = rawName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'L';
+  const fontSize = Math.max(11, Math.round(size * 0.36));
+  // User-uploaded photos are strictly disabled in LobyGo: render initials only.
+  return `<div class="av-circle ${frameClass}" style="width:${size}px;height:${size}px;background:linear-gradient(135deg,#7c3aed,#0ea5e9);color:#fff;font-weight:800;font-size:${fontSize}px;display:flex;align-items:center;justify-content:center;user-select:none;" aria-label="${String(rawName).replace(/"/g, '')}">
+    ${initials.replace(/[<>&"']/g, '')}
   </div>`;
 };

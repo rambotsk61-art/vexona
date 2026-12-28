@@ -74,7 +74,7 @@ service cloud.firestore {
         && (!('gender' in data) || data.gender in ['male', 'female', ''])
         && (!('bio' in data) || isValidString(data.bio, 0, 240))
         && (!('avatarConfig' in data) || (data.avatarConfig is map && data.avatarConfig.keys().size() <= 24))
-        && (!('photoUrl' in data) || isValidString(data.photoUrl, 0, 2048))
+        && (!('photoUrl' in data) || data.photoUrl == '')
         && (!('role' in data) || data.role in ['user', 'moderator', 'admin', 'super_admin'])
         && (!('lobyGold' in data) || (data.lobyGold is number && data.lobyGold >= 0))
         && (!('photoCredits' in data) || (data.photoCredits is number && data.photoCredits >= 0))
@@ -85,13 +85,14 @@ service cloud.firestore {
         && (!('updatedAt' in data) || isValidString(data.updatedAt, 0, 40));
     }
 
-    // 1. User Profiles
+    // 1. User Profiles (text-only; photoUrl must always be empty)
     match /users/{userId} {
       allow get: if isOtpVerified();
       allow list: if isAdmin();
       allow create: if isOwner(userId)
         && isValidUserProfile(request.resource.data)
         && request.resource.data.uid == userId
+        && request.resource.data.get('photoUrl', '') == ''
         && request.resource.data.get('role', 'user') == 'user'
         && request.resource.data.get('lobyGold', 0) == 0
         && request.resource.data.get('photoCredits', 0) == 0
@@ -100,6 +101,7 @@ service cloud.firestore {
         && request.resource.data.get('level', 1) == 1;
       allow update: if isOwner(userId)
         && isValidUserProfile(request.resource.data)
+        && request.resource.data.get('photoUrl', '') == ''
         && areImmutableFieldsUnchanged([
           'uid', 'profileId', 'role', 'lobyGold', 'photoCredits', 'vip', 'aura', 'level'
         ]);
@@ -115,17 +117,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 3. Financial Ledgers & Permanent Photo Credit Wallets (SERVER WRITE-ONLY!)
+    // 3. Photo Credit Wallets & Ledger (DISABLED — LobyGo is strictly text-only)
     match /photo_credit_wallets/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
-      allow write: if false;
+      allow read, write: if false;
     }
 
     match /photo_credit_ledger/{entryId} {
-      allow get, list: if isOtpVerified()
-        && (resource.data.userId == request.auth.uid || isAdmin());
-      allow write: if false;
+      allow read, write: if false;
     }
 
     match /payments/{paymentId} {
@@ -153,7 +151,7 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
-    // 6. Feed Posts (free text; paid photos server-created only)
+    // 6. Feed Posts (STRICTLY text-only; no photos, images, or img attachments)
     match /posts/{postId} {
       allow get, list: if isOtpVerified()
         && (resource.data.visibility != 'only_me' || resource.data.userId == request.auth.uid || isModerator());
@@ -162,13 +160,17 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && isValidString(request.resource.data.get('text', ''), 1, 2000)
         && request.resource.data.get('photos', []).size() == 0
-        && request.resource.data.get('images', []).size() == 0;
+        && request.resource.data.get('images', []).size() == 0
+        && request.resource.data.get('img', '') == '';
       allow update: if isOwner(resource.data.userId)
-        && areImmutableFieldsUnchanged(['userId', 'photos', 'images', 'img', 'createdAtMs']);
+        && areImmutableFieldsUnchanged(['userId', 'photos', 'images', 'img', 'createdAtMs'])
+        && request.resource.data.get('photos', []).size() == 0
+        && request.resource.data.get('images', []).size() == 0
+        && request.resource.data.get('img', '') == '';
       allow delete: if isOwner(resource.data.userId) || isModerator();
     }
 
-    // 7. Marketplace Listings (NO sale price field!)
+    // 7. Marketplace Listings (NO sale price field; STRICTLY text-only — no photos)
     match /listings/{listingId} {
       allow get, list: if isOtpVerified()
         && (resource.data.status == 'active' || resource.data.sellerId == request.auth.uid || isModerator());
@@ -180,9 +182,11 @@ service cloud.firestore {
         ])
         && request.resource.data.sellerId == request.auth.uid
         && !('price' in request.resource.data)
+        && request.resource.data.get('photos', []).size() == 0
         && request.resource.data.status == 'active';
       allow update: if (isOwner(resource.data.sellerId)
           && !('price' in request.resource.data)
+          && request.resource.data.get('photos', []).size() == 0
           && areImmutableFieldsUnchanged(['sellerId', 'id', 'publishedAtMs', 'expiresAtMs', 'packageId'])
           && !(resource.data.status in ['hidden', 'removed'])
           && request.resource.data.status in ['active', 'unpublished'])
@@ -253,15 +257,9 @@ service cloud.firestore {
       allow delete: if isOwner(resource.data.senderId);
     }
 
-    // 9b. Paid DM Photos (100 Loby Gold/photo; STRICT 2-participant read; server write-only!)
+    // 9b. DM Photos (DISABLED — LobyGo is strictly text-only)
     match /dm_photos/{photoId} {
-      allow get: if isOtpVerified()
-        && request.auth.uid in resource.data.participants
-        && resource.data.get('deleted', false) == false;
-      allow list: if isOtpVerified()
-        && request.auth.uid in resource.data.participants
-        && resource.data.get('deleted', false) == false;
-      allow write: if false; // Admin SDK / Cloud Functions only (Gold debit + once-view control)
+      allow read, write: if false;
     }
 
     // 10. Admin Configuration (Super Admin read; server write-only)

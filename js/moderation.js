@@ -247,7 +247,7 @@ window.renderReportModalBody = function(type) {
         </div>
       </div>
       <div class="field"><label>Açıklama (İsteğe bağlı ban talebinizi belirtebilirsiniz)</label><textarea id="rep-desc" rows="3" placeholder="Yaşanan olayı kısaca açıklayın..."></textarea></div>
-      <div class="field"><label>Kanıt (Ekran görüntüsü / dosya)</label><input id="rep-evidence" type="file" accept="image/*" /></div>
+      <div style="font-size:11px;color:var(--text-secondary);">LobyGo metin tabanlıdır; şikâyetlerde fotoğraf veya video yüklenemez.</div>
       <button class="btn-primary" style="width:100%;padding:12px;font-weight:800;" onclick="window.submitUserReport()">YÖNETİME ŞİKÂYET GÖNDER</button>`;
   }
   if (type === 'report_app') {

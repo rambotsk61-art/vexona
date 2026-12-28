@@ -149,20 +149,15 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                // LobyGo is strictly text-only: block all gallery, camera, and file chooser requests.
                 if (filePathCallback != null) {
                     filePathCallback.onReceiveValue(null);
-                }
-                filePathCallback = callback;
-                try {
-                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                    intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType("image/*");
-                    startActivityForResult(Intent.createChooser(intent, "Fotoğraf Seç"), REQ_PICK_IMAGE);
-                    return true;
-                } catch (Exception e) {
                     filePathCallback = null;
-                    return false;
                 }
+                if (callback != null) {
+                    callback.onReceiveValue(null);
+                }
+                return true;
             }
         });
 

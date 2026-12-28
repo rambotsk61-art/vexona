@@ -339,124 +339,30 @@ window.addCustomHashtagToProfile = function() {
   window.toggleMyHashtag(val);
 };
 
-/* ─── Advanced Full-Screen Post Composer (Free Text • 50 TL = 5 Permanent Photo Credits) ─── */
-window.LOBI_PHOTO_PACK = {
-  id: 'photo_pack_5',
-  label: '5 Fotoğraf Paylaşım Paketi',
-  credits: 5,
-  tryMinor: 5000,
-  priceTry: 50,
-  maxPerPost: 5,
-};
-// Keep alias for any external callers
-window.LOBI_POST_PLAN = {
-  id: 'photo_pack_5',
-  label: '5 Fotoğraf Paylaşım Paketi',
-  tryMinor: 5000,
-  priceTry: 50,
-  maxPhotos: 5,
-};
-
-window.PHOTO_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days exact
+/* ─── Full-Screen Text-Only Post Composer (100% Free • Photos/Videos Disabled) ─── */
+window.LOBI_PHOTO_PACK = null;
+window.LOBI_POST_PLAN = null;
+window.PHOTO_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 window.POST_TTL_MS = window.PHOTO_TTL_MS;
 
 window.getPhotoPackQuote = function() {
-  const pack = window.LOBI_PHOTO_PACK;
-  try {
-    const prefs = window.getGlobalPrefs ? window.getGlobalPrefs() : { currency: 'TRY' };
-    const cur = window.getCurrencyInfo ? window.getCurrencyInfo(prefs.currency) : { code: 'TRY', symbol: '₺', minorUnits: 2 };
-    const fx = (window.GLOBAL_FX_RATES || { TRY: 1 });
-    const tryRate = fx.TRY || 1;
-    const rate = fx[cur.code] || tryRate;
-    const convertedMajor = (pack.tryMinor / 100) * (rate / tryRate);
-    const subtotalMinor = Math.round(convertedMajor * Math.pow(10, cur.minorUnits || 2));
-    const displayPrice = window.formatMoney
-      ? window.formatMoney(subtotalMinor, cur.code)
-      : '50,00 ₺';
-    return { ...pack, currency: cur.code, subtotalMinor, displayPrice };
-  } catch (_) {
-    return { ...pack, currency: 'TRY', subtotalMinor: 5000, displayPrice: '50,00 ₺' };
-  }
+  return { disabled: true, credits: 0, subtotalMinor: 0, displayPrice: 'Kapalı' };
 };
 window.getPostSharePlanQuote = window.getPhotoPackQuote;
 
-window.ensurePhotoCreditState = function(userId) {
-  if (!window.state) return { balance: 0, totalPurchased: 0, totalUsed: 0, expiresAt: null };
-  if (!window.state.photoCreditWallets || typeof window.state.photoCreditWallets !== 'object') {
-    window.state.photoCreditWallets = {};
-  }
-  if (!Array.isArray(window.state.photoCreditLedger)) {
-    window.state.photoCreditLedger = [];
-  }
-  const uid = userId || (typeof window.getMe === 'function' ? window.getMe()?.id : 'u_me') || 'u_me';
-  if (!window.state.photoCreditWallets[uid]) {
-    window.state.photoCreditWallets[uid] = {
-      userId: uid,
-      balance: 0,
-      totalPurchased: 0,
-      totalUsed: 0,
-      expiresAt: null, // Credits NEVER expire
-      updatedAtMs: Date.now(),
-    };
-  }
-  return window.state.photoCreditWallets[uid];
+window.ensurePhotoCreditState = function() {
+  return { balance: 0, totalPurchased: 0, totalUsed: 0, expiresAt: null, disabled: true };
 };
 
-window.getPhotoCreditWallet = function(userId) {
-  return window.ensurePhotoCreditState(userId);
+window.getPhotoCreditWallet = function() {
+  return { balance: 0, totalPurchased: 0, totalUsed: 0, expiresAt: null, disabled: true };
 };
 
-window.purchasePhotoCreditPack = function(paymentRef) {
-  const me = typeof window.getMe === 'function' ? window.getMe() : { id: 'u_me' };
-  const wallet = window.ensurePhotoCreditState(me.id);
-  const quote = window.getPhotoPackQuote();
-  const confirmed = typeof window.confirm === 'function'
-    ? window.confirm(`${quote.displayPrice} karşılığında ${quote.credits} fotoğraf paylaşım hakkı satın almak istiyor musun?\n\nSatın alınan haklar süresiz olarak hesabında saklanır.`)
-    : true;
-  if (!confirmed) return { ok: false, canceled: true };
-
-  const ref = paymentRef || ('phpack_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
-  if (window.state.photoCreditLedger.some(e => e.refId === ref)) {
-    return { ok: true, duplicate: true, wallet: { ...wallet } };
-  }
-
-  wallet.balance += quote.credits;
-  wallet.totalPurchased += quote.credits;
-  wallet.updatedAtMs = Date.now();
-
-  window.state.photoCreditLedger.unshift({
-    id: 'pcl_' + Date.now(),
-    userId: me.id,
-    type: 'purchase',
-    delta: quote.credits,
-    balanceAfter: wallet.balance,
-    refId: ref,
-    amountMinor: quote.subtotalMinor,
-    currency: quote.currency,
-    displayPrice: quote.displayPrice,
-    createdAtMs: Date.now(),
-  });
-
-  window.state.paymentHistory = Array.isArray(window.state.paymentHistory) ? window.state.paymentHistory : [];
-  window.state.paymentHistory.unshift({
-    orderId: ref,
-    packageId: quote.id,
-    title: `${quote.credits} Fotoğraf Paylaşım Hakkı`,
-    amountMinor: quote.subtotalMinor,
-    currency: quote.currency,
-    displayPrice: quote.displayPrice,
-    status: 'paid',
-    at: new Date().toISOString(),
-  });
-
-  if (window.ui) window.ui.showPhotoPackBox = false;
-  window.saveState?.();
-  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
-  window.renderOverlays();
+window.purchasePhotoCreditPack = function() {
   if (typeof window.showToast === 'function') {
-    window.showToast(`✅ +${quote.credits} fotoğraf paylaşım hakkı eklendi! Toplam: ${wallet.balance} hak`);
+    window.showToast('⛔ Fotoğraf paylaşım paketleri kaldırıldı. LobyGo metin tabanlıdır.');
   }
-  return { ok: true, creditsAdded: quote.credits, wallet: { ...wallet } };
+  return { ok: false, error: 'photo_feature_disabled' };
 };
 
 window.syncEcoDraftText = function() {
@@ -476,132 +382,41 @@ window.openEcoNewPost = function() {
 };
 
 window.handleEcoPostFiles = function(input) {
-  window.syncEcoDraftText();
-  const files = [...(input?.files || [])];
-  if (!files.length) return;
-  const me = typeof window.getMe === 'function' ? window.getMe() : { id: 'u_me' };
-  const wallet = window.getPhotoCreditWallet(me.id);
-  const maxPerPost = window.LOBI_PHOTO_PACK.maxPerPost || 5;
-  const draft = window.ui.ecoDraft || { text: '', images: [], visibility: 'followers', tags: '' };
-
-  if (wallet.balance <= draft.images.length) {
-    window.ui.showPhotoPackBox = true;
-    window.showToast("5 fotoğraf paylaşım hakkı kazanmak için 50 TL'lik paketi satın alabilirsin.");
-    if (input) input.value = '';
-    window.renderOverlays();
-    return;
-  }
-
-  if (draft.images.length >= maxPerPost) {
-    window.showToast(`⚠️ Tek gönderide en fazla ${maxPerPost} fotoğraf paylaşabilirsin.`);
-    if (input) input.value = '';
-    return;
-  }
-
-  const allowedAdd = Math.min(maxPerPost - draft.images.length, wallet.balance - draft.images.length);
-  let added = 0;
-  let hitQuota = false;
-  let hitMax = false;
-  for (const f of files) {
-    if (!f.type.startsWith('image/')) {
-      window.showToast('⚠️ Yalnızca fotoğraf dosyaları eklenebilir (video desteklenmez).');
-      continue;
-    }
-    if (added >= allowedAdd) {
-      if (draft.images.length + added >= maxPerPost) hitMax = true;
-      else hitQuota = true;
-      break;
-    }
-    const reader = new FileReader();
-    reader.onload = ev => {
-      if (draft.images.length >= maxPerPost || draft.images.length >= wallet.balance) return;
-      if (typeof ev.target?.result === 'string' && ev.target.result.startsWith('data:image/')) {
-        draft.images.push(ev.target.result);
-        window.ui.ecoDraft = draft;
-        window.renderOverlays();
-      }
-    };
-    reader.readAsDataURL(f);
-    added++;
-  }
-  if (hitQuota) {
-    window.ui.showPhotoPackBox = true;
-    window.showToast("5 fotoğraf paylaşım hakkı kazanmak için 50 TL'lik paketi satın alabilirsin.");
-  } else if (hitMax) {
-    window.showToast(`⚠️ Tek gönderide en fazla ${maxPerPost} fotoğraf paylaşabilirsin.`);
-  }
   if (input) input.value = '';
+  if (typeof window.showToast === 'function') {
+    window.showToast('⛔ LobyGo metin tabanlıdır; fotoğraf veya video yüklenemez.');
+  }
 };
 
-window.moveEcoDraftImage = function(idx, dir) {
-  window.syncEcoDraftText();
-  const imgs = window.ui.ecoDraft?.images;
-  if (!imgs) return;
-  const target = idx + dir;
-  if (target < 0 || target >= imgs.length) return;
-  const tmp = imgs[idx];
-  imgs[idx] = imgs[target];
-  imgs[target] = tmp;
-  window.renderOverlays();
-};
-
-window.removeEcoDraftImage = function(idx) {
-  window.syncEcoDraftText();
-  if (!window.ui.ecoDraft?.images) return;
-  window.ui.ecoDraft.images.splice(idx, 1);
-  window.renderOverlays();
-};
+window.moveEcoDraftImage = function() {};
+window.removeEcoDraftImage = function() {};
 
 window.submitEcoPost = function() {
   window.ensureSocialEcosystemState();
   const me = window.getMe();
-  const wallet = window.getPhotoCreditWallet(me.id);
-  const maxPerPost = window.LOBI_PHOTO_PACK.maxPerPost || 5;
   const textEl = document.getElementById('eco-post-text');
   const tagEl = document.getElementById('eco-post-tags');
   const visEl = document.getElementById('eco-post-vis');
   const text = (textEl ? textEl.value : (window.ui.ecoDraft?.text || '')).trim();
   const rawTags = tagEl ? tagEl.value : (window.ui.ecoDraft?.tags || '');
   const extraTags = rawTags.split(/[\s,]+/).map(x => x.replace(/^#+/, '').toLocaleLowerCase('tr-TR')).filter(x => x.length >= 2);
-  const imgs = (window.ui.ecoDraft?.images || []).filter(window.isSafePhotoDataUrl);
   const vis = visEl?.value || window.ui.ecoDraft?.visibility || 'followers';
 
-  if (!text && imgs.length === 0) {
-    window.showToast('Lütfen yazı veya en az 1 fotoğraf ekle.');
-    return;
-  }
-
-  if (imgs.length > maxPerPost) {
-    window.showToast(`⚠️ Tek gönderide en fazla ${maxPerPost} fotoğraf paylaşabilirsin.`);
-    return;
-  }
-
-  // If photos are attached, verify sufficient permanent credits BEFORE creating the post
-  if (imgs.length > 0 && wallet.balance < imgs.length) {
-    window.ui.showPhotoPackBox = true;
-    window.showToast("5 fotoğraf paylaşım hakkı kazanmak için 50 TL'lik paketi satın alabilirsin.");
-    window.renderOverlays();
+  if (!text) {
+    window.showToast('Lütfen bir yazı yaz.');
     return;
   }
 
   const now = Date.now();
-  const ttlMs = window.PHOTO_TTL_MS || (30 * 24 * 60 * 60 * 1000);
-  const photoObjs = imgs.map((url, idx) => ({
-    id: `ph_${now}_${idx}`,
-    url,
-    publishedAtMs: now,
-    expiresAtMs: now + ttlMs,
-  }));
-
   const combinedTags = [...new Set([...window.extractHashtagsLocal(text), ...extraTags])];
   const finalText = text + (extraTags.length && !extraTags.some(t => text.toLowerCase().includes('#' + t)) ? ' ' + extraTags.map(t => '#' + t).join(' ') : '');
   const post = {
     id: 'p_' + now,
     userId: me.id,
     text: finalText,
-    img: photoObjs[0]?.url || '',
-    images: photoObjs.map(ph => ph.url),
-    photos: photoObjs,
+    img: '',
+    images: [],
+    photos: [],
     hashtags: combinedTags,
     visibility: vis,
     time: 'Az önce',
@@ -615,23 +430,7 @@ window.submitEcoPost = function() {
     comments: [],
   };
 
-  // Atomic credit deduction: debit ONLY AFTER post object is created and added
   window.state.posts.unshift(post);
-  if (photoObjs.length > 0) {
-    wallet.balance -= photoObjs.length;
-    wallet.totalUsed += photoObjs.length;
-    wallet.updatedAtMs = now;
-    window.state.photoCreditLedger.unshift({
-      id: 'pcl_' + now,
-      userId: me.id,
-      type: 'spend',
-      delta: -photoObjs.length,
-      balanceAfter: wallet.balance,
-      refId: post.id,
-      createdAtMs: now,
-    });
-  }
-
   window.ui.ecoDraft = null;
   window.ui.showPhotoPackBox = false;
   if (typeof window.progressQuest === 'function') window.progressQuest('q5');
@@ -639,11 +438,7 @@ window.submitEcoPost = function() {
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.closeModal();
   window.renderApp();
-  if (photoObjs.length > 0) {
-    window.showToast(`✅ Paylaşıldı! ${photoObjs.length} fotoğraf hakkı kullanıldı (Kalan: ${wallet.balance} hak).`);
-  } else {
-    window.showToast('✅ Yazın ücretsiz olarak paylaşıldı!');
-  }
+  window.showToast('✅ Yazın ücretsiz olarak paylaşıldı!');
 };
 
 /* ─── 30-Day Per-Photo Expiry (Text Posts Stay!) & Active Posters Strip ─── */
@@ -812,101 +607,30 @@ window.renderSocialEcosystemModal = function(type) {
 
   if (type === 'eco_new_post') {
     const d = window.ui.ecoDraft || { text: '', images: [], visibility: 'followers', tags: '' };
-    const wallet = window.getPhotoCreditWallet(me.id);
-    const quote = window.getPhotoPackQuote();
-    const maxPerPost = quote.maxPerPost || 5;
-    const limitReached = d.images.length >= maxPerPost;
-    const needsCredits = d.images.length > wallet.balance || (wallet.balance === 0 && window.ui.showPhotoPackBox);
-    const showPackCard = wallet.balance === 0 || window.ui.showPhotoPackBox || needsCredits;
     return `
       <div style="display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden;">
-        <!-- 1 & 2. Top bar: Back button + Title + Permanent Photo Credit Indicator -->
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border-subtle);background:rgba(9,13,31,0.96);flex-shrink:0;">
           <button type="button" class="icon-btn" aria-label="Geri Dön" onclick="window.closeModal()" style="width:36px;height:36px;flex-shrink:0;">←</button>
           <div style="flex:1;min-width:0;">
-            <div style="font-family:var(--font-display);font-size:16px;font-weight:700;color:#fff;">Yeni Paylaşım</div>
-            <div style="font-size:11px;color:var(--text-secondary);">Yazı ücretsiz • Fotoğraflar 30 gün yayında kalır</div>
+            <div style="font-family:var(--font-display);font-size:16px;font-weight:700;color:#fff;">Yeni Yazılı Paylaşım</div>
+            <div style="font-size:11px;color:var(--text-secondary);">Metin tabanlı • Ücretsiz • Fotoğraf ve video kapalı</div>
           </div>
-          <span class="badge-pill" style="background:rgba(168,85,247,0.2);border:1px solid rgba(192,132,252,0.5);color:#f3e8ff;font-size:11px;white-space:nowrap;">
-            📷 ${wallet.balance} hak
-          </span>
+          <span class="badge-pill" style="background:rgba(16,185,129,0.18);border:1px solid rgba(52,211,153,0.45);color:#6ee7b7;font-size:10.5px;">Ücretsiz</span>
         </div>
 
-        <!-- Scrollable Body (keyboard-safe) -->
         <div style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch;">
-          <!-- 7. Photo credit balance banner -->
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle);">
-            <div style="font-size:12px;color:#e2e8f0;">
-              <div><b>Fotoğraf paylaşım hakkın: ${wallet.balance}</b></div>
-              <div style="font-size:10.5px;color:var(--text-secondary);">Hakların süresiz saklanır • Gönderide maks. ${maxPerPost} fotoğraf</div>
-            </div>
-            <button type="button" class="btn-secondary" style="padding:6px 10px;font-size:11px;white-space:nowrap;" onclick="window.syncEcoDraftText();window.ui.showPhotoPackBox=!window.ui.showPhotoPackBox;window.renderOverlays();">
-              + Hak Al
-            </button>
-          </div>
-
-          <!-- 8. Purchase Panel (50 TL = 5 permanent photo credits) -->
-          ${showPackCard ? `
-            <div style="padding:12px;border-radius:14px;background:linear-gradient(135deg,rgba(168,85,247,0.22),rgba(14,165,233,0.16));border:1px solid rgba(192,132,252,0.55);display:flex;flex-direction:column;gap:8px;">
-              <div style="font-size:13px;font-weight:800;color:#fff;">📦 5 Fotoğraf Paylaşım Paketi</div>
-              <div style="font-size:11.5px;color:#e9d5ff;line-height:1.4;">
-                5 fotoğraf paylaşım hakkı kazanmak için <b>${window.esc(quote.displayPrice)}</b>'lik paketi satın alabilirsin. Hakların süresiz saklanır ve mevcut haklarının üzerine eklenir.
-              </div>
-              <button type="button" class="btn-gold" style="width:100%;padding:10px;font-size:12.5px;" onclick="window.syncEcoDraftText();window.purchasePhotoCreditPack()">
-                💳 ${window.esc(quote.displayPrice)} — 5 Fotoğraf Hakkı Satın Al
-              </button>
-            </div>
-          ` : ''}
-
-          <!-- 3. Text composer (FREE & UNLIMITED) -->
           <div style="display:flex;flex-direction:column;gap:6px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <label for="eco-post-text" style="font-size:12px;font-weight:700;color:#fff;">Yazı Paylaşımı</label>
-              <span class="badge-pill" style="background:rgba(16,185,129,0.18);border:1px solid rgba(52,211,153,0.45);color:#6ee7b7;font-size:10px;">Ücretsiz • Sınırsız</span>
-            </div>
-            <textarea id="eco-post-text" rows="4" maxlength="2000" placeholder="Ne düşünüyorsun? Sadece yazı paylaşmak tamamen ücretsizdir..."
+            <label for="eco-post-text" style="font-size:12px;font-weight:700;color:#fff;">Ne düşünüyorsun?</label>
+            <textarea id="eco-post-text" rows="6" maxlength="2000" placeholder="Metin paylaşımını yaz... (Fotoğraf ve video yükleme kapalıdır)"
               oninput="window.syncEcoDraftText()"
-              style="width:100%;padding:12px;border-radius:12px;background:rgba(15,23,42,0.9);border:1px solid var(--border-subtle);color:#fff;font-size:13.5px;line-height:1.45;resize:vertical;">${window.esc(d.text || '')}</textarea>
+              style="width:100%;padding:12px;border-radius:12px;background:rgba(15,23,42,0.9);border:1px solid var(--border-subtle);color:#fff;font-size:14px;line-height:1.5;resize:vertical;">${window.esc(d.text || '')}</textarea>
           </div>
 
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             ${['🔥','❤️','😂','🎮','⚽','✨','🤝'].map(em => `<button type="button" class="reaction-pill" onclick="const el=document.getElementById('eco-post-text');if(el){el.value+='${em}';window.syncEcoDraftText();}">${em}</button>`).join('')}
           </div>
 
-          <!-- 4. Photo add buttons -->
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-              <span style="font-size:12px;font-weight:700;color:#fff;">Fotoğraflar</span>
-              <span style="font-size:11px;color:var(--text-secondary);">${d.images.length}/${maxPerPost} seçildi • Fotoğraf başı 1 hak</span>
-            </div>
-            <div class="grid-2" style="gap:8px;">
-              <label class="btn-secondary" style="padding:10px;font-size:12px;justify-content:center;cursor:${limitReached ? 'not-allowed' : 'pointer'};opacity:${limitReached ? '0.5' : '1'};pointer-events:${limitReached ? 'none' : 'auto'};">
-                🖼️ Galeriden Ekle
-                <input type="file" accept="image/*" multiple style="display:none;" onchange="window.handleEcoPostFiles(this)" />
-              </label>
-              <label class="btn-secondary" style="padding:10px;font-size:12px;justify-content:center;cursor:${limitReached ? 'not-allowed' : 'pointer'};opacity:${limitReached ? '0.5' : '1'};pointer-events:${limitReached ? 'none' : 'auto'};">
-                📷 Kamera ile Çek
-                <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window.handleEcoPostFiles(this)" />
-              </label>
-            </div>
-          </div>
-
-          <!-- 5 & 6. Selected photos preview + reorder + remove -->
-          ${d.images.length ? `
-            <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;">
-              ${d.images.map((src, i) => `
-                <div style="position:relative;flex:0 0 104px;height:104px;border-radius:12px;overflow:hidden;border:1px solid rgba(192,132,252,0.45);">
-                  <img src="${src}" style="width:100%;height:100%;object-fit:cover;" alt="Önizleme ${i + 1}" />
-                  <span style="position:absolute;top:4px;left:4px;background:rgba(15,23,42,0.85);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;">${i + 1}</span>
-                  <div style="position:absolute;bottom:4px;left:4px;right:4px;display:flex;justify-content:space-between;gap:3px;">
-                    <button type="button" aria-label="Sola taşı" style="background:rgba(15,23,42,0.88);color:#fff;font-size:11px;padding:2px 6px;border-radius:6px;border:none;cursor:pointer;" onclick="window.moveEcoDraftImage(${i},-1)">←</button>
-                    <button type="button" aria-label="Kaldır" style="background:rgba(244,63,94,0.92);color:#fff;font-size:11px;padding:2px 7px;border-radius:6px;border:none;cursor:pointer;" onclick="window.removeEcoDraftImage(${i})">×</button>
-                    <button type="button" aria-label="Sağa taşı" style="background:rgba(15,23,42,0.88);color:#fff;font-size:11px;padding:2px 6px;border-radius:6px;border:none;cursor:pointer;" onclick="window.moveEcoDraftImage(${i},1)">→</button>
-                  </div>
-                </div>`).join('')}
-            </div>` : ''}
-
-          <input id="eco-post-tags" type="text" value="${window.SENTINEL.escAttr(d.tags || '')}" placeholder="Hashtag ekle (örn: PES, Gaming, Friendship)"
+          <input id="eco-post-tags" type="text" value="${window.SENTINEL.escAttr(d.tags || '')}" placeholder="Hashtag ekle (örn: PES, Gaming, Sohbet)"
             oninput="window.syncEcoDraftText()"
             style="width:100%;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid var(--border-subtle);color:#fff;font-size:12.5px;" />
 
@@ -919,17 +643,10 @@ window.renderSocialEcosystemModal = function(type) {
           </select>
         </div>
 
-        <!-- 9. Sticky Bottom Publish Button -->
         <div style="padding:12px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--border-subtle);background:rgba(9,13,31,0.98);flex-shrink:0;">
-          ${d.images.length > 0 && wallet.balance < d.images.length ? `
-            <button type="button" class="btn-gold" style="width:100%;padding:13px;font-size:13.5px;font-weight:800;" onclick="window.syncEcoDraftText();window.purchasePhotoCreditPack()">
-              💳 ${window.esc(quote.displayPrice)} — 5 Fotoğraf Hakkı Satın Al
-            </button>
-          ` : `
-            <button type="button" class="${d.images.length > 0 ? 'btn-gold' : 'btn-primary'}" style="width:100%;padding:13px;font-size:13.5px;font-weight:800;" onclick="window.submitEcoPost()">
-              ${d.images.length > 0 ? `📸 Paylaş (${d.images.length} fotoğraf hakkı)` : '📝 Ücretsiz Paylaş'}
-            </button>
-          `}
+          <button type="button" class="btn-primary" style="width:100%;padding:13px;font-size:13.5px;font-weight:800;" onclick="window.submitEcoPost()">
+            📝 Ücretsiz Paylaş
+          </button>
         </div>
       </div>
     `;
