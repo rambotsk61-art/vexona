@@ -204,7 +204,7 @@ test('8, 9, 12, 13, 16, 17 & 20. Firestore/Storage rules & Cloud Functions enfor
 
   // Storage rules checks
   assert.match(stRules, /request\.auth\.token\.get\('otp_verified', false\) == true/);
-  assert.match(stRules, /5 \* 1024 \* 1024/);
+  assert.match(stRules, /1572864/);
   assert.match(stRules, /image\/jpeg/);
   assert.match(stRules, /match \/\{allPaths=\*\*\}[\s\S]*allow read, write: if false;/);
 

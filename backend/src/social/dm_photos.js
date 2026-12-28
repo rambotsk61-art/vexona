@@ -15,7 +15,7 @@ import crypto from 'node:crypto';
 
 export const DM_PHOTO_GOLD_COST = 100;
 export const DM_PHOTO_MAX_PER_MSG = 5;
-export const DM_PHOTO_MAX_BYTES = 5 * 1024 * 1024; // 5 MB hard cap
+export const DM_PHOTO_MAX_BYTES = Math.floor(1.5 * 1024 * 1024); // 1.5 MB (1,572,864 bytes) hard cap
 export const DM_ONCE_UNOPENED_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 const VIDEO_EXT_RE = /\.(mp4|mov|avi|webm|mkv|m4v|3gp|wmv|flv)(\?|$)/i;

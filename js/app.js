@@ -1076,8 +1076,8 @@ window.handleDmPhotoPick = function(targetId, input) {
       window.showToast('⛔ Video gönderimi tamamen kapalıdır. Yalnızca fotoğraf (JPG/PNG/WebP/GIF) seçebilirsin.');
       continue;
     }
-    if (f.size > 5 * 1024 * 1024) {
-      window.showToast('⚠️ Fotoğraf en fazla 5 MB olabilir.');
+    if (f.size > 1.5 * 1024 * 1024) {
+      window.showToast('⚠️ Fotoğraf en fazla 1,5 MB olabilir.');
       continue;
     }
     if (draft.images.length >= 5) {

@@ -136,20 +136,25 @@ test('Firebase Emulator Suite: Firestore & Storage zero-trust rules verification
   await assertSucceeds(bobDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
   await assertFails(eveDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
 
-  // 5. Storage rules: OTP required, expired OTP blocked, server-only feed_photos write, image-only & 5 MB max
+  // 5. Storage rules: OTP required, expired OTP blocked, server-only feed_photos & dm_photos, image-only & 1.5 MB max
   const noOtpSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: false }).storage();
   const expiredOtpSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, otp_expires_at: nowSec - 60 }).storage();
   const aliceSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, otp_expires_at: user24hSec, mfa_level: 1 }).storage();
   const bobSt = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).storage();
 
   const smallPng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const oversizedPng = new Uint8Array(1572865); // 1 byte over 1.5 MB
+  oversizedPng.set(smallPng, 0);
   await assertFails(noOtpSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
   await assertFails(expiredOtpSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
   await assertSucceeds(aliceSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(aliceSt.ref('users/u_alice/profile/big.png').put(oversizedPng, { contentType: 'image/png' }));
   await assertFails(bobSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
   await assertFails(aliceSt.ref('users/u_alice/profile/v.mp4').put(smallPng, { contentType: 'video/mp4' }));
-  // Paid feed photos are server write-only!
+  // Paid feed photos & DM photos are server write-only (DM photos also server read-only)!
   await assertFails(aliceSt.ref('users/u_alice/feed_photos/ph1.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(aliceSt.ref('dm_photos/u_alice__u_bob/ph1.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(bobSt.ref('dm_photos/u_alice__u_bob/ph1.png').getDownloadURL());
   // Report evidence scoped to uploader UID; Bob cannot read Alice's report evidence
   await assertSucceeds(aliceSt.ref('reports/u_alice/rep1/ev.png').put(smallPng, { contentType: 'image/png' }));
   await assertFails(bobSt.ref('reports/u_alice/rep1/ev.png').getDownloadURL());
