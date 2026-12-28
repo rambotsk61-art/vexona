@@ -630,17 +630,20 @@ window.renderProfileScreen = function() {
           }).join('')}
         </div>
       ` :
-      sub === 'wallet' ? `
+      sub === 'wallet' ? (() => {
+        const earnedTxs = (window.state.transactions || []).filter(tx => (Number(tx.amount) || 0) > 0 && tx.type !== 'spend');
+        return `
         <div style="display:flex;flex-direction:column;gap:8px;">
           <button class="btn-gold" style="width:100%;" onclick="window.openOrbStore()">+ Loby Gold Yükle</button>
-          ${window.state.transactions.slice(0, 8).map(tx => `
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Kazanılan Loby Gold Geçmişi</div>
+          ${earnedTxs.length ? earnedTxs.map(tx => `
             <div class="list-card">
               <div><div class="list-card-title" style="font-size:12.5px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div>
-              <span style="font-weight:800;color:${tx.amount >= 0 ? '#6ee7b7' : '#fda4af'};">${tx.amount >= 0 ? '+' : ''}${tx.amount} Loby Gold</span>
+              <span style="font-weight:800;color:#6ee7b7;">+${Number(tx.amount).toLocaleString('tr-TR')} Loby Gold</span>
             </div>
-          `).join('')}
+          `).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz görev, çark veya ödüllerden kazanılan Loby Gold yok.</span></div>`}
         </div>
-      ` :
+      `; })() :
       sub === 'admin' ? (() => {
         const staffUsers = (window.state.users || []).filter(u => u.role === 'admin' || u.role === 'mod');
         const activeListings = (window.state.exchangeListings || []).filter(l => l.status === 'active').length;
