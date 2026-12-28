@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails,
+} from '@firebase/rules-unit-testing';
+
+const PROJECT_ID = 'demo-lobiyogo-security';
+
+test('Firebase Emulator Suite: Firestore & Storage zero-trust rules verification', async (t) => {
+  const testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: fs.readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8'),
+      host: '127.0.0.1',
+      port: 8080,
+    },
+    storage: {
+      rules: fs.readFileSync(new URL('../../storage.rules', import.meta.url), 'utf8'),
+      host: '127.0.0.1',
+      port: 9199,
+    },
+  });
+
+  t.after(async () => {
+    await testEnv.cleanup();
+  });
+
+  await testEnv.clearFirestore();
+
+  // Seed privileged documents using security-rules-disabled context
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.doc('users/u_alice').set({
+      uid: 'u_alice',
+      name: 'Alice',
+      role: 'user',
+      lobyGold: 100,
+      photoCredits: 5,
+      vip: false,
+      aura: 10,
+      level: 1,
+    });
+    await db.doc('users/u_bob').set({
+      uid: 'u_bob',
+      name: 'Bob',
+      role: 'user',
+      lobyGold: 0,
+      photoCredits: 0,
+      vip: false,
+      aura: 0,
+      level: 1,
+    });
+    await db.doc('otp_challenges/ch_1').set({ codeHash: 'abc', used: false });
+    await db.doc('photo_credit_wallets/u_alice').set({ userId: 'u_alice', balance: 5 });
+    await db.doc('payments/pay_1').set({ userId: 'u_alice', amountMinor: 5000 });
+    await db.doc('security_audit_logs/log_1').set({ type: 'login_verified' });
+    await db.doc('rooms/rm_priv').set({
+      id: 'rm_priv',
+      roomCode: 'PR-1234',
+      name: 'Gizli Oda',
+      categoryId: 'battle_royale',
+      ownerId: 'u_alice',
+      maxUsers: 10,
+      isPrivate: true,
+      status: 'active',
+      createdAtMs: 1000,
+      updatedAtMs: 1000,
+    });
+    await db.doc('rooms/rm_priv/messages/m_1').set({
+      id: 'm_1',
+      roomId: 'rm_priv',
+      senderId: 'u_alice',
+      senderName: 'Alice',
+      text: 'Özel oda mesajı',
+      type: 'text',
+      createdAtMs: 1001,
+    });
+    await db.doc('dm_threads/u_alice__u_bob/messages/dm_1').set({
+      id: 'dm_1',
+      threadId: 'u_alice__u_bob',
+      participants: ['u_alice', 'u_bob'],
+      senderId: 'u_alice',
+      senderName: 'Alice',
+      text: 'Selam Bob',
+      type: 'text',
+      createdAtMs: 1002,
+    });
+  });
+
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const noOtpDb = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: false }).firestore();
+  const aliceDb = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, mfa_level: 1 }).firestore();
+  const bobDb = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, mfa_level: 1 }).firestore();
+  const eveDb = testEnv.authenticatedContext('u_eve', { role: 'user', otp_verified: true, mfa_level: 1 }).firestore();
+  const modDb = testEnv.authenticatedContext('u_mod', { role: 'moderator', otp_verified: true, mfa_level: 1 }).firestore();
+  const adminNoMfaDb = testEnv.authenticatedContext('u_admin', { role: 'admin', otp_verified: true, mfa_level: 1 }).firestore();
+  const adminMfaDb = testEnv.authenticatedContext('u_admin', { role: 'admin', otp_verified: true, mfa_level: 2 }).firestore();
+
+  // 1. Unauthenticated & OTP-unverified users CANNOT read protected data
+  await assertFails(unauthDb.doc('users/u_alice').get());
+  await assertFails(noOtpDb.doc('users/u_alice').get());
+  await assertFails(noOtpDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
+  await assertSucceeds(aliceDb.doc('users/u_alice').get());
+
+  // 2. Critical server-only collections are locked down
+  await assertFails(aliceDb.doc('otp_challenges/ch_1').get());
+  await assertFails(adminMfaDb.doc('otp_challenges/ch_1').get());
+  await assertFails(aliceDb.doc('photo_credit_wallets/u_alice').set({ balance: 999 }));
+  await assertFails(aliceDb.doc('payments/pay_1').set({ amountMinor: 0 }));
+  await assertFails(aliceDb.doc('security_audit_logs/log_1').get());
+  await assertFails(modDb.doc('security_audit_logs/log_1').get());
+  await assertFails(adminNoMfaDb.doc('security_audit_logs/log_1').get()); // Admin without MFA=2 blocked!
+  await assertSucceeds(adminMfaDb.doc('security_audit_logs/log_1').get());
+
+  // 3. Role, Loby Gold, and photoCredits CANNOT be modified by client
+  await assertFails(aliceDb.doc('users/u_alice').update({ role: 'admin' }));
+  await assertFails(aliceDb.doc('users/u_alice').update({ lobyGold: 999999 }));
+  await assertFails(aliceDb.doc('users/u_alice').update({ photoCredits: 999 }));
+  await assertFails(modDb.doc('users/u_bob').update({ role: 'admin' }));
+  await assertSucceeds(aliceDb.doc('users/u_alice').update({ bio: 'Yeni biyografi' }));
+
+  // 4. Private room & DM isolation
+  await assertFails(bobDb.doc('rooms/rm_priv/messages/m_1').get());
+  await assertSucceeds(aliceDb.doc('rooms/rm_priv/messages/m_1').get());
+  await assertSucceeds(bobDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
+  await assertFails(eveDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
+
+  // 5. Storage rules: OTP required, server-only feed_photos write, image-only & 5 MB max
+  const noOtpSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: false }).storage();
+  const aliceSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, mfa_level: 1 }).storage();
+  const bobSt = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, mfa_level: 1 }).storage();
+
+  const smallPng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  await assertFails(noOtpSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
+  await assertSucceeds(aliceSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(bobSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(aliceSt.ref('users/u_alice/profile/v.mp4').put(smallPng, { contentType: 'video/mp4' }));
+  // Paid feed photos are server write-only!
+  await assertFails(aliceSt.ref('users/u_alice/feed_photos/ph1.png').put(smallPng, { contentType: 'image/png' }));
+  // Report evidence scoped to uploader UID; Bob cannot read Alice's report evidence
+  await assertSucceeds(aliceSt.ref('reports/u_alice/rep1/ev.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(bobSt.ref('reports/u_alice/rep1/ev.png').getDownloadURL());
+});
