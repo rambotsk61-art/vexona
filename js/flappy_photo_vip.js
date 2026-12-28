@@ -301,18 +301,31 @@
       target.unseenVisitorIds = unseen;
     }
 
-    // Ziyaret edilen kullanıcı için bildirim kaydı
+    // Ziyaret edilen kullanıcı için bildirim kaydı (aynı ziyaretçi için günde en fazla 1 bildirim)
     if (window.state) {
       window.state.notifications = Array.isArray(window.state.notifications) ? window.state.notifications : [];
-      window.state.notifications.unshift({
-        id: 'vis_' + now + '_' + Math.random().toString(36).slice(2, 5),
-        type: 'profile_visit',
-        recipientId: target.id,
-        senderId: me.id,
-        text: `${me.name} profilini ziyaret etti.`,
-        ts: new Date(now).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
-        read: false,
+      const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+      const dayKey = new Date(now).toISOString().slice(0, 10);
+      const alreadyNotifiedToday = window.state.notifications.some(n => {
+        if (!n || n.type !== 'profile_visit') return false;
+        if (n.recipientId !== target.id || n.senderId !== me.id) return false;
+        if (Number(n.createdAtMs) > 0) return (now - Number(n.createdAtMs)) < ONE_DAY_MS;
+        if (n.dayKey) return n.dayKey === dayKey;
+        return false;
       });
+      if (!alreadyNotifiedToday) {
+        window.state.notifications.unshift({
+          id: 'vis_' + now + '_' + Math.random().toString(36).slice(2, 5),
+          type: 'profile_visit',
+          recipientId: target.id,
+          senderId: me.id,
+          text: `${me.name} profilini ziyaret etti.`,
+          ts: new Date(now).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }),
+          createdAtMs: now,
+          dayKey,
+          read: false,
+        });
+      }
     }
     window.saveState?.();
     if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
