@@ -78,7 +78,7 @@ window.loadVexonaState = function() {
         if (!Array.isArray(merged.quests)) merged.quests = base.quests;
         if (!Array.isArray(merged.exchangeListings)) merged.exchangeListings = base.exchangeListings;
         if (!Array.isArray(merged.blockedUsers)) merged.blockedUsers = [];
-        if (!Array.isArray(merged.stories)) merged.stories = base.stories || [];
+        delete merged.stories;
         if (typeof merged.loginStreak !== 'number') merged.loginStreak = base.loginStreak || 1;
         if (!Array.isArray(merged.ownedRoomBgs)) merged.ownedRoomBgs = [];
         if (!Array.isArray(merged.goldLedger)) merged.goldLedger = [];

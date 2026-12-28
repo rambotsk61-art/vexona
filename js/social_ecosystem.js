@@ -339,7 +339,34 @@ window.addCustomHashtagToProfile = function() {
   window.toggleMyHashtag(val);
 };
 
-/* ─── Advanced Photo-Only Post Composer ─── */
+/* ─── Advanced Photo-Only Post Composer (20 TL • Max 3 Photos) ─── */
+window.LOBI_POST_PLAN = {
+  id: 'post_share_3',
+  label: 'Paylaşım Paketi',
+  tryMinor: 2000,
+  priceTry: 20,
+  maxPhotos: 3,
+};
+
+window.getPostSharePlanQuote = function() {
+  const plan = window.LOBI_POST_PLAN;
+  try {
+    const prefs = window.getGlobalPrefs ? window.getGlobalPrefs() : { currency: 'TRY' };
+    const cur = window.getCurrencyInfo ? window.getCurrencyInfo(prefs.currency) : { code: 'TRY', symbol: '₺', minorUnits: 2 };
+    const fx = (window.GLOBAL_FX_RATES || { TRY: 1 });
+    const tryRate = fx.TRY || 1;
+    const rate = fx[cur.code] || tryRate;
+    const convertedMajor = (plan.tryMinor / 100) * (rate / tryRate);
+    const subtotalMinor = Math.round(convertedMajor * Math.pow(10, cur.minorUnits || 2));
+    const displayPrice = window.formatMoney
+      ? window.formatMoney(subtotalMinor, cur.code)
+      : '20,00 ₺';
+    return { ...plan, currency: cur.code, subtotalMinor, displayPrice };
+  } catch (_) {
+    return { ...plan, currency: 'TRY', subtotalMinor: 2000, displayPrice: '20,00 ₺' };
+  }
+};
+
 window.openEcoNewPost = function() {
   window.ui.ecoDraft = { text: '', images: [], visibility: 'followers', tags: '' };
   window.openModal('eco_new_post');
@@ -348,16 +375,27 @@ window.openEcoNewPost = function() {
 window.handleEcoPostFiles = function(input) {
   const files = [...(input?.files || [])];
   if (!files.length) return;
+  const maxPhotos = window.LOBI_POST_PLAN.maxPhotos || 3;
   const draft = window.ui.ecoDraft || { text: '', images: [], visibility: 'followers', tags: '' };
+  if (draft.images.length >= maxPhotos) {
+    window.showToast(`⚠️ En fazla ${maxPhotos} fotoğraf ekleyebilirsin.`);
+    input.value = '';
+    return;
+  }
   let added = 0;
+  let skippedForLimit = false;
   for (const f of files) {
     if (!f.type.startsWith('image/')) {
       window.showToast('⚠️ Yalnızca fotoğraf dosyaları eklenebilir (video desteklenmez).');
       continue;
     }
-    if (draft.images.length >= 6) break;
+    if (draft.images.length + added >= maxPhotos) {
+      skippedForLimit = true;
+      break;
+    }
     const reader = new FileReader();
     reader.onload = ev => {
+      if (draft.images.length >= maxPhotos) return;
       if (typeof ev.target?.result === 'string' && ev.target.result.startsWith('data:image/')) {
         draft.images.push(ev.target.result);
         window.ui.ecoDraft = draft;
@@ -367,7 +405,10 @@ window.handleEcoPostFiles = function(input) {
     reader.readAsDataURL(f);
     added++;
   }
-  if (!added) input.value = '';
+  if (skippedForLimit) {
+    window.showToast(`⚠️ 20 ₺ paylaşım paketiyle en fazla ${maxPhotos} fotoğraf paylaşabilirsin.`);
+  }
+  input.value = '';
 };
 
 window.moveEcoDraftImage = function(idx, dir) {
@@ -390,18 +431,38 @@ window.removeEcoDraftImage = function(idx) {
 window.submitEcoPost = function() {
   window.ensureSocialEcosystemState();
   const me = window.getMe();
+  const maxPhotos = window.LOBI_POST_PLAN.maxPhotos || 3;
+  const quote = window.getPostSharePlanQuote();
   const textEl = document.getElementById('eco-post-text');
   const tagEl = document.getElementById('eco-post-tags');
   const visEl = document.getElementById('eco-post-vis');
   const text = (textEl?.value || '').trim();
   const extraTags = (tagEl?.value || '').split(/[\s,]+/).map(x => x.replace(/^#+/, '').toLocaleLowerCase('tr-TR')).filter(x => x.length >= 2);
-  const imgs = (window.ui.ecoDraft?.images || []).filter(window.isSafePhotoDataUrl);
+  const imgs = (window.ui.ecoDraft?.images || []).filter(window.isSafePhotoDataUrl).slice(0, maxPhotos);
   const vis = visEl?.value || 'followers';
 
   if (!text && imgs.length === 0) {
     window.showToast('Lütfen yazı veya en az 1 fotoğraf ekle.');
     return;
   }
+
+  const confirmed = typeof window.confirm === 'function'
+    ? window.confirm(`Bu paylaşımı yayınlamak için ${quote.displayPrice} ödeme onaylanacaktır (en fazla ${maxPhotos} fotoğraf).\n\nÖdemeyi onaylayıp paylaşmak istiyor musun?`)
+    : true;
+  if (!confirmed) return;
+
+  window.state.paymentHistory = Array.isArray(window.state.paymentHistory) ? window.state.paymentHistory : [];
+  window.state.paymentHistory.unshift({
+    orderId: 'post_' + Date.now(),
+    packageId: quote.id,
+    title: `Paylaşım (${imgs.length} fotoğraf)`,
+    amountMinor: quote.subtotalMinor,
+    currency: quote.currency,
+    displayPrice: quote.displayPrice,
+    status: 'paid',
+    at: new Date().toISOString(),
+  });
+
   const combinedTags = [...new Set([...window.extractHashtagsLocal(text), ...extraTags])];
   const post = {
     id: 'p_' + Date.now(),
@@ -419,13 +480,16 @@ window.submitEcoPost = function() {
     reactions: {},
     myReactions: [],
     comments: [],
+    paidAmount: quote.displayPrice,
   };
   window.state.posts.unshift(post);
   window.ui.ecoDraft = null;
+  if (typeof window.progressQuest === 'function') window.progressQuest('q5');
   window.saveState?.();
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.closeModal();
   window.renderApp();
-  window.showToast('✅ Paylaşımın Sosyal Akışa eklendi!');
+  window.showToast(`✅ Ödeme alındı (${quote.displayPrice}) ve paylaşımın eklendi!`);
 };
 
 /* ─── Enhanced Comments (Replies, Emoji, Delete) & Likers ─── */
@@ -484,12 +548,19 @@ window.renderSocialEcosystemModal = function(type) {
 
   if (type === 'eco_new_post') {
     const d = window.ui.ecoDraft || { text: '', images: [], visibility: 'followers', tags: '' };
+    const maxPhotos = window.LOBI_POST_PLAN.maxPhotos || 3;
+    const quote = window.getPostSharePlanQuote();
+    const limitReached = d.images.length >= maxPhotos;
     return `
       <div class="sheet-header">
         <div class="sheet-title">📸 Yeni Paylaşım Oluştur</div>
         <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
       </div>
-      <div style="font-size:11px;color:var(--text-secondary);">Yalnızca fotoğraf ve yazı desteklenir (video yok). İstersen sadece yazı, sadece fotoğraf veya ikisini birlikte paylaş.</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(168,85,247,0.14);border:1px solid rgba(192,132,252,0.45);font-size:11.5px;color:#e9d5ff;">
+        <span>💳 Paylaşım Ücreti: <b>${window.esc(quote.displayPrice)}</b> • Maks. ${maxPhotos} fotoğraf</span>
+        <span class="badge-pill" style="background:rgba(15,23,42,0.75);color:#fff;">${d.images.length}/${maxPhotos}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-secondary);">Yalnızca fotoğraf ve yazı desteklenir (video yok). ${window.esc(quote.displayPrice)} ödeme ile en fazla ${maxPhotos} fotoğraf paylaşabilirsin.</div>
 
       <textarea id="eco-post-text" rows="3" maxlength="2000" placeholder="Bugün ne yapıyorsun? #PES #Football..."
         style="width:100%;padding:10px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid var(--border-subtle);color:#fff;font-size:13px;">${window.esc(d.text || '')}</textarea>
@@ -499,11 +570,11 @@ window.renderSocialEcosystemModal = function(type) {
       </div>
 
       <div class="grid-2" style="gap:7px;">
-        <label class="btn-secondary" style="padding:9px;font-size:11.5px;justify-content:center;cursor:pointer;">
-          🖼️ Galeriden Seç
+        <label class="btn-secondary" style="padding:9px;font-size:11.5px;justify-content:center;cursor:${limitReached ? 'not-allowed' : 'pointer'};opacity:${limitReached ? '0.5' : '1'};pointer-events:${limitReached ? 'none' : 'auto'};">
+          🖼️ Galeriden Seç (${d.images.length}/${maxPhotos})
           <input type="file" accept="image/*" multiple style="display:none;" onchange="window.handleEcoPostFiles(this)" />
         </label>
-        <label class="btn-secondary" style="padding:9px;font-size:11.5px;justify-content:center;cursor:pointer;">
+        <label class="btn-secondary" style="padding:9px;font-size:11.5px;justify-content:center;cursor:${limitReached ? 'not-allowed' : 'pointer'};opacity:${limitReached ? '0.5' : '1'};pointer-events:${limitReached ? 'none' : 'auto'};">
           📷 Kamera ile Çek
           <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="window.handleEcoPostFiles(this)" />
         </label>
@@ -532,7 +603,7 @@ window.renderSocialEcosystemModal = function(type) {
         <option value="only_me">🔒 Sadece Ben</option>
       </select>
 
-      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.submitEcoPost()">🚀 Paylaş</button>
+      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.submitEcoPost()">🚀 ${window.esc(quote.displayPrice)} Öde ve Paylaş</button>
     `;
   }
 

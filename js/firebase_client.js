@@ -135,7 +135,6 @@
         if (data.username) me.username = String(data.username).slice(0, 32);
         if (typeof data.gender === 'string' && data.gender) me.gender = data.gender;
         if (typeof data.bio === 'string') me.bio = data.bio;
-        if (typeof data.statusQuote === 'string') me.statusQuote = data.statusQuote;
         if (data.avatarConfig && typeof data.avatarConfig === 'object' && Object.keys(data.avatarConfig).length) {
           me.avatarConfig = Object.assign({}, me.avatarConfig || {}, data.avatarConfig);
         }
@@ -169,7 +168,6 @@
         username: String(me.username || '').trim().slice(0, 32),
         gender: me.gender === 'male' || me.gender === 'female' ? me.gender : '',
         bio: String(me.bio || '').slice(0, 240),
-        statusQuote: String(me.statusQuote || '').slice(0, 80),
         avatarConfig: sanitizeAvatarConfig(me.avatarConfig),
         photoUrl,
         lastNameChangeMs: Math.max(0, Number(me.lastNameChangeMs) || 0),
@@ -588,7 +586,6 @@
                   username: ('@' + (u.displayName || me.name || 'oyuncu').toLowerCase().replace(/[^a-z0-9_]/g, '')).slice(0, 32),
                   gender: me.gender === 'male' || me.gender === 'female' ? me.gender : '',
                   bio: String(me.bio || '').slice(0, 240),
-                  statusQuote: String(me.statusQuote || '').slice(0, 80),
                   avatarConfig: sanitizeAvatarConfig(me.avatarConfig),
                   photoUrl: u.photoURL && /^https?:\/\//i.test(u.photoURL) ? u.photoURL.slice(0, 2048) : '',
                   role: 'user',

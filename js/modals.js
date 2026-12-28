@@ -532,7 +532,6 @@ window.renderActiveModal = function(modal) {
             <span style="opacity:0.8;">📋</span>
           </button>
           <p style="font-size:12.5px;color:var(--text-secondary);">${window.esc(u.bio || 'LOBIYOGO oyuncusu')}</p>
-          ${u.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(u.statusQuote)}</div>` : ''}
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
             <span class="badge-pill" style="background:rgba(192,132,252,0.2);border:1px solid rgba(216,180,254,0.6);color:#f3e8ff;box-shadow:0 0 10px rgba(216,180,254,0.35);font-weight:800;">✨ Aura ${window.formatNum(typeof window.getUserAura === 'function' ? window.getUserAura(u) : ((u.popularity || 0) + (u.protection || 0)))}</span>
           </div>
@@ -548,24 +547,7 @@ window.renderActiveModal = function(modal) {
       ` : ''}
     `;
   } else if (type === 'new_post') {
-    body = `
-      <div class="sheet-header"><div class="sheet-title">✍️ Yeni Gönderi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div class="field"><label>Ne düşünüyorsun?</label><textarea id="np-text" rows="3" placeholder="Toplulukla paylaş..."></textarea></div>
-      <div class="field"><label>Kapak Görseli (Opsiyonel)</label>
-        <select id="np-img">
-          <option value="">Görselsiz</option>
-          ${window.VEXONA_CATEGORIES.filter(c => !c.empty).map(c => `<option value="${c.img}">${c.emoji} ${window.esc(c.name)}</option>`).join('')}
-        </select>
-      </div>
-      <label class="list-card" style="cursor:pointer;font-size:12px;"><input id="np-poll-toggle" type="checkbox" style="width:auto;" onchange="document.getElementById('np-poll-wrap').style.display=this.checked?'flex':'none'" /> 📊 Anket Ekle</label>
-      <div id="np-poll-wrap" style="display:none;flex-direction:column;gap:7px;">
-        <div class="field"><label>Anket Sorusu</label><input id="np-poll-q" type="text" placeholder="Örn: Bu akşam hangi oda?" /></div>
-        <div class="field"><label>Seçenek 1</label><input id="np-poll-o1" type="text" placeholder="Örn: Music & Chill" /></div>
-        <div class="field"><label>Seçenek 2</label><input id="np-poll-o2" type="text" placeholder="Örn: Battle Arena" /></div>
-        <div class="field"><label>Seçenek 3 (Opsiyonel)</label><input id="np-poll-o3" type="text" placeholder="Örn: Fantasy Kingdom" /></div>
-      </div>
-      <button class="btn-primary" onclick="window.submitNewPost()">Paylaş</button>
-    `;
+    body = typeof window.renderSocialEcosystemModal === 'function' ? window.renderSocialEcosystemModal('eco_new_post') : '';
   } else if (type === 'comments') {
     const p = window.state.posts.find(x => x.id === payload);
     if (!p) return '';
@@ -1023,7 +1005,6 @@ window.renderActiveModal = function(modal) {
         </div>
         <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" maxlength="24" value="${window.esc(me.username)}" /></div>
         <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="3" maxlength="160">${window.esc(me.bio)}</textarea></div>
-        <div class="field"><label>Durum Sözü</label><input id="ep-quote" type="text" maxlength="60" placeholder="Kısa ruh halin..." value="${window.esc(me.statusQuote || '')}" /></div>
         <button class="btn-primary" style="width:100%;padding:13px;margin-top:4px;" onclick="window.saveProfileEdit()">Değişiklikleri Kaydet</button>
       </div>
     </div>`;
@@ -1051,13 +1032,6 @@ window.renderActiveModal = function(modal) {
         ${window.ui.wheelSpinning ? 'Dönüyor...' : wheelReady ? '🎲 Çarkı Çevir!' : 'Bugün Kullanıldı — Yarın Gel'}
       </button>
     `;
-  } else if (type === 'story_viewer') {
-    if (typeof window.renderEnhancedStoryViewer === 'function') {
-      return window.renderEnhancedStoryViewer(payload);
-    }
-    return '';
-  } else if (type === 'new_story') {
-    body = typeof window.renderNewStatusStudioModal === 'function' ? window.renderNewStatusStudioModal() : '';
   } else if (type === 'avatar_choice') {
     body = typeof window.renderAvatarChoiceModal === 'function' ? window.renderAvatarChoiceModal() : '';
   } else if (type === 'photo_lightbox') {
@@ -1158,7 +1132,7 @@ window.renderActiveModal = function(modal) {
     : '';
 
   const mNoAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
-  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='new_story'&&typeof window.handleStatusBackNavigation==='function'){window.handleStatusBackNavigation();}else if(window.ui.modal&&window.ui.modal.type==='mkt_create'&&typeof window.mktCloseCreateModal==='function'){window.mktCloseCreateModal();}else{window.closeModal();}}">
+  return `<div class="modal-backdrop${mNoAnim}" onclick="if(event.target===this){if(window.ui.modal&&window.ui.modal.type==='mkt_create'&&typeof window.mktCloseCreateModal==='function'){window.mktCloseCreateModal();}else{window.closeModal();}}">
     <div class="modal-sheet${mNoAnim}">${nestedBackBar}${body}</div>
   </div>`;
 };

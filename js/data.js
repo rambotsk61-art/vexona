@@ -145,17 +145,10 @@ window.VEXONA_INITIAL_STATE = {
     { id: 'tx1', title: 'Hoş Geldin Bonusu', amount: +2500, time: 'Bugün 18:00', type: 'reward' },
     { id: 'tx2', title: 'Neon Kıvılcım Hediyesi', amount: -50, time: 'Bugün 20:30', type: 'spend' }
   ],
-  stories: [
-    { id: 'st1', userId: 'u_zeynep', text: 'Gece Lo-Fi odası başladı, kulaklıkları takın! 🎧', color: '#7c3aed', time: '12 dk önce', seen: false },
-    { id: 'st2', userId: 'u_emir', text: 'Squad turnuvasına 2 kişi kaldı ⚔️', color: '#0ea5e9', time: '34 dk önce', seen: false },
-    { id: 'st3', userId: 'u_mira', text: 'Yeni Aurora hediyesi çok iyi görünüyor ✨', color: '#ec4899', time: '1 sa önce', seen: false },
-    { id: 'st4', userId: 'u_selin', text: 'Birazdan sürpriz çekiliş yayını var! 🎁', color: '#10b981', time: '2 sa önce', seen: true }
-  ],
   users: [
     {
       id: 'u_me', profileId: 'VX-100101', name: 'KuzeyNova', username: '@kuzeynova', role: 'user', gender: 'male',
       bio: 'Strateji, gece sohbetleri ve sesli turnuvalar 🚀',
-      statusQuote: 'Bu akşam yeni oda açıyoruz ✨',
       profileTrack: 'lofi_night',
       level: 14, popularity: 12450, protection: 3200, giftsReceived: 48,
       orbs: 2450, vip: false, followers: 1280, following: 194,
@@ -182,7 +175,6 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'u_zeynep', profileId: 'VX-100102', name: 'ZeynepK', username: '@zeynepk', role: 'mod', gender: 'female',
       bio: 'Music & Chill ev sahibi | Lo-Fi küratörü 🎧',
-      statusQuote: 'Gece yayındayım 🌙',
       profileTrack: 'chill_rain',
       level: 28, popularity: 48920, protection: 14500, giftsReceived: 312,
       online: true, frame: 'gold',
@@ -195,7 +187,6 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'u_emir', profileId: 'VX-100103', name: 'EmirPulse', username: '@emirpulse', role: 'user', gender: 'male',
       bio: 'Battle Arena kaptanı • Her akşam 22:00 turnuva',
-      statusQuote: 'Turnuva kadrosu toplanıyor 🔥',
       profileTrack: 'hype_arena',
       level: 24, popularity: 39100, protection: 9800, giftsReceived: 244,
       online: true, frame: 'violet',
@@ -208,7 +199,6 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'u_mira', profileId: 'VX-100104', name: 'MiraLux', username: '@miralux', role: 'user', gender: 'female',
       bio: 'Fantasy Kingdom RP & hikâye anlatıcısı ✨',
-      statusQuote: 'Kutup kulesi bölümü başladı 👑',
       profileTrack: 'cyber_wave',
       level: 31, popularity: 54200, protection: 18900, giftsReceived: 405,
       online: true, frame: 'rose',
@@ -221,7 +211,6 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'u_arden', profileId: 'VX-100105', name: 'ArdenZero', username: '@ardenzero', role: 'user', gender: 'male',
       bio: 'Tactical Zone stratejisti • Takım arıyorum',
-      statusQuote: 'Antrenmandayım 🎯',
       level: 19, popularity: 21340, protection: 5100, giftsReceived: 98,
       online: false, frame: 'neon',
       avatarConfig: {
@@ -233,7 +222,6 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'u_selin', profileId: 'VX-100106', name: 'SelinEcho', username: '@selinecho', role: 'user', gender: 'female',
       bio: 'Creator Arena içerik üreticisi & yayıncı',
-      statusQuote: 'Yeni içerik yolda 🎙️',
       level: 22, popularity: 33400, protection: 8600, giftsReceived: 189,
       online: true, frame: 'violet',
       avatarConfig: {

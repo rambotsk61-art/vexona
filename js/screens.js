@@ -1,36 +1,5 @@
 /* 5 Primary Tab Screens for VEXONA: Discover, Messages, Feed, Store, Profile */
 
-window.renderStoriesStrip = function() {
-  const me = window.getMe();
-  const groups = typeof window.getGroupedStoryUsers === 'function' ? window.getGroupedStoryUsers() : [];
-  const myGroup = groups.find(g => g.userId === me.id) || null;
-  const otherGroups = groups.filter(g => g.userId !== me.id);
-  const myRingCls = myGroup ? (myGroup.hasUnseen ? 'fresh' : 'seen') : 'add-ring';
-
-  return `
-  <section class="stories-strip" aria-label="Hikâyeler ve durum halkaları">
-    <div class="story-item" style="position:relative;">
-      <button class="story-ring ${myRingCls}" style="border:none;cursor:pointer;position:relative;" onclick="${myGroup ? `window.onProfileAvatarTap('${me.id}')` : `window.openNewStatusStudio('photo')`}" aria-label="Senin durumun">
-        ${window.renderUserAvatar(me, 48, false)}
-        ${myGroup && myGroup.totalCount > 1 ? `<span style="position:absolute;top:-2px;right:-2px;background:#0ea5e9;color:#fff;font-size:9px;font-weight:800;border-radius:99px;padding:1px 5px;border:1.5px solid #090d1f;">${myGroup.totalCount}</span>` : ''}
-      </button>
-      <button class="story-add-badge" style="position:absolute;right:2px;bottom:18px;border:none;cursor:pointer;" onclick="event.stopPropagation();window.openNewStatusStudio('photo')" title="Yeni Durum Ekle">+</button>
-      <span class="story-name">Senin</span>
-    </div>
-    ${otherGroups.map(grp => {
-      const u = window.getUser(grp.userId);
-      if (!u) return '';
-      return `<button class="story-item" onclick="window.openStory('${grp.firstUnseenId}')">
-        <div class="story-ring ${grp.hasUnseen ? 'fresh' : 'seen'}" style="position:relative;">
-          ${window.renderUserAvatar(u, 48, false)}
-          ${grp.totalCount > 1 ? `<span style="position:absolute;top:-2px;right:-2px;background:#a855f7;color:#fff;font-size:9px;font-weight:800;border-radius:99px;padding:1px 5px;border:1.5px solid #090d1f;">${grp.totalCount}</span>` : ''}
-        </div>
-        <span class="story-name">${window.esc(u.name)}</span>
-      </button>`;
-    }).join('')}
-  </section>`;
-};
-
 window.renderDiscoverScreen = function() {
   const me = window.getMe();
   const today = new Date().toISOString().slice(0, 10);
@@ -325,12 +294,9 @@ window.renderFeedScreen = function() {
       <h1 class="section-title" style="font-size:18px;">📰 Sosyal Akış</h1>
       <div style="display:flex;gap:6px;">
         <button class="btn-secondary" style="padding:6px 10px;font-size:11.5px;" onclick="window.openModal('privacy_settings')">🔒 Gizlilik</button>
-        <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openEcoNewPost ? window.openEcoNewPost() : window.openModal('new_post')">+ Paylaş</button>
+        <button class="btn-primary" style="padding:6px 12px;font-size:12px;" onclick="window.openEcoNewPost()">+ Paylaş</button>
       </div>
     </div>
-
-    <!-- Stories / Status Rings -->
-    ${window.renderStoriesStrip()}
 
     <!-- Hashtag Discovery, Pending Meet Requests & Smart People Discovery -->
     ${typeof window.renderFeedDiscoveryHeader === 'function' ? window.renderFeedDiscoveryHeader() : ''}
@@ -508,21 +474,16 @@ window.renderProfileScreen = function() {
       <div class="profile-dual-visual">
         <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
           <div style="display:flex;align-items:center;gap:10px;">
-            ${(() => {
-              const myStories = typeof window.getActiveStoriesForUser === 'function' ? window.getActiveStoriesForUser(me.id) : [];
-              const hasActive = myStories.length > 0;
-              const ringCls = hasActive ? (myStories.some(s => !s.seen) ? 'fresh' : 'seen') : '';
-              return `<div style="position:relative;flex-shrink:0;">
-                <button type="button" onclick="window.onProfileAvatarTap('${me.id}')" title="${hasActive ? 'Profil fotoğrafı veya durumlarım' : 'Profil fotoğrafını büyüt'}"
-                  class="${hasActive ? `story-ring ${ringCls}` : ''}" style="border:none;background:none;padding:${hasActive ? '3px' : '0'};cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;">
-                  ${window.renderUserAvatar(me, 54, !hasActive)}
-                </button>
-                <label class="av-cam-badge" title="Galeriden profil fotoğrafı seç" style="cursor:pointer;">
-                  📷
-                  <input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" />
-                </label>
-              </div>`;
-            })()}
+            <div style="position:relative;flex-shrink:0;">
+              <button type="button" onclick="window.openModal('avatar_preview')" title="Profil fotoğrafını büyüt"
+                style="border:none;background:none;padding:0;cursor:pointer;border-radius:50%;display:flex;align-items:center;justify-content:center;">
+                ${window.renderUserAvatar(me, 54, true)}
+              </button>
+              <label class="av-cam-badge" title="Galeriden profil fotoğrafı seç" style="cursor:pointer;">
+                📷
+                <input type="file" hidden accept="image/*" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" />
+              </label>
+            </div>
             <div style="min-width:0;">
               <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
                 ${window.esc(me.name)}${window.renderGenderBadge(me)} ${me.vip ? '<span class="badge-pill amber">VIP</span>' : ''}
@@ -535,7 +496,6 @@ window.renderProfileScreen = function() {
             </div>
           </div>
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(me.bio)}</p>
-          ${me.statusQuote ? `<div class="status-quote-pill">💭 ${window.esc(me.statusQuote)}</div>` : ''}
           <div style="display:flex;gap:5px;margin-top:4px;flex-wrap:nowrap;">
             <button class="btn-primary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('avatar_studio')">🎭 Stüdyo</button>
             <button class="btn-secondary" style="padding:5px 8px;font-size:10.5px;white-space:nowrap;" onclick="window.openModal('edit_profile')">✏️ Düzenle</button>
@@ -669,23 +629,12 @@ window.renderMyBlogTab = function(me) {
     : '';
   return `
   <div class="blog-composer">
-    <div style="display:flex;align-items:center;justify-content:space-between;">
-      <div class="section-title" style="font-size:14px;">📝 Bloğum'a Yeni Kayıt</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+      <div class="section-title" style="font-size:14px;">📝 Bloğum</div>
       <span class="badge-pill cyan">${posts.length} Kayıt</span>
     </div>
-    <textarea id="blog-draft-text" rows="3" maxlength="500" placeholder="Bugün neler oldu? Fotoğraf ve yazı ekle...">${window.esc(window.ui.blogDraftText || '')}</textarea>
-    ${draftPhoto ? `
-      <div class="blog-draft-preview">
-        <img src="${draftPhoto}" alt="Seçilen fotoğraf" />
-        <button class="icon-btn blog-draft-rm" onclick="window.clearBlogDraftPhoto()" aria-label="Fotoğrafı kaldır">✕</button>
-      </div>` : ''}
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-      <label class="btn-secondary" style="padding:7px 11px;font-size:11.5px;cursor:pointer;">
-        📷 Galeriden Fotoğraf
-        <input type="file" hidden accept="image/*" onchange="window.handleBlogPhotoPick(this.files[0]);this.value=''" />
-      </label>
-      <button class="btn-primary" style="padding:7px 16px;font-size:12px;" onclick="window.submitBlogPost()">Paylaş</button>
-    </div>
+    <p style="font-size:11.5px;color:var(--text-secondary);margin:0;">Paylaşımlar yalnızca Sosyal Akış'taki <b>Paylaş</b> butonundan yapılabilir (20 ₺ / en fazla 3 fotoğraf).</p>
+    <button class="btn-primary" style="width:100%;padding:9px;font-size:12px;" onclick="window.openEcoNewPost()">+ Paylaş</button>
   </div>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
     ${posts.length ? posts.map(bp => {

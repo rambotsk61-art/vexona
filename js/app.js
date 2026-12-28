@@ -208,7 +208,6 @@ window.openModal = (type, payload = null) => {
   window.renderOverlays();
 };
 window.closeModal = () => {
-  if (typeof window.stopStoryAutoProgress === 'function') window.stopStoryAutoProgress();
   window.ui.dmEmojiOpen = false;
   window.ui.dmGiftOpen = false;
   if (window.ui.modal?.type === 'exit_confirm') {
@@ -257,13 +256,6 @@ window.handleBackNavigation = function() {
     window.ui.emojiPickerOpen = false;
     window.renderOverlays();
     return 'handled';
-  }
-  // 2.5 Dedicated back-button, keyboard, emoji & unsaved-progress guard for Status Composer/Viewer
-  if (window.ui.modal && (window.ui.modal.type === 'new_story' || window.ui.modal.type === 'story_viewer')) {
-    if (typeof window.handleStatusBackNavigation === 'function') {
-      const res = window.handleStatusBackNavigation();
-      if (res === 'handled') return 'handled';
-    }
   }
   // 2.6 Dedicated back-button, keyboard-first & discard-progress guard for Marketplace listing composer
   if (window.ui.modal && window.ui.modal.type === 'mkt_create') {
@@ -1011,30 +1003,10 @@ window.togglePostLike = pid => {
 };
 window.togglePostSave = pid => { const p = window.state.posts.find(x => x.id === pid); if (p) { p.saved = !p.saved; window.renderApp(); window.showToast(p.saved ? 'Gönderi kaydedildi' : 'Kayıttan çıkarıldı'); } };
 window.submitNewPost = function() {
-  const text = (document.getElementById('np-text')?.value || '').trim();
-  const img = document.getElementById('np-img')?.value || '';
-  if (!text) return;
-  const check = window.SENTINEL.analyzeContentRisk(text);
-  if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
-  let poll = null;
-  if (document.getElementById('np-poll-toggle')?.checked) {
-    const pq = (document.getElementById('np-poll-q')?.value || '').trim().slice(0, 60) || text.slice(0, 48);
-    const opts = ['np-poll-o1', 'np-poll-o2', 'np-poll-o3']
-      .map(id => (document.getElementById(id)?.value || '').trim().slice(0, 40))
-      .filter(Boolean)
-      .map(label => ({ label, votes: 0 }));
-    if (opts.length >= 2) poll = { question: pq, options: opts, myVote: null };
+  if (typeof window.openEcoNewPost === 'function') {
+    window.openEcoNewPost();
+    window.showToast('Paylaşım yapmak için Paylaş ekranından 20,00 ₺ ödeme yapmalısın.');
   }
-  window.state.posts.unshift({
-    id: 'p_' + Date.now(), userId: window.state.currentUserId, time: 'Şimdi',
-    text, img, likes: 1, liked: true, saved: false,
-    reactions: {}, myReactions: [], poll, comments: []
-  });
-  window.progressQuest('q5');
-  window.vibrateTap(16);
-  window.closeModal();
-  window.renderApp();
-  window.showToast(poll ? '📊 Anketli gönderin paylaşıldı!' : 'Gönderin paylaşıldı!');
 };
 window.submitComment = function(pid) {
   const inp = document.getElementById('cm-input');
@@ -1200,14 +1172,9 @@ window.saveProfileEdit = function() {
   const name = (document.getElementById('ep-name')?.value || '').trim().slice(0, 32);
   const user = (document.getElementById('ep-user')?.value || '').trim().slice(0, 24);
   const bio = (document.getElementById('ep-bio')?.value || '').trim().slice(0, 160);
-  const quote = (document.getElementById('ep-quote')?.value || '').trim().slice(0, 60);
   if (bio) {
     const check = window.SENTINEL.analyzeContentRisk(bio);
     if (!check.allowed) { window.showToast('⛔ ' + check.reasons[0]); return; }
-  }
-  if (quote) {
-    const qcheck = window.SENTINEL.analyzeContentRisk(quote);
-    if (!qcheck.allowed) { window.showToast('⛔ ' + qcheck.reasons[0]); return; }
   }
   if (name && name !== me.name) {
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -1231,7 +1198,7 @@ window.saveProfileEdit = function() {
   }
   if (user) me.username = user.startsWith('@') ? user : '@' + user.replace(/[^a-zA-Z0-9_]/g, '');
   if (bio) me.bio = bio;
-  me.statusQuote = quote;
+  delete me.statusQuote;
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.saveUserProfile === 'function') {
     window.LOBI_FIREBASE.saveUserProfile(me);
@@ -1447,25 +1414,7 @@ window.saveAvatarLook = function() {
   window.showToast('Avatar görünümün kaydedildi ✨');
 };
 
-/* Stories, Polls, Reactions, Voice Notes */
-window.openStory = function(storyId) {
-  window.vibrateTap(10);
-  window.openModal('story_viewer', storyId);
-  window.saveVexonaState();
-};
-window.submitNewStory = function() {
-  const text = (document.getElementById('st-text')?.value || '').trim().slice(0, 120);
-  const color = document.getElementById('st-color')?.value || '#7c3aed';
-  if (!text) { window.showToast('Lütfen kısa bir durum mesajı yaz'); return; }
-  const check = window.SENTINEL.analyzeContentRisk(text);
-  if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
-  window.state.stories = window.state.stories || [];
-  window.state.stories.unshift({ id: 'st_' + Date.now(), userId: window.state.currentUserId, text, color, time: 'Şimdi', seen: false });
-  window.vibrateTap(14);
-  window.closeModal();
-  window.renderApp();
-  window.showToast('✨ Hikâyen paylaşıldı!');
-};
+/* Polls, Reactions, Voice Notes */
 window.votePoll = function(postId, optIdx) {
   const p = window.state.posts.find(x => x.id === postId);
   if (!p || !p.poll || !p.poll.options[optIdx]) return;
@@ -1664,30 +1613,10 @@ function formatBlogDateTR(d = new Date()) {
 }
 
 window.submitBlogPost = function() {
-  const txtEl = document.getElementById('blog-draft-text');
-  const text = (txtEl ? txtEl.value : (window.ui.blogDraftText || '')).trim().slice(0, 500);
-  const photoUrl = window.ui.blogDraftPhoto || '';
-  if (!text && !photoUrl) {
-    window.showToast('Lütfen yazı veya fotoğraf ekle');
-    return;
+  if (typeof window.openEcoNewPost === 'function') {
+    window.openEcoNewPost();
+    window.showToast('Paylaşım yapmak için Paylaş ekranından 20,00 ₺ ödeme yapmalısın.');
   }
-  if (text && window.SENTINEL?.analyzeContentRisk) {
-    const check = window.SENTINEL.analyzeContentRisk(text);
-    if (!check.allowed) { window.showToast('⛔ ' + (check.reasons[0] || 'İçerik engellendi')); return; }
-  }
-  const me = window.getMe();
-  me.blogPosts = Array.isArray(me.blogPosts) ? me.blogPosts : [];
-  me.blogPosts.unshift({
-    id: 'bl_' + Date.now(),
-    text,
-    photoUrl,
-    date: formatBlogDateTR(new Date())
-  });
-  window.ui.blogDraftText = '';
-  window.ui.blogDraftPhoto = '';
-  window.vibrateTap(18);
-  window.renderApp();
-  window.showToast('📝 Bloğuna eklendi!');
 };
 
 window.deleteBlogPost = function(id) {
