@@ -713,11 +713,61 @@ window.mktCloseCreateModal = function() {
   return window.mktHandleBackNavigation();
 };
 
-window.mktHandlePhotoFiles = function(input) {
-  if (input) input.value = '';
-  if (typeof window.showToast === 'function') {
-    window.showToast('⛔ LobyGo metin tabanlıdır; fotoğraf/video yüklenemez.');
+window.MKT_MAX_PHOTOS = 3;
+
+window.mktHandlePhotoFiles = async function(input) {
+  const d = _mktUi().draft;
+  if (!d || !input || !input.files) return;
+  if (!Array.isArray(d.photos)) d.photos = [];
+  const maxPhotos = window.MKT_MAX_PHOTOS || 3;
+  const remain = maxPhotos - d.photos.length;
+  if (remain <= 0) {
+    window.showToast(`En fazla ${maxPhotos} fotoğraf ekleyebilirsiniz.`);
+    input.value = '';
+    return;
   }
+  const files = Array.from(input.files).slice(0, remain);
+  const existingSrcs = new Set(window.mktGetDraftPhotoSrcs(d));
+  const allowedMimes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+  for (const file of files) {
+    const mime = String(file.type || '').toLowerCase();
+    if (mime.startsWith('video/')) {
+      window.showToast('⛔ Video yükleme kesinlikle kapalıdır.');
+      continue;
+    }
+    if (!allowedMimes.has(mime)) {
+      window.showToast('Yalnızca JPEG, PNG, WebP veya GIF fotoğraf yükleyebilirsiniz.');
+      continue;
+    }
+    try {
+      if (typeof window.flappyVerifyImageMagicBytes === 'function') {
+        await window.flappyVerifyImageMagicBytes(file);
+      }
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = ev => resolve(String(ev.target?.result || ''));
+        reader.onerror = () => reject(new Error('Fotoğraf okunamadı.'));
+        reader.readAsDataURL(file);
+      });
+      if (!_mktSafeImg(dataUrl)) {
+        window.showToast('Geçersiz görsel formatı.');
+        continue;
+      }
+      if (existingSrcs.has(dataUrl)) {
+        window.showToast('Aynı fotoğraf zaten eklendi.');
+        continue;
+      }
+      if (d.photos.length < maxPhotos) {
+        existingSrcs.add(dataUrl);
+        d.photos.push({ src: dataUrl, uploadState: 'uploaded' });
+      }
+    } catch (err) {
+      window.showToast('⛔ ' + (err?.message || 'Fotoğraf eklenemedi.'));
+    }
+  }
+  input.value = '';
+  window.mktFlushDraftSave('photo_add');
+  if (typeof window.renderOverlays === 'function') window.renderOverlays();
 };
 
 window.mktMovePhoto = function(idx, delta) {
@@ -989,9 +1039,25 @@ window.renderMktCreateModal = function() {
     </div>
     ${d.step === 1 ? `
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <div style="font-size:12px;color:var(--text-secondary);padding:10px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid var(--border-subtle);">
-          📝 LobyGo metin tabanlıdır; ilanlarda fotoğraf veya video yüklenemez. Hesap detaylarını metin olarak açıklayabilirsiniz.
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="font-size:12.5px;font-weight:700;color:#fff;">📷 Fotoğraf Ekle (${d.photos.length}/3)</div>
+          <span class="badge-pill amber" style="font-size:10px;">20 TL / Fotoğraf</span>
         </div>
+        <div style="font-size:11px;color:var(--text-secondary);line-height:1.45;">
+          En fazla <b>3 fotoğraf</b> ekleyebilirsiniz (video yasaktır). Fotoğraflar ödeme onaylanmadan sunucuya yüklenmez. VIP ve normal kullanıcılar aynı ücreti öder.
+        </div>
+        ${d.photos.length < 3 ? `
+          <div class="grid-2" style="gap:8px;">
+            <label class="btn-primary" style="padding:10px;font-size:12px;text-align:center;cursor:pointer;">
+              🖼️ Galeriden Seç
+              <input type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/gif" onchange="window.mktHandlePhotoFiles(this)" />
+            </label>
+            <label class="btn-secondary" style="padding:10px;font-size:12px;text-align:center;cursor:pointer;">
+              📸 Kamera
+              <input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" onchange="window.mktHandlePhotoFiles(this)" />
+            </label>
+          </div>
+        ` : `<div style="font-size:11px;color:#fde68a;font-weight:700;text-align:center;padding:6px;border-radius:9px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.3);">Maksimum 3 fotoğraf sınırına ulaşıldı.</div>`}
         ${d.photos.length ? `
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;">
             ${d.photos.map((item, i) => {
@@ -1009,7 +1075,7 @@ window.renderMktCreateModal = function() {
                 </div>
               </div>`;
             }).join('')}
-          </div>` : `<div class="list-card" style="justify-content:center;color:var(--text-muted);font-size:12px;">Henüz fotoğraf eklenmedi. (İsteğe bağlı ama önerilir)</div>`}
+          </div>` : `<div class="list-card" style="justify-content:center;color:var(--text-muted);font-size:12px;">Henüz fotoğraf eklenmedi. (İsteğe bağlı, en fazla 3 adet)</div>`}
         <button class="btn-primary" style="width:100%;padding:11px;" onclick="window.mktGoStep(2)">Devam Et →</button>
       </div>
     ` : d.step === 2 ? `

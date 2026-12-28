@@ -89,7 +89,7 @@
       durationHours = 168;
       label = '7 Gün (168 Saat)';
     }
-    const count = Math.max(0, Math.min(10, parseInt(photoCount, 10) || 0));
+    const count = Math.max(0, Math.min(3, parseInt(photoCount, 10) || 0));
     const photosMinor = count * p.listingPhotoMinor;
     const totalMinor = durationMinor + photosMinor;
     return {
