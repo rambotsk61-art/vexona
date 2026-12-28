@@ -456,13 +456,9 @@ window.renderStoreScreen = function() {
           • VIP profillerinde özel görsel tasarım<br/>
           • Profil üzerinde hafif ışıldama efekti
         </div>
-        <div style="font-size:11px;color:#fca5a5;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.28);border-radius:10px;padding:7px 9px;">
-          ⚠️ VIP üyelik ilan yayınlama (50 / 90 / 600 TL) ve ilan fotoğrafı (20 TL/adet) ücretlerinde <b>hiçbir indirim veya muafiyet sağlamaz</b>.
+        <div style="font-size:11.5px;color:#cbd5f5;line-height:1.45;">
+          1 aylık (30 gün) tek dönemlik üyelik olarak alınır. Süre bitince otomatik yenilenmez; isterseniz 1 ay sonunda tekrar satın alabilirsiniz.
         </div>
-        <label style="display:flex;align-items:flex-start;gap:7px;font-size:11px;color:#cbd5f5;cursor:pointer;">
-          <input id="vip-autorenew-consent" type="checkbox" style="margin-top:2px;accent-color:#f59e0b;" />
-          <span>Otomatik aylık yenileme koşullarını anladım ve açık rızamla etkinleştirmek istiyorum. (İşaretlenmezse tek dönemlik 30 gün olur.)</span>
-        </label>
         ${(() => {
           const isVipActive = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(me) : false;
           const vq = typeof window.quoteVipPlan === 'function' ? window.quoteVipPlan() : { displayPrice: '999,00 ₺' };

@@ -294,17 +294,13 @@
   };
 
   window.flappyStartVipCheckout = function() {
-    const consentEl = document.getElementById('vip-autorenew-consent');
-    const autoRenew = Boolean(consentEl && consentEl.checked);
     const p = window.flappyGetPricing();
     window.flappyOpenPaymentRequiredModal({
       type: 'vip_monthly',
-      title: 'Flappy Say VIP Üyelik (Aylık)',
+      title: 'Flappy Say VIP Üyelik (1 Ay)',
       amountMinor: p.vipMonthlyMinor,
-      autoRenewRequested: autoRenew,
-      description: autoRenew
-        ? 'Otomatik yenileme için açık rızan kaydedilecektir. İstediğin zaman iptal edebilirsin.'
-        : 'Tek dönemlik (30 gün) VIP üyelik. Otomatik yenileme kapalıdır.',
+      autoRenewRequested: false,
+      description: '1 aylık (30 gün) tek dönemlik VIP üyelik. Süre bitince otomatik yenilenmez; dilerseniz tekrar 1 aylık satın alabilirsiniz.',
     });
   };
 
