@@ -375,9 +375,55 @@ window.syncEcoDraftText = function() {
   if (visEl) window.ui.ecoDraft.visibility = visEl.value;
 };
 
+window.ecoHideKeyboard = function() {
+  try {
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) {
+      ae.blur();
+    }
+    if (window.VexonaNative && typeof window.VexonaNative.hideKeyboard === 'function') {
+      window.VexonaNative.hideKeyboard();
+    }
+  } catch {}
+};
+
+window.ecoHandleBackNavigation = function() {
+  if (typeof window.syncEcoDraftText === 'function') window.syncEcoDraftText();
+  if (window.ui.ecoExitConfirm) {
+    window.ui.ecoExitConfirm = false;
+    window.renderOverlays();
+    return 'handled';
+  }
+  const ae = document.activeElement;
+  const inputFocused = Boolean(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable));
+  if (window.ui.ecoKeyboardOpen || inputFocused) {
+    window.ui.ecoKeyboardOpen = false;
+    window.ecoHideKeyboard();
+    return 'handled';
+  }
+  window.ui.ecoExitConfirm = true;
+  window.renderOverlays();
+  return 'handled';
+};
+
+window.ecoCancelDiscard = function() {
+  window.ui.ecoExitConfirm = false;
+  window.renderOverlays();
+};
+
+window.ecoConfirmDiscardAndExit = function() {
+  window.ui.ecoDraft = null;
+  window.ui.ecoExitConfirm = false;
+  window.ui.ecoKeyboardOpen = false;
+  window.ecoHideKeyboard();
+  window.closeModal();
+};
+
 window.openEcoNewPost = function() {
   window.ui.ecoDraft = { text: '', images: [], visibility: 'followers', tags: '' };
   window.ui.showPhotoPackBox = false;
+  window.ui.ecoExitConfirm = false;
+  window.ui.ecoKeyboardOpen = false;
   window.openModal('eco_new_post');
 };
 
@@ -624,10 +670,21 @@ window.renderSocialEcosystemModal = function(type) {
 
   if (type === 'eco_new_post') {
     const d = window.ui.ecoDraft || { text: '', images: [], visibility: 'followers', tags: '' };
+    const confirmOverlay = window.ui.ecoExitConfirm ? `
+      <div class="exit-dialog-backdrop" onclick="if(event.target===this)window.ecoCancelDiscard()">
+        <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="eco-exit-dialog-title">
+          <div class="exit-dialog-icon">🗑️</div>
+          <div id="eco-exit-dialog-title" class="exit-dialog-title">Silmek istediğinize emin misiniz?</div>
+          <div class="grid-2" style="gap:10px;width:100%;">
+            <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.ecoConfirmDiscardAndExit()">Sil</button>
+            <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.ecoCancelDiscard()">Vazgeç</button>
+          </div>
+        </div>
+      </div>` : '';
     return `
-      <div style="display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden;">
+      <div style="display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden;position:relative;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border-subtle);background:rgba(9,13,31,0.96);flex-shrink:0;">
-          <button type="button" class="icon-btn" aria-label="Geri Dön" onclick="window.closeModal()" style="width:36px;height:36px;flex-shrink:0;">←</button>
+          <button type="button" class="icon-btn" aria-label="Geri Dön" onclick="window.ecoHandleBackNavigation()" style="width:36px;height:36px;flex-shrink:0;">←</button>
           <div style="flex:1;min-width:0;">
             <div style="font-family:var(--font-display);font-size:16px;font-weight:700;color:#fff;">Yeni Yazılı Paylaşım</div>
             <div style="font-size:11px;color:var(--text-secondary);">Metin tabanlı • Ücretsiz • Fotoğraf ve video kapalı</div>
@@ -639,6 +696,7 @@ window.renderSocialEcosystemModal = function(type) {
           <div style="display:flex;flex-direction:column;gap:6px;">
             <label for="eco-post-text" style="font-size:12px;font-weight:700;color:#fff;">Ne düşünüyorsun?</label>
             <textarea id="eco-post-text" rows="6" maxlength="2000" placeholder="Metin paylaşımını yaz... (Fotoğraf ve video yükleme kapalıdır)"
+              onfocus="window.ui.ecoKeyboardOpen=true" onblur="window.ui.ecoKeyboardOpen=false"
               oninput="window.syncEcoDraftText()"
               style="width:100%;padding:12px;border-radius:12px;background:rgba(15,23,42,0.9);border:1px solid var(--border-subtle);color:#fff;font-size:14px;line-height:1.5;resize:vertical;">${window.esc(d.text || '')}</textarea>
           </div>
@@ -648,6 +706,7 @@ window.renderSocialEcosystemModal = function(type) {
           </div>
 
           <input id="eco-post-tags" type="text" value="${window.SENTINEL.escAttr(d.tags || '')}" placeholder="Hashtag ekle (örn: PES, Gaming, Sohbet)"
+            onfocus="window.ui.ecoKeyboardOpen=true" onblur="window.ui.ecoKeyboardOpen=false"
             oninput="window.syncEcoDraftText()"
             style="width:100%;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid var(--border-subtle);color:#fff;font-size:12.5px;" />
 
@@ -665,6 +724,7 @@ window.renderSocialEcosystemModal = function(type) {
             Paylaş
           </button>
         </div>
+        ${confirmOverlay}
       </div>
     `;
   }

@@ -279,6 +279,13 @@ window.handleBackNavigation = function() {
       if (res === 'handled') return 'handled';
     }
   }
+  // 2.8 Dedicated back-button, keyboard-first & discard guard for Post composer (Bloğum & Akış)
+  if (window.ui.modal && (window.ui.modal.type === 'eco_new_post' || window.ui.modal.type === 'new_post')) {
+    if (typeof window.ecoHandleBackNavigation === 'function') {
+      const res = window.ecoHandleBackNavigation();
+      if (res === 'handled') return 'handled';
+    }
+  }
   // 3. If a modal/panel/detail sheet is open, return to its valid parent modal or close it
   if (window.ui.modal) {
     window.closeModal();
