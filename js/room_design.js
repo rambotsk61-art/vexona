@@ -148,9 +148,24 @@ window.buyRoomBackground = function(bgId, roomId = '') {
   window.state.ownedRoomBgs.push(bg.id);
   window.addLog(`Arka plan satın alındı: ${bg.name} (-${bg.priceGold} Loby Gold)`);
   window.saveVexonaState();
+  // renderApp() already calls renderOverlays() — avoid double rebuild flicker!
   window.renderApp();
-  window.renderOverlays();
   window.showToast(`✅ ${bg.name} envanterine eklendi! (-${bg.priceGold} Loby Gold)`);
+};
+
+window.resetRoomBackground = function(roomId) {
+  const room = (window.state.rooms || []).find(r => r.id === roomId);
+  const me = window.getMe();
+  if (!room || room.ownerId !== me.id) {
+    window.showToast('⛔ Bu işlem için oda sahibi yetkisi gerekiyor.');
+    return;
+  }
+  room.backgroundId = '';
+  room.customBg = false;
+  window.addLog(`${room.name}: arka plan varsayılana döndürüldü`);
+  window.saveVexonaState();
+  window.renderOverlays();
+  window.showToast('🎨 Oda arka planı varsayılan uygulama rengine döndürüldü.');
 };
 
 window.applyRoomBackground = function(roomId, bgId) {
@@ -286,14 +301,14 @@ window.renderRoomBgStoreBody = function(roomId) {
     <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;">
       ${window.ROOM_BG_COLLECTIONS.map(c => `<button class="pill-tab ${filter === c.id ? 'active' : ''}" style="white-space:nowrap;" onclick="window.setRoomBgFilter('${c.id}')">${c.label}${c.id === 'owned' ? ` (${owned.length})` : ''}</button>`).join('')}
     </div>
-    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:58vh;overflow-y:auto;padding-right:2px;">
+    <div id="room-bg-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:58vh;overflow-y:auto;padding-right:2px;">
       ${items.length ? items.map(bg => {
         const isOwned = owned.includes(bg.id);
-        const isActive = room && room.backgroundId === bg.id;
+        const isActive = room && room.customBg && room.backgroundId === bg.id;
         return `
         <div style="border-radius:14px;overflow:hidden;border:1px solid ${isActive ? 'var(--accent-cyan)' : 'var(--border-subtle)'};background:rgba(15,23,42,0.85);display:flex;flex-direction:column;">
           <div style="height:104px;position:relative;overflow:hidden;">
-            <img src="${bg.img}" alt="${window.esc(bg.name)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" />
+            <img src="${bg.img}" alt="${window.esc(bg.name)}" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block;" />
             <span style="position:absolute;top:6px;left:6px;background:rgba(6,10,24,0.78);color:#fde68a;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:99px;">${bg.tier}</span>
           </div>
           <div style="padding:8px;display:flex;flex-direction:column;gap:5px;">

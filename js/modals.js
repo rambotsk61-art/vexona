@@ -17,6 +17,11 @@ window.renderOverlays = function() {
   const sameRoom = Boolean(nextRoomId && nextRoomId === window.ui._lastRoomId);
   const sameModal = Boolean(nextModalKey && nextModalKey === window.ui._lastModalKey);
 
+  const prevSheet = root.querySelector('.modal-sheet');
+  const prevSheetScroll = (sameModal && prevSheet) ? prevSheet.scrollTop : 0;
+  const prevBgGrid = document.getElementById('room-bg-grid');
+  const prevBgGridScroll = (sameModal && prevBgGrid) ? prevBgGrid.scrollTop : 0;
+
   window.ui._renderNoAnimRoom = sameRoom;
   window.ui._renderNoAnimModal = sameModal;
 
@@ -48,6 +53,13 @@ window.renderOverlays = function() {
   root.innerHTML = html;
   window.ui._lastRoomId = nextRoomId;
   window.ui._lastModalKey = nextModalKey;
+
+  if (sameModal) {
+    const nextSheet = root.querySelector('.modal-sheet');
+    if (nextSheet && prevSheetScroll > 0) nextSheet.scrollTop = prevSheetScroll;
+    const nextBgGrid = document.getElementById('room-bg-grid');
+    if (nextBgGrid && prevBgGridScroll > 0) nextBgGrid.scrollTop = prevBgGridScroll;
+  }
 
   if (focusedId) {
     const restored = document.getElementById(focusedId);
@@ -412,10 +424,29 @@ window.renderActiveModal = function(modal) {
           </div>`;
         }).join('')}
       </div>
-      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Oda Görsel Efekti</div>
-      <div class="fx-pill-row">
-        ${(window.VEXONA_ROOM_EFFECTS || []).map(fx => `<button class="pill-tab ${(room.effect || 'none') === fx.id ? 'active' : ''}" onclick="window.setRoomEffect('${room.id}','${fx.id}')">${fx.icon} ${window.esc(fx.name)}</button>`).join('')}
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Oda Arka Planı</div>
+        ${room.customBg ? `<button type="button" class="btn-secondary" style="padding:3px 8px;font-size:10px;" onclick="window.resetRoomBackground('${room.id}')">Varsayılan</button>` : ''}
       </div>
+      ${(() => {
+        const ownedIds = Array.isArray(window.state.ownedRoomBgs) ? window.state.ownedRoomBgs : [];
+        const ownedBgs = (window.ROOM_BACKGROUNDS || []).filter(bg => ownedIds.includes(bg.id));
+        if (!ownedBgs.length) {
+          return `<button type="button" class="list-card" style="cursor:pointer;justify-content:center;padding:12px;font-size:12px;color:#fde68a;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Henüz arka plan satın almadın • Mağazaya Git</button>`;
+        }
+        return `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+          ${ownedBgs.map(bg => {
+            const isActive = room.customBg && room.backgroundId === bg.id;
+            return `<button type="button" onclick="window.applyRoomBackground('${room.id}','${bg.id}')" style="padding:0;border-radius:12px;overflow:hidden;border:2px solid ${isActive ? 'var(--accent-cyan)' : 'var(--border-subtle)'};background:rgba(15,23,42,0.88);text-align:left;cursor:pointer;">
+              <div style="height:68px;overflow:hidden;"><img src="${bg.img}" alt="${window.esc(bg.name)}" style="width:100%;height:100%;object-fit:cover;display:block;" /></div>
+              <div style="padding:6px 8px;display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                <span style="font-size:10.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(bg.name)}</span>
+                <span style="font-size:9.5px;font-weight:800;color:${isActive ? '#67e8f9' : '#94a3b8'};flex-shrink:0;">${isActive ? 'Aktif' : 'Seç'}</span>
+              </div>
+            </button>`;
+          }).join('')}
+        </div>`;
+      })()}
     `;
   } else if (type === 'room_bg_store') {
     body = typeof window.renderRoomBgStoreBody === 'function' ? window.renderRoomBgStoreBody(payload) : '';
