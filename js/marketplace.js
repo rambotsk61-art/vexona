@@ -834,28 +834,37 @@ window.mktConfirmPublish = function() {
   if (!d || d.publishing) return;
   const pkg = window.state.mktPackages.find(p => p.id === d.packageId);
   if (!pkg) { window.showToast('Geçersiz paket.'); return; }
-  const me = window.getMe();
-  const bal = Number(me.orbs || 0);
-  if (bal < pkg.feeGold) {
-    window.showToast(`Yetersiz Loby Gold! Gerekli: ${pkg.feeGold}, mevcut: ${bal}.`);
-    d.confirming = false;
-    window.renderOverlays();
-    return;
-  }
   const gInfo = _mktGameInfo(d.gameId);
   if (!gInfo.allowed) {
     window.showToast(`${gInfo.name} için ilan yayınlanamaz.`);
     return;
   }
+  const photos = window.mktGetDraftPhotoSrcs(d);
+  const quote = typeof window.flappyCalculateListingQuote === 'function'
+    ? window.flappyCalculateListingQuote(pkg.id, photos.length)
+    : { label: pkg.label, photoCount: photos.length, totalMinor: pkg.feeTryMinor || 5000, displayDuration: '50,00 TL', displayPhotos: '0,00 TL', displayTotal: '50,00 TL' };
+
+  // STRICT: Zero fake payment! Never publish a listing or upload photos without server-verified payment.
+  if (!window.FLAPPY_PAYMENT_PROVIDER_CONFIGURED) {
+    d.confirming = false;
+    if (typeof window.flappyOpenPaymentRequiredModal === 'function') {
+      window.flappyOpenPaymentRequiredModal({
+        type: 'listing',
+        title: `İlan Yayını (${quote.label})`,
+        amountMinor: quote.totalMinor,
+        description: `Süre: ${quote.displayDuration} + ${quote.photoCount} fotoğraf (${quote.displayPhotos}) = Toplam ${quote.displayTotal}. Normal ve VIP üyeler için aynı tarife uygulanır.`,
+      });
+    } else {
+      window.showToast(`⛔ Gerçek ödeme sağlayıcısı yapılandırılmadı (Gerekli: ${quote.displayTotal}).`);
+    }
+    return;
+  }
 
   d.publishing = true;
-  // Atomic local balance debit (no charge if validation failed above)
-  me.orbs = bal - pkg.feeGold;
   const now = Date.now();
   const listingId = 'ex_' + now + '_' + Math.random().toString(36).slice(2, 6);
   const gameName = d.gameId === 'other' ? String(d.customGameName || 'Diğer').trim() : gInfo.name;
   const tags = _mktNormalizeTags(d.hashtagsText);
-  const photos = window.mktGetDraftPhotoSrcs(d);
   const coverIdx = Math.max(0, Math.min(Math.max(0, photos.length - 1), d.coverIndex || 0));
 
   const newListingObj = {
@@ -949,22 +958,24 @@ window.renderMktCreateModal = function() {
   const games = window.state.mktGamePolicies;
 
   if (d.confirming) {
-    const canAfford = (me.orbs || 0) >= selectedPkg.feeGold;
+    const draftPhotos = window.mktGetDraftPhotoSrcs(d);
+    const quote = typeof window.flappyCalculateListingQuote === 'function'
+      ? window.flappyCalculateListingQuote(selectedPkg.id, draftPhotos.length)
+      : { label: selectedPkg.label, photoCount: draftPhotos.length, displayDuration: '50,00 TL', displayPhotos: '0,00 TL', displayTotal: '50,00 TL' };
     return `
       <div class="sheet-header"><div class="sheet-title">💳 Yayın Onayı</div><button class="icon-btn" onclick="window.ui.mkt.draft.confirming=false;window.renderOverlays()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;flex-direction:column;gap:12px;">
         <div class="list-card" style="flex-direction:column;align-items:flex-start;gap:8px;padding:14px;background:rgba(124,58,237,0.12);border-color:rgba(167,139,250,0.4);">
-          <div style="font-size:13.5px;font-weight:700;color:#fff;line-height:1.45;">
-            İlanını <b>${window.esc(selectedPkg.label)}</b> boyunca yayınlamak için <b>${selectedPkg.feeGold} Loby Gold</b> harcanacak. Devam etmek istiyor musun?
+          <div style="font-size:13.5px;font-weight:700;color:#fff;line-height:1.5;">
+            Süre: <b>${window.esc(quote.label)}</b> (${window.esc(quote.displayDuration)})<br/>
+            Fotoğraf: <b>${quote.photoCount} adet</b> × 20,00 TL (${window.esc(quote.displayPhotos)})<br/>
+            Toplam: <b style="color:#fde68a;">${window.esc(quote.displayTotal)}</b>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#fde68a;font-weight:700;">
-            ${_mktGoldIcon(16)} Mevcut Bakiyen: ${(me.orbs || 0).toLocaleString('tr-TR')} Loby Gold
-          </div>
-          ${!canAfford ? `<div style="font-size:11.5px;color:#fda4af;font-weight:700;">⚠️ Yetersiz Loby Gold bakiyesi! Mağazadan Loby Gold yükleyebilirsiniz.</div>` : ''}
+          <div style="font-size:11px;color:#fca5a5;">⚠️ VIP üyeler de normal kullanıcılarla aynı ilan ve ilan fotoğrafı ücretlerini öder (indirim yok).</div>
         </div>
         <div class="grid-2" style="gap:8px;">
           <button class="btn-secondary" style="padding:11px;" onclick="window.ui.mkt.draft.confirming=false;window.renderOverlays()">Vazgeç</button>
-          <button class="btn-gold" style="padding:11px;" ${!canAfford ? 'disabled' : ''} onclick="window.mktConfirmPublish()">Onayla ve Yayınla</button>
+          <button class="btn-gold" style="padding:11px;" onclick="window.mktConfirmPublish()">Ödemeye Geç ve Yayınla</button>
         </div>
       </div>`;
   }
@@ -1028,16 +1039,19 @@ window.renderMktCreateModal = function() {
     ` : `
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${!d.editId ? `
-          <div style="font-size:12px;font-weight:700;color:#fff;">Yayın Süresi Paketi (Sadece Loby Gold)</div>
+          <div style="font-size:12px;font-weight:700;color:#fff;">Yayın Süresi Paketi (Normal ve VIP Aynı • +20 TL/Fotoğraf)</div>
           <div style="display:flex;flex-direction:column;gap:7px;">
-            ${pkgs.map(pk => `
+            ${pkgs.map(pk => {
+              const q = typeof window.flappyCalculateListingQuote === 'function' ? window.flappyCalculateListingQuote(pk.id, 0) : { displayDuration: ((pk.feeTryMinor || 5000) / 100).toFixed(2) + ' TL' };
+              return `
               <button type="button" onclick="window.mktSelectPkg('${pk.id}')" class="list-card" style="cursor:pointer;border-color:${d.packageId === pk.id ? '#a855f7' : 'rgba(255,255,255,0.1)'};background:${d.packageId === pk.id ? 'rgba(147,51,234,0.18)' : 'rgba(15,23,42,0.7)'};padding:11px 12px;">
                 <div style="text-align:left;">
-                  <div style="font-size:13px;font-weight:700;color:#fff;">${window.esc(pk.label)} <span class="badge-pill cyan" style="font-size:9px;">${window.esc(pk.badge || '')}</span></div>
-                  <div style="font-size:10.5px;color:var(--text-secondary);">Süre sonunda ilan otomatik olarak yayından kalkar.</div>
+                  <div style="font-size:13px;font-weight:700;color:#fff;">${window.esc(pk.label)}</div>
+                  <div style="font-size:10.5px;color:var(--text-secondary);">Süre sonunda ilan sunucu tarafında pasife alınır.</div>
                 </div>
-                <div style="display:flex;align-items:center;gap:4px;font-weight:800;font-size:13.5px;color:#fde68a;white-space:nowrap;">${_mktGoldIcon(15)} ${pk.feeGold.toLocaleString('tr-TR')}</div>
-              </button>`).join('')}
+                <div style="font-weight:800;font-size:13.5px;color:#fde68a;white-space:nowrap;">${window.esc(q.displayDuration)}</div>
+              </button>`;
+            }).join('')}
           </div>` : ''}
         <div class="list-card" style="flex-direction:column;align-items:flex-start;gap:6px;padding:11px;background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.3);">
           <div style="font-size:11px;color:#fef3c7;line-height:1.45;">${window.esc(window.MKT_DISCLAIMER_TEXT)}</div>
@@ -1164,23 +1178,38 @@ window.mktConfirmRepublish = function() {
   const mu = _mktUi();
   const lst = window.state.exchangeListings.find(l => l.id === mu.repubId);
   const pkg = window.state.mktPackages.find(p => p.id === mu.repubPkgId);
-  const me = window.getMe();
   if (!lst || !pkg) return;
-  if ((me.orbs || 0) < pkg.feeGold) { window.showToast(`Yetersiz Loby Gold! Gerekli: ${pkg.feeGold}.`); return; }
-  me.orbs -= pkg.feeGold;
+  const quote = typeof window.flappyCalculateListingQuote === 'function'
+    ? window.flappyCalculateListingQuote(pkg.id, (lst.images || []).length)
+    : { label: pkg.label, photoCount: (lst.images || []).length, totalMinor: pkg.feeTryMinor || 5000, displayDuration: '50,00 TL', displayPhotos: '0,00 TL', displayTotal: '50,00 TL' };
+
+  if (!window.FLAPPY_PAYMENT_PROVIDER_CONFIGURED) {
+    mu.repubId = null;
+    if (typeof window.flappyOpenPaymentRequiredModal === 'function') {
+      window.flappyOpenPaymentRequiredModal({
+        type: 'listing',
+        title: `İlan Yeniden Yayınlama (${quote.label})`,
+        amountMinor: quote.totalMinor,
+        description: `Süre: ${quote.displayDuration} + ${quote.photoCount} fotoğraf (${quote.displayPhotos}) = Toplam ${quote.displayTotal}. Normal ve VIP üyeler için aynı tarife uygulanır.`,
+      });
+    } else {
+      window.showToast(`⛔ Gerçek ödeme sağlayıcısı yapılandırılmadı (Gerekli: ${quote.displayTotal}).`);
+    }
+    return;
+  }
+
   const now = Date.now();
   lst.status = 'active';
   lst.packageId = pkg.id;
   lst.durationHours = pkg.durationHours;
-  lst.featured = pkg.durationHours >= 168;
+  lst.featured = false; // VIP / uzun süre otomatik öncelik yok
   lst.publishedAtMs = now;
   lst.expiresAtMs = now + pkg.durationHours * 3600000;
   lst.expiringSoonNotified = false;
   lst.expiredNotified = false;
-  window.state.transactions.unshift({ id: 'tx_repub_' + now, title: `İlan Yeniden Yayınlama (${pkg.label})`, amount: -pkg.feeGold, time: 'Az önce', type: 'spend' });
   mu.repubId = null;
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
-  window.showToast(`İlan yeniden yayınlandı! -${pkg.feeGold} Loby Gold ✓`);
+  window.showToast(`İlan yeniden yayınlandı (${quote.displayTotal}).`);
   window.renderOverlays();
 };
 

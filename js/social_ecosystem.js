@@ -438,7 +438,7 @@ window.submitEcoPost = function() {
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.closeModal();
   window.renderApp();
-  window.showToast('✅ Yazın ücretsiz olarak paylaşıldı!');
+  window.showToast('✅ Paylaşıldı!');
 };
 
 /* ─── 30-Day Per-Photo Expiry (Text Posts Stay!) & Active Posters Strip ─── */
