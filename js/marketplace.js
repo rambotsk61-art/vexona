@@ -1119,7 +1119,7 @@ window.renderMktCreateModal = function() {
     ` : `
       <div style="display:flex;flex-direction:column;gap:10px;">
         ${!d.editId ? `
-          <div style="font-size:12px;font-weight:700;color:#fff;">Yayın Süresi Paketi (Normal ve VIP Aynı)</div>
+          <div style="font-size:12px;font-weight:700;color:#fff;">Yayın Süresi Paketi</div>
           <div style="display:flex;flex-direction:column;gap:7px;">
             ${pkgs.map(pk => {
               const q = typeof window.flappyCalculateListingQuote === 'function' ? window.flappyCalculateListingQuote(pk.id, 0) : { displayDuration: ((pk.feeTryMinor || 5000) / 100).toFixed(2) + ' TL' };
