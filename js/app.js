@@ -1060,6 +1060,94 @@ window.sendDirectMessage = function(targetId) {
   window.saveVexonaState();
 };
 
+/* Paid DM Photos (100 Loby Gold / photo • No Video • Once vs Permanent) */
+window.DM_PHOTO_GOLD_COST = 100;
+
+window.handleDmPhotoPick = function(targetId, input) {
+  const files = [...(input?.files || [])];
+  if (!files.length) return;
+  const draft = (window.ui.dmPhotoDraft && window.ui.dmPhotoDraft.targetId === targetId)
+    ? window.ui.dmPhotoDraft
+    : { targetId, images: [], viewMode: 'once' };
+  for (const f of files) {
+    const type = String(f.type || '').toLowerCase();
+    const name = String(f.name || '').toLowerCase();
+    if (type.startsWith('video/') || /\.(mp4|mov|avi|webm|mkv|m4v|3gp|wmv|flv)$/i.test(name) || !['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(type)) {
+      window.showToast('⛔ Video gönderimi tamamen kapalıdır. Yalnızca fotoğraf (JPG/PNG/WebP/GIF) seçebilirsin.');
+      continue;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      window.showToast('⚠️ Fotoğraf en fazla 5 MB olabilir.');
+      continue;
+    }
+    if (draft.images.length >= 5) {
+      window.showToast('⚠️ Tek mesajda en fazla 5 fotoğraf gönderebilirsin.');
+      break;
+    }
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const res = String(ev.target?.result || '');
+      if (!/^data:image\/(jpeg|png|webp|gif);base64,/i.test(res)) return;
+      if (draft.images.length >= 5) return;
+      draft.images.push(res);
+      window.ui.dmPhotoDraft = draft;
+      window.renderOverlays();
+    };
+    reader.readAsDataURL(f);
+  }
+  if (input) input.value = '';
+};
+
+window.setDmPhotoViewMode = function(mode) {
+  if (!window.ui.dmPhotoDraft) return;
+  window.ui.dmPhotoDraft.viewMode = mode === 'permanent' ? 'permanent' : 'once';
+  window.renderOverlays();
+};
+
+window.removeDmDraftPhoto = function(idx) {
+  if (!window.ui.dmPhotoDraft?.images) return;
+  window.ui.dmPhotoDraft.images.splice(idx, 1);
+  if (window.ui.dmPhotoDraft.images.length === 0) window.ui.dmPhotoDraft = null;
+  window.renderOverlays();
+};
+
+window.sendDmPhotosUI = function(targetId) {
+  const draft = window.ui.dmPhotoDraft;
+  if (!draft || draft.targetId !== targetId || !draft.images.length) return;
+  const me = window.getMe();
+  const count = draft.images.length;
+  const totalGold = count * window.DM_PHOTO_GOLD_COST;
+  const currentGold = Number(me.orbs) || 0;
+  if (currentGold < totalGold) {
+    window.showToast(`⚠️ Yetersiz Loby Gold! ${count} fotoğraf için ${totalGold} Loby Gold gerekli (Mevcut: ${currentGold}).`);
+    return;
+  }
+  const modeLabel = draft.viewMode === 'once' ? 'Bir kerelik görüntüleme' : 'Süresiz görüntüleme';
+  const ok = typeof window.confirm === 'function'
+    ? window.confirm(`${count} fotoğraf gönderilecek (${modeLabel}).\n\nToplam ücret: ${totalGold} Loby Gold.\nOnaylıyor musun?`)
+    : true;
+  if (!ok) return;
+
+  me.orbs = currentGold - totalGold;
+  if (typeof window.addTx === 'function') window.addTx(`DM Fotoğraf (${count} adet • ${modeLabel})`, -totalGold, 'spend');
+  let conv = window.state.conversations.find(c => c.userId === targetId);
+  if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
+  conv.request = false;
+  conv.messages.push({
+    id: 'dmph_' + Date.now(),
+    from: 'me',
+    text: draft.viewMode === 'once'
+      ? `📷 ${count} fotoğraf gönderildi (1 kerelik görüntüleme)`
+      : `📷 ${count} fotoğraf gönderildi (süresiz görüntüleme)`,
+    time: window.nowTime(),
+    dmPhotoMeta: { count, viewMode: draft.viewMode, goldCharged: totalGold, viewed: false },
+  });
+  window.ui.dmPhotoDraft = null;
+  window.saveVexonaState();
+  window.renderOverlays();
+  window.showToast(`✅ ${count} fotoğraf gönderildi (-${totalGold} Loby Gold).`);
+};
+
 window.blockUser = uid => {
   if (!window.state.blockedUsers.includes(uid)) window.state.blockedUsers.push(uid);
   window.closeModal();

@@ -253,6 +253,17 @@ service cloud.firestore {
       allow delete: if isOwner(resource.data.senderId);
     }
 
+    // 9b. Paid DM Photos (100 Loby Gold/photo; STRICT 2-participant read; server write-only!)
+    match /dm_photos/{photoId} {
+      allow get: if isOtpVerified()
+        && request.auth.uid in resource.data.participants
+        && resource.data.get('deleted', false) == false;
+      allow list: if isOtpVerified()
+        && request.auth.uid in resource.data.participants
+        && resource.data.get('deleted', false) == false;
+      allow write: if false; // Admin SDK / Cloud Functions only (Gold debit + once-view control)
+    }
+
     // 10. Admin Configuration (Super Admin read; server write-only)
     match /admin_config/{docId} {
       allow read: if isSuperAdmin();

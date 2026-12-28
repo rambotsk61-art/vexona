@@ -509,7 +509,34 @@ window.renderActiveModal = function(modal) {
         </div>
       ` : ''}
 
+      ${window.ui.dmPhotoDraft && window.ui.dmPhotoDraft.targetId === u.id && window.ui.dmPhotoDraft.images.length ? `
+        <div class="dm-fs-drawer" style="display:flex;flex-direction:column;gap:8px;">
+          <div class="dm-fs-drawer-head">
+            <span>📷 Fotoğraf Gönder (${window.ui.dmPhotoDraft.images.length} adet • <b>${window.ui.dmPhotoDraft.images.length * 100} Loby Gold</b>)</span>
+            <button class="icon-btn" style="width:26px;height:26px;font-size:12px;" onclick="window.ui.dmPhotoDraft=null;window.renderOverlays()">✕</button>
+          </div>
+          <div style="display:flex;gap:6px;overflow-x:auto;">
+            ${window.ui.dmPhotoDraft.images.map((src, i) => `
+              <div style="position:relative;flex:0 0 64px;height:64px;border-radius:8px;overflow:hidden;border:1px solid var(--border-subtle);">
+                <img src="${src}" style="width:100%;height:100%;object-fit:cover;" alt="DM önizleme" />
+                <button onclick="window.removeDmDraftPhoto(${i})" style="position:absolute;top:2px;right:2px;background:rgba(244,63,94,0.92);color:#fff;border:none;border-radius:4px;font-size:10px;padding:0 4px;">×</button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="grid-2" style="gap:6px;">
+            <button class="pill-tab ${window.ui.dmPhotoDraft.viewMode === 'once' ? 'active' : ''}" style="font-size:11px;padding:6px;" onclick="window.setDmPhotoViewMode('once')">1️⃣ Bir Kerelik Görüntüleme</button>
+            <button class="pill-tab ${window.ui.dmPhotoDraft.viewMode === 'permanent' ? 'active' : ''}" style="font-size:11px;padding:6px;" onclick="window.setDmPhotoViewMode('permanent')">♾️ Süresiz Görüntüleme</button>
+          </div>
+          <div style="font-size:10.5px;color:var(--text-secondary);">Her fotoğraf <b>100 Loby Gold</b>. Video gönderimi kapalıdır. ${window.ui.dmPhotoDraft.viewMode === 'once' ? 'Bir kerelik fotoğraflar açıldıktan sonra tekrar açılamaz.' : 'Süresiz fotoğraflar silinene kadar sohbet içinde kalır.'}</div>
+          <button class="btn-gold" style="width:100%;padding:9px;font-size:12px;" onclick="window.sendDmPhotosUI('${u.id}')">📤 Gönder (-${window.ui.dmPhotoDraft.images.length * 100} Loby Gold)</button>
+        </div>
+      ` : ''}
+
       <div class="dm-fs-composer">
+        <label class="icon-btn" title="Fotoğraf Gönder (100 Loby Gold / foto • Video yok)" style="cursor:pointer;">
+          📷
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple style="display:none;" onchange="window.handleDmPhotoPick('${u.id}', this)" />
+        </label>
         <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo)">🎙️</button>
         <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
         <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>

@@ -71,6 +71,12 @@ service firebase.storage {
       allow delete: if isOwner(userId) || isAdmin();
     }
 
+    // Paid DM photos (100 Loby Gold/photo): strictly server-only read & write!
+    // Prevents bypassed reuse of 'once' view photos or unbilled uploads.
+    match /dm_photos/{threadId}/{photoId} {
+      allow read, write: if false;
+    }
+
     // Default deny all other files
     match /{allPaths=**} {
       allow read, write: if false;

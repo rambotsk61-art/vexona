@@ -6,6 +6,7 @@ const path = require('node:path');
 
 const ROOT = __dirname;
 const PORT = parseInt(process.env.PORT || '8080', 10) || 8080;
+const VIDEO_EXT_RE = /\.(mp4|mov|avi|webm|mkv|m4v|3gp|wmv|flv)(\?|$)/i;
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -23,14 +24,99 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-const BLOCKED_PREFIXES = ['/backend', '/android', '/scripts', '/.git', '/.firebaserc', '/firestore.rules', '/firebase-blueprint.json', '/cloudrun_server.js', '/package.json'];
+const BLOCKED_PREFIXES = [
+  '/backend', '/android', '/scripts', '/functions', '/.git',
+  '/.firebaserc', '/firestore.rules', '/storage.rules',
+  '/firebase-blueprint.json', '/firebase.json', '/cloudrun_server.js', '/package.json',
+];
 
-const server = http.createServer((req, res) => {
+function sendJson(res, status, payload) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+  });
+  res.end(JSON.stringify(payload));
+}
+
+function readJson(req, maxBytes = 6 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error('payload_too_large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+      } catch (_) {
+        reject(new Error('invalid_json'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function requireBearerAuth(req) {
+  const h = String(req.headers.authorization || '');
+  if (!h.startsWith('Bearer ') || h.slice(7).trim().length < 20) {
+    return { ok: false, error: 'auth_required' };
+  }
+  return { ok: true, token: h.slice(7).trim() };
+}
+
+const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
+  // Health check (public)
   if (urlPath === '/health' || urlPath === '/healthz') {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify({ ok: true, service: 'lobiyogo' }));
+    sendJson(res, 200, { ok: true, service: 'lobygo', videoAllowed: false });
+    return;
+  }
+
+  // Protected API boundary: ALL /api/v1/* routes require Bearer token & block video!
+  if (urlPath.startsWith('/api/v1/')) {
+    const auth = requireBearerAuth(req);
+    if (!auth.ok) {
+      sendJson(res, 401, { ok: false, error: 'unauthorized', message: 'OTP doğrulanmış oturum gerekli.' });
+      return;
+    }
+
+    if (urlPath === '/api/v1/video' || urlPath.startsWith('/api/v1/video/')) {
+      sendJson(res, 403, { ok: false, error: 'video_disabled', message: 'Video yükleme ve paylaşımı tamamen kapalıdır.' });
+      return;
+    }
+
+    if (req.method === 'POST' && (urlPath === '/api/v1/dm/photos' || urlPath === '/api/v1/media/validate')) {
+      try {
+        const body = await readJson(req);
+        const mime = String(body.mime || '').toLowerCase();
+        const filename = String(body.filename || '').toLowerCase();
+        const url = String(body.url || body.dataUrl || '');
+        if (mime.startsWith('video/') || VIDEO_EXT_RE.test(filename) || VIDEO_EXT_RE.test(url) || url.startsWith('data:video/')) {
+          sendJson(res, 400, { ok: false, error: 'video_blocked', message: 'Video dosyaları kesinlikle kabul edilmez.' });
+          return;
+        }
+        // Note: Full Firebase Admin SDK ID token + OTP verification runs on Cloud Functions / Blaze deployment.
+        sendJson(res, 503, {
+          ok: false,
+          error: 'firebase_functions_not_deployed',
+          message: 'Canlı doğrulama için Cloud Functions + Secret Manager kurulumu tamamlanmalıdır.',
+        });
+        return;
+      } catch (err) {
+        sendJson(res, 400, { ok: false, error: err.message || 'bad_request' });
+        return;
+      }
+    }
+
+    sendJson(res, 404, { ok: false, error: 'not_found' });
     return;
   }
 
@@ -59,7 +145,6 @@ const server = http.createServer((req, res) => {
 
   fs.stat(filePath, (err, st) => {
     if (err || !st.isFile()) {
-      // Fallback to index.html for SPA routes without file extension
       if (!path.extname(safeRel)) {
         const indexPath = path.join(ROOT, 'index.html');
         fs.readFile(indexPath, (readErr, buf) => {
@@ -94,6 +179,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`LOBIYOGO Cloud Run server listening on 0.0.0.0:${PORT}`);
-});
+if (require.main === module) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`LOBYGO Cloud Run server listening on 0.0.0.0:${PORT}`);
+  });
+}
+
+module.exports = { server };
