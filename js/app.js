@@ -342,6 +342,58 @@ window.openUserProfileModal = uid => {
 window.openDirectChat = uid => window.openModal('direct_chat', uid);
 window.openSendGiftModal = (giftId, roomId = '', targetUserId = '') => window.openModal('send_gift', { giftId, roomId, targetUserId });
 window.openCommentsModal = pid => window.openModal('comments', pid);
+window.openExternalShareModal = pid => window.openModal('external_share', pid);
+window.LOBYGO_SHARE_URL = 'https://lobiyogo-545997846589.europe-west2.run.app';
+window.shareExternally = async function(mode, postId) {
+  const me = typeof window.getMe === 'function' ? window.getMe() : { name: 'Kullanıcı', username: '', profileId: '' };
+  const appUrl = window.LOBYGO_SHARE_URL;
+  let title = 'LOBIYOGO';
+  let text = '';
+  if (mode === 'post') {
+    const post = (window.state?.posts || []).find(p => p.id === postId);
+    const author = post ? (window.getUser ? window.getUser(post.userId) : null) : null;
+    const authorName = author?.name || me.name || 'Kullanıcı';
+    const postBody = String(post?.text || '').trim();
+    title = `${authorName} — LOBIYOGO Paylaşımı`;
+    text = postBody ? `${authorName}: "${postBody}"\n\n${appUrl}` : `${authorName} LOBIYOGO'da bir paylaşım yaptı!\n\n${appUrl}`;
+  } else if (mode === 'profile') {
+    const pid = me.profileId || 'VX-100101';
+    const handle = me.username ? ` (${me.username})` : '';
+    title = `${me.name} — LOBIYOGO Profili`;
+    text = `LOBIYOGO'da beni bul: ${me.name}${handle}\nKullanıcı ID: ${pid}\n\n${appUrl}`;
+  } else {
+    title = 'LOBIYOGO — Sosyal Keşif & Sohbet';
+    text = `LOBIYOGO'ya katıl, sohbet odalarında yeni arkadaşlarla tanış!\n\n${appUrl}`;
+  }
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      await navigator.share({ title, text, url: appUrl });
+      window.closeModal?.();
+      window.showToast?.('📤 Paylaşıldı!');
+      return;
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+  }
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+    } else if (typeof document !== 'undefined') {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    window.closeModal?.();
+    window.showToast?.('📋 Panoya kopyalandı! Diğer uygulamalara yapıştırıp paylaşabilirsin.');
+  } catch (_) {
+    window.showToast?.('⛔ Paylaşım bağlantısı kopyalanamadı.');
+  }
+};
 window.openAuthScreen = () => { window.state.authenticated = false; window.renderOverlays(); };
 
 window.completeAuth = function() {

@@ -1239,6 +1239,18 @@ window.renderActiveModal = function(modal) {
       </div>
       <button class="btn-secondary" style="width:100%;padding:11px;" onclick="window.closeModal()">Tamam</button>
     `;
+  } else if (type === 'external_share') {
+    const pid = String(payload || '');
+    const post = (window.state?.posts || []).find(p => p.id === pid);
+    const safePid = window.SENTINEL ? window.SENTINEL.escAttr(pid) : pid;
+    body = `
+      <div class="sheet-header"><div class="sheet-title">📤 Paylaş</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        ${post ? `<button type="button" class="list-card" style="cursor:pointer;padding:12px;" onclick="window.shareExternally('post','${safePid}')"><div class="list-card-left"><span style="font-size:20px;">📤</span><div><div class="list-card-title" style="font-size:13px;">Bu Paylaşımı Paylaş</div><div class="list-card-sub" style="font-size:11px;">Paylaşımı diğer uygulamalara gönder</div></div></div><span>→</span></button>` : ''}
+        <button type="button" class="list-card" style="cursor:pointer;padding:12px;" onclick="window.shareExternally('profile','${safePid}')"><div class="list-card-left"><span style="font-size:20px;">👤</span><div><div class="list-card-title" style="font-size:13px;">Profilimi Paylaş</div><div class="list-card-sub" style="font-size:11px;">Adın, kullanıcı adın ve ID’n ile paylaş</div></div></div><span>→</span></button>
+        <button type="button" class="list-card" style="cursor:pointer;padding:12px;" onclick="window.shareExternally('app','${safePid}')"><div class="list-card-left"><span style="font-size:20px;">🔗</span><div><div class="list-card-title" style="font-size:13px;">Uygulama Bağlantısını Paylaş</div><div class="list-card-sub" style="font-size:11px;">Arkadaşlarını uygulamaya davet et</div></div></div><span>→</span></button>
+      </div>
+    `;
   }
 
   const nestedBackBar = (type !== 'exit_confirm' && window.ui.modalHistory && window.ui.modalHistory.length > 0)
