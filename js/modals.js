@@ -969,10 +969,10 @@ window.renderActiveModal = function(modal) {
     const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
     const DAY_MS = 24 * 60 * 60 * 1000;
     const elapsed = Date.now() - (me.lastNameChangeMs || 0);
-    const freeReady = !me.lastNameChangeMs || elapsed >= 30 * DAY_MS;
-    const daysLeft = freeReady ? 0 : Math.ceil((30 * DAY_MS - elapsed) / DAY_MS);
+    const freeReady = !me.lastNameChangeMs || elapsed >= 7 * DAY_MS;
+    const daysLeft = freeReady ? 0 : Math.ceil((7 * DAY_MS - elapsed) / DAY_MS);
     const nameHint = freeReady
-      ? `<span style="color:#34d399;font-size:10.5px;font-weight:700;">Ayda 1 ücretsiz hak: Hazır ✓</span>`
+      ? `<span style="color:#34d399;font-size:10.5px;font-weight:700;">Haftada 1 ücretsiz hak: Hazır ✓</span>`
       : `<span style="color:#fde68a;font-size:10.5px;font-weight:700;">Sonraki ücretsiz: ${daysLeft} gün • Hemen: ${window.VEXONA_ICONS.orb(12)} 1.000 Loby Gold</span>`;
     return `<div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Profili Düzenle">
       <div class="lb-fs-body" style="display:flex;flex-direction:column;gap:12px;height:100%;overflow-y:auto;padding:14px 16px 28px;">

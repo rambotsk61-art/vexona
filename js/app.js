@@ -1214,15 +1214,15 @@ window.saveProfileEdit = function() {
   if (name && name !== me.name) {
     const DAY_MS = 24 * 60 * 60 * 1000;
     const elapsed = Date.now() - (me.lastNameChangeMs || 0);
-    const freeReady = !me.lastNameChangeMs || elapsed >= 30 * DAY_MS;
+    const freeReady = !me.lastNameChangeMs || elapsed >= 7 * DAY_MS;
     if (!freeReady) {
-      const daysLeft = Math.ceil((30 * DAY_MS - elapsed) / DAY_MS);
+      const daysLeft = Math.ceil((7 * DAY_MS - elapsed) / DAY_MS);
       if ((me.orbs || 0) < 1000) {
         window.showToast(`Görünen adı değiştirmek için 1.000 Loby Gold gerekli (veya ${daysLeft} gün bekle).`);
         return;
       }
       const ok = typeof window.confirm === 'function'
-        ? window.confirm(`Aylık ücretsiz isim değiştirme hakkın ${daysLeft} gün sonra yenilenecek.\n\n1.000 Loby Gold harcayarak hemen değiştirmek istiyor musun?`)
+        ? window.confirm(`Haftalık ücretsiz isim değiştirme hakkın ${daysLeft} gün sonra yenilenecek.\n\n1.000 Loby Gold harcayarak hemen değiştirmek istiyor musun?`)
         : true;
       if (!ok) return;
       me.orbs -= 1000;
