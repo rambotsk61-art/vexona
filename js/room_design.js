@@ -289,7 +289,7 @@ window.renderRoomBgStoreBody = function(roomId) {
     if (filter === 'all') return true;
     if (filter === 'owned') return owned.includes(bg.id);
     return bg.collection === filter;
-  });
+  }).sort((a, b) => (Number(a.priceGold) || 0) - (Number(b.priceGold) || 0));
   return `
     <div class="sheet-header">
       <div class="sheet-title">🎨 Oda Tasarım Mağazası</div>
@@ -298,7 +298,7 @@ window.renderRoomBgStoreBody = function(roomId) {
         <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
       </div>
     </div>
-    <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;">
+    <div id="room-bg-tabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;">
       ${window.ROOM_BG_COLLECTIONS.map(c => `<button class="pill-tab ${filter === c.id ? 'active' : ''}" style="white-space:nowrap;" onclick="window.setRoomBgFilter('${c.id}')">${c.label}${c.id === 'owned' ? ` (${owned.length})` : ''}</button>`).join('')}
     </div>
     <div id="room-bg-grid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-height:58vh;overflow-y:auto;padding-right:2px;">
