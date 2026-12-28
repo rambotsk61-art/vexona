@@ -321,7 +321,7 @@ const DEFAULT_FLAPPY_PRICING = {
   currency: 'TRY',
   listing1dMinor: 5000,
   listing2dMinor: 9000,
-  listing7dMinor: 60000,
+  listing7dMinor: 30000,
   listingPhotoMinor: 0,
   profilePhotoChangeMinor: 0,
   vipMonthlyMinor: 99900,

@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    FLAPPY SAY — Fotoğraf Yönetimi, İki Katmanlı Profil Fotoğrafı & VIP Sistemi
    - VİDEO KESİNLİKLE YASAK (yalnızca JPEG/PNG/WebP/GIF magic-byte doğrulamalı)
-   - İlan ücretleri VIP/Normal AYNI: 1 gün 50 TL, 2 gün 90 TL, 7 gün 600 TL
+   - İlan ücretleri VIP/Normal AYNI: 1 gün 50 TL, 2 gün 90 TL, 7 gün 300 TL
    - İlan fotoğrafı: ÜCRETSİZ (en fazla 3 fotoğraf)
    - Profil fotoğrafı: ÜCRETSİZ (ilk yükleme ve değişiklikler ücretsiz)
    - VIP üyelik: 999 TL/ay (tek dönemlik 30 gün, otomatik yenileme yok, ilanda avantaj YOK)
@@ -20,7 +20,7 @@
     currency: 'TRY',
     listing1dMinor: 5000,          // 50,00 TL
     listing2dMinor: 9000,          // 90,00 TL
-    listing7dMinor: 60000,         // 600,00 TL
+    listing7dMinor: 30000,         // 300,00 TL
     listingPhotoMinor: 0,          // Ücretsiz (20 TL fotoğraf ücreti iptal edildi)
     profilePhotoChangeMinor: 0,    // Ücretsiz (20 TL fotoğraf ücreti iptal edildi)
     vipMonthlyMinor: 99900,        // 999,00 TL / ay

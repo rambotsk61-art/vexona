@@ -7,7 +7,7 @@
 window.MKT_DEFAULT_PACKAGES = [
   { id: 'pkg_24h', label: '1 Gün (24 Saat)', durationHours: 24, feeTryMinor: 5000, feeGold: 0, badge: '50 TL' },
   { id: 'pkg_48h', label: '2 Gün (48 Saat)', durationHours: 48, feeTryMinor: 9000, feeGold: 0, badge: '90 TL' },
-  { id: 'pkg_7d', label: '7 Gün (168 Saat)', durationHours: 168, feeTryMinor: 60000, feeGold: 0, badge: '600 TL' },
+  { id: 'pkg_7d', label: '7 Gün (168 Saat)', durationHours: 168, feeTryMinor: 30000, feeGold: 0, badge: '300 TL' },
 ];
 window.MKT_PHOTO_FEE_TRY_MINOR = 0; // Ücretsiz (20 TL fotoğraf ücreti iptal edildi)
 
