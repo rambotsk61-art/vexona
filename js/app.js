@@ -346,6 +346,25 @@ window.openUserProfileModal = uid => {
   }
   window.openModal('user_profile', uid);
 };
+window.openUserFullProfilePage = uid => {
+  if (!uid) return;
+  const me = typeof window.getMe === 'function' ? window.getMe() : null;
+  if (me && uid === me.id) {
+    if (typeof window.closeAllModals === 'function') window.closeAllModals();
+    window.state.tab = 'profile';
+    window.renderApp();
+    return;
+  }
+  if (typeof window.flappyRecordProfileVisit === 'function') {
+    window.flappyRecordProfileVisit(uid);
+  }
+  window.ui.otherProfileSubTab = 'blog';
+  window.openModal('full_user_profile', uid);
+};
+window.setOtherProfileSubTab = tab => {
+  window.ui.otherProfileSubTab = tab;
+  window.renderOverlays();
+};
 window.openDirectChat = uid => window.openModal('direct_chat', uid);
 window.openSendGiftModal = (giftId, roomId = '', targetUserId = '') => window.openModal('send_gift', { giftId, roomId, targetUserId });
 window.openCommentsModal = pid => window.openModal('comments', pid);

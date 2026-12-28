@@ -611,10 +611,10 @@ window.renderActiveModal = function(modal) {
       <div class="sheet-header"><div class="sheet-title" style="display:flex;align-items:center;gap:4px;">${window.esc(u.name)}${window.renderGenderBadge(u)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;align-items:center;gap:14px;">
         <div style="display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;">
-          <div role="button" tabindex="0" title="Profil fotoğrafını büyük gör" onclick="window.flappyOpenProfilePhoto && window.flappyOpenProfilePhoto('${window.SENTINEL.escAttr(u.id)}')" style="cursor:pointer;border-radius:50%;">
+          <div role="button" tabindex="0" title="Profili görüntüle" onclick="window.openUserFullProfilePage && window.openUserFullProfilePage('${window.SENTINEL.escAttr(u.id)}')" style="cursor:pointer;border-radius:50%;">
             ${window.renderUserAvatar(u, 64, true)}
           </div>
-          <div style="font-size:9.5px;color:var(--text-muted);">Fotoğrafa dokun</div>
+          <div style="font-size:9.5px;color:var(--text-muted);">Profile git</div>
         </div>
         <div style="display:flex;flex-direction:column;gap:5px;min-width:0;">
           <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(u.username)} • Sv.${u.level}</div>
@@ -636,6 +636,21 @@ window.renderActiveModal = function(modal) {
         </div>
       ` : ''}
     `;
+  } else if (type === 'full_user_profile') {
+    const u = window.getUser(payload);
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    const inner = typeof window.renderOtherUserProfileScreen === 'function' ? window.renderOtherUserProfileScreen(payload) : '';
+    return `
+    <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="${window.esc(u?.name || 'Profil')}">
+      <div class="lb-fs-body" style="padding:0;">
+        <div class="sheet-header" style="padding:12px 14px 4px;margin:0;position:sticky;top:0;z-index:5;background:rgba(11,15,31,0.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--border-subtle);">
+          <button type="button" class="icon-btn" aria-label="Geri" onclick="window.closeModal()">←</button>
+          <div class="sheet-title" style="flex:1;margin-left:8px;font-size:15px;">${window.esc(u?.name || 'Profil')}</div>
+          <button type="button" class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+        </div>
+        ${inner}
+      </div>
+    </div>`;
   } else if (type === 'new_post') {
     body = typeof window.renderSocialEcosystemModal === 'function' ? window.renderSocialEcosystemModal('eco_new_post') : '';
   } else if (type === 'comments') {

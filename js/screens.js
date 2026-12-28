@@ -725,6 +725,149 @@ window.renderMyBlogTab = function(me) {
   </div>`;
 };
 
+window.renderOtherUserProfileScreen = function(uid) {
+  const me = window.getMe();
+  const u = window.getUser(uid);
+  if (!u) return `<div class="screen-pad"><div class="list-card">Kullanıcı bulunamadı.</div></div>`;
+  const sub = ['blog', 'gifts', 'badges'].includes(window.ui.otherProfileSubTab) ? window.ui.otherProfileSubTab : 'blog';
+  const giftEntries = Object.entries(u.giftCollection || {});
+  const isVipActive = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(u) : false;
+  const isFollowing = (me.followingIds || []).includes(u.id);
+  const auraVal = typeof window.getUserAura === 'function' ? window.getUserAura(u) : ((u.popularity || 0) + (u.protection || 0));
+  const receivedGiftIcons = giftEntries.map(([gid]) => {
+    const g = (window.VEXONA_GIFTS || []).find(x => x.id === gid)
+      || (window.LOBI_GIFTS_CATALOG || []).find(x => x.id === gid)
+      || { icon: '🎁', name: '' };
+    return `<span title="${window.esc(g.name || '')}" style="font-size:15px;line-height:1;">${g.icon}</span>`;
+  }).join('');
+  const blogPosts = Array.isArray(u.blogPosts) ? u.blogPosts : [];
+  const receivedHistory = (window.state.giftHistory || []).filter(gh => {
+    const isToU = gh.recipientId === u.id || gh.to === u.name;
+    const isFromOther = (gh.senderId && gh.senderId !== u.id) || (gh.from && gh.from !== u.name);
+    return isToU && isFromOther;
+  });
+
+  return `
+  <div class="screen-pad" style="display:flex;flex-direction:column;gap:12px;padding-bottom:32px;">
+    <section class="profile-hero${isVipActive ? ' vip-profile-card' : ''}">
+      <div class="profile-dual-visual">
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="position:relative;flex-shrink:0;">
+              <div role="button" tabindex="0" title="Profil fotoğrafını büyük gör" onclick="window.flappyOpenProfilePhoto && window.flappyOpenProfilePhoto('${window.SENTINEL.escAttr(u.id)}')" style="border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                ${window.renderUserAvatar(u, 54, true)}
+              </div>
+              <div style="font-size:9px;color:var(--text-muted);text-align:center;margin-top:3px;">Fotoğrafa dokun</div>
+            </div>
+            <div style="min-width:0;">
+              <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                ${window.esc(u.name)}${window.renderGenderBadge(u)} ${isVipActive ? '<span class="badge-pill amber">VIP</span>' : ''}
+              </div>
+              <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(u.username)} • Sv.${u.level}</div>
+              <button class="profile-id-pill" onclick="window.copyProfileId('${window.SENTINEL.escAttr(u.profileId || 'VX-100100')}')" title="ID'yi Kopyala">
+                <span>ID: <b>${window.esc(u.profileId || 'VX-100100')}</b></span>
+                <span style="opacity:0.8;">📋</span>
+              </button>
+            </div>
+          </div>
+          <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(u.bio || 'LOBIYOGO oyuncusu')}</p>
+          ${u.id !== me.id ? `
+          <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+            <button type="button" class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:5px 10px;font-size:10.5px;" onclick="window.toggleFollow('${window.SENTINEL.escAttr(u.id)}');window.renderOverlays();">${isFollowing ? 'Takipte' : 'Takip Et'}</button>
+            <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:10.5px;" onclick="window.openDirectChat('${window.SENTINEL.escAttr(u.id)}')">Mesaj</button>
+            <button type="button" class="btn-gold" style="padding:5px 10px;font-size:10.5px;" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${window.SENTINEL.escAttr(u.id)}')">Hediye</button>
+          </div>` : ''}
+        </div>
+        <div class="avatar-showcase">
+          ${window.renderAvatarSVG(u.avatarConfig || {}, 'full')}
+        </div>
+      </div>
+
+      <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);">
+        <div class="stat-box"><div class="stat-val">${window.formatNum(u.followers || 0)}</div><div class="stat-lbl">Takipçi</div></div>
+        <div class="stat-box"><div class="stat-val">${(u.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
+        <div class="stat-box"><div class="stat-val">${window.formatNum(u.giftsReceived || 0)}</div><div class="stat-lbl">Hediye</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;">
+        <div class="score-meter" style="background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.48);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(245,158,11,0.22);display:flex;align-items:center;">
+          <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;min-width:0;white-space:nowrap;">
+            <span style="color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.65);">✨ Aura</span>
+            <span style="color:#fde68a;">${auraVal.toLocaleString('tr-TR')}</span>
+          </div>
+        </div>
+        <div class="score-meter" role="button" tabindex="0" onclick="window.setOtherProfileSubTab('gifts')" title="Alınan Hediyeler" style="background:rgba(5,150,105,0.16);border:1px solid rgba(16,185,129,0.52);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(16,185,129,0.24);display:flex;flex-direction:column;justify-content:center;gap:4px;cursor:pointer;min-width:0;">
+          <div style="font-size:11px;font-weight:800;color:#6ee7b7;text-shadow:0 0 8px rgba(16,185,129,0.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Alınan Hediyeler</div>
+          <div style="display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;min-height:17px;">
+            ${receivedGiftIcons || `<span style="font-size:11px;color:rgba(110,231,183,0.65);">—</span>`}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="pill-tabs" style="margin-bottom:2px;">
+      <button type="button" class="pill-tab ${sub === 'blog' ? 'active' : ''}" onclick="window.setOtherProfileSubTab('blog')">Bloğum</button>
+      <button type="button" class="pill-tab ${sub === 'gifts' ? 'active' : ''}" onclick="window.setOtherProfileSubTab('gifts')">Hediyeler</button>
+      <button type="button" class="pill-tab ${sub === 'badges' ? 'active' : ''}" onclick="window.setOtherProfileSubTab('badges')">Rozetler</button>
+    </div>
+
+    ${sub === 'blog' ? `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div class="section-title" style="font-size:14px;">📝 Bloğum</div>
+          <span class="badge-pill cyan">${blogPosts.length} Kayıt</span>
+        </div>
+        ${blogPosts.length ? blogPosts.map(bp => {
+          const safeImg = (typeof bp.photoUrl === 'string' && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(bp.photoUrl)) ? bp.photoUrl : '';
+          const dateTxt = bp.date || (bp.createdAtMs && typeof window.formatPermanentDateTR === 'function' ? window.formatPermanentDateTR(bp.createdAtMs) : '');
+          return `
+          <article class="blog-card">
+            <div class="blog-card-head">
+              <span class="blog-date-pill">📅 ${window.esc(dateTxt || 'Tarih yok')}</span>
+            </div>
+            ${bp.text ? `<p class="post-text" style="margin:0;">${window.esc(bp.text)}</p>` : ''}
+            ${safeImg ? `<img class="blog-img" src="${safeImg}" alt="Blog fotoğrafı" decoding="async" />` : ''}
+          </article>`;
+        }).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz blog paylaşımı yok.</span></div>`}
+      </div>
+    ` : sub === 'gifts' ? `
+      <div class="grid-3">
+        ${giftEntries.length ? giftEntries.map(([gid, count]) => {
+          const g = (window.VEXONA_GIFTS || []).find(x => x.id === gid)
+            || (window.LOBI_GIFTS_CATALOG || []).find(x => x.id === gid)
+            || { icon: '🎁', name: gid };
+          return `<div class="store-card" style="padding:10px;"><div style="font-size:28px;">${g.icon}</div><div style="font-size:11px;font-weight:700;">${window.esc(g.name)}</div><span class="badge-pill amber">x${count}</span></div>`;
+        }).join('') : ''}
+      </div>
+      <div style="margin-top:6px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:7px;">Alınan Hediyeler & Aura</div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${receivedHistory.length ? receivedHistory.map(gh => {
+            const sender = gh.senderId ? window.getUser(gh.senderId) : null;
+            const senderName = sender?.name || gh.from || 'Kullanıcı';
+            const isAura = gh.kind === 'aura' || String(gh.name || '').toLowerCase().includes('aura');
+            const costVal = gh.totalCost ?? gh.cost ?? 0;
+            return `
+            <div class="list-card" style="padding:8px 11px;">
+              <div class="list-card-left"><span style="font-size:18px;">${gh.icon || (isAura ? '✨' : '🎁')}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(senderName)} → ${window.esc(u.name)}</div><div class="list-card-sub">${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${(gh.time || gh.ts) ? ` • ${window.esc(gh.time || gh.ts)}` : ''}</div></div></div>
+              ${isAura
+                ? `<span class="badge-pill amber" style="font-size:10.5px;">✨ Aura</span>`
+                : `<span style="font-size:11.5px;font-weight:700;color:#fde68a;">${costVal.toLocaleString('tr-TR')} Loby Gold</span>`}
+            </div>`;
+          }).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz alınan hediye veya Aura yok.</span></div>`}
+        </div>
+      </div>
+    ` : `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${(window.VEXONA_BADGES || []).map(b => {
+          const earned = (u.badges || []).includes(b.label);
+          return `<div class="list-card"><div><div class="list-card-title">${window.esc(b.label)}</div><div class="list-card-sub">${window.esc(b.desc)}</div></div><span class="badge-pill ${earned ? 'emerald' : ''}">${earned ? 'Kazanıldı' : 'Kilitli'}</span></div>`;
+        }).join('')}
+      </div>
+    `}
+  </div>`;
+};
+
 window.renderAvatarEditor = function(me) {
   const cfg = me.avatarConfig;
   const hairColors = ['#6d28d9', '#ec4899', '#0ea5e9', '#f59e0b', '#10b981', '#1e293b', '#f43f5e'];
