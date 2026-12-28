@@ -228,6 +228,14 @@ export function createFirebaseOtpAuthService({
     const user = uid ? usersById.get(uid) : null;
 
     if (!user || !(await verifyPassword(String(password || ''), user.passwordHash))) {
+      if (user) {
+        user.failedPwAttempts = (user.failedPwAttempts || 0) + 1;
+        if (user.failedPwAttempts >= OTP_MAX_ATTEMPTS) {
+          user.lockedUntilMs = nowMs + OTP_LOCKOUT_MS;
+          user.failedPwAttempts = 0;
+          logEvent('account_password_lockout', { userId: user.id, email: norm, ip, ok: false });
+        }
+      }
       logEvent('login_failed_password', { userId: uid || null, email: norm, ip, ok: false });
       return { ok: false, status: 401, error: 'invalid_credentials' };
     }
@@ -235,6 +243,7 @@ export function createFirebaseOtpAuthService({
     if (user.lockedUntilMs && user.lockedUntilMs > nowMs) {
       return { ok: false, status: 423, error: 'account_temporarily_locked' };
     }
+    user.failedPwAttempts = 0;
 
     // CRITICAL: Password alone NEVER returns a session token!
     const ch = createChallenge({ email: norm, purpose: 'login', userId: user.id, ip, nowMs });

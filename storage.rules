@@ -1,11 +1,11 @@
 rules_version = '2';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// LOBIYOGO — Zero-Trust Firebase Storage Rules
+// LOBIYOGO — Zero-Trust Firebase Storage Rules (Audit-Hardened)
 // - Requires server-verified email OTP claim (`otp_verified == true`).
-// - Images ONLY (JPEG, PNG, WebP, GIF) — NO video, NO executables, NO HTML/SVG.
-// - Max 5 MB per file.
-// - Owner-only write & delete. No public listing. Default deny.
+// - Images ONLY (JPEG, PNG, WebP, GIF) — max 5 MB.
+// - Paid feed photos are SERVER WRITE-ONLY so clients cannot bypass credit checks.
+// - Default deny all other paths.
 // ═══════════════════════════════════════════════════════════════════════════
 
 service firebase.storage {
@@ -16,6 +16,11 @@ service firebase.storage {
 
     function isOwner(userId) {
       return isOtpVerified() && request.auth.uid == userId;
+    }
+
+    function isModerator() {
+      return isOtpVerified()
+        && request.auth.token.get('role', 'user') in ['moderator', 'admin', 'super_admin'];
     }
 
     function isAdmin() {
@@ -39,25 +44,23 @@ service firebase.storage {
       allow delete: if isOwner(userId) || isAdmin();
     }
 
-    // Paid feed photos (30-day TTL cleanup via Cloud Function / Admin SDK)
+    // Paid feed photos: server-only write (credit check!) & 30-day TTL cleanup via Cloud Function
     match /users/{userId}/feed_photos/{photoId} {
-      allow get: if isOtpVerified();
+      allow get: if isOwner(userId) || isModerator();
       allow list: if false;
-      allow create: if isOwner(userId) && isSafeImage();
-      allow update: if false;
+      allow create, update: if false; // Admin SDK / Cloud Function only after credit debit
       allow delete: if isOwner(userId) || isAdmin();
     }
 
-    // Private report evidence (uploader & moderators/admins only!)
-    match /reports/{reportId}/{fileName} {
-      allow get: if isOtpVerified()
-        && (request.auth.token.get('role', 'user') in ['moderator', 'admin', 'super_admin']);
+    // Private report evidence (reporter upload scoped to own uid folder; moderators/admins read)
+    match /reports/{userId}/{reportId}/{fileName} {
+      allow get: if isOwner(userId) || isModerator();
       allow list: if false;
-      allow create: if isOtpVerified() && isSafeImage();
+      allow create: if isOwner(userId) && isSafeImage();
       allow update, delete: if isAdmin();
     }
 
-    // Marketplace listing photos (max 10 per listing)
+    // Marketplace listing photos
     match /listings/{userId}/{listingId}/{fileName} {
       allow get: if isOtpVerified();
       allow list: if false;

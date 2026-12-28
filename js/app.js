@@ -329,6 +329,26 @@ window.completeAuth = function() {
     window.showToast('Devam etmek için 18+ ve politika koşullarını onayla');
     return;
   }
+  const email = (document.getElementById('auth-email')?.value || '').trim().toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    window.showToast('Lütfen geçerli bir Gmail veya e-posta adresi gir.');
+    return;
+  }
+  const passEl = document.getElementById('auth-pass');
+  const confirmEl = document.getElementById('auth-pass-confirm');
+  if (passEl && passEl.value) {
+    if (passEl.value.length < 10) {
+      window.showToast('Uygulamaya özel şifre en az 10 karakter olmalıdır.');
+      return;
+    }
+    if (confirmEl && passEl.value !== confirmEl.value) {
+      window.showToast('Girilen şifreler birbiriyle eşleşmiyor.');
+      return;
+    }
+  } else if (passEl) {
+    window.showToast('Lütfen uygulamaya özel bir şifre belirle.');
+    return;
+  }
   const name = (document.getElementById('auth-name')?.value || '').trim();
   const gender = (document.getElementById('auth-gender')?.value || '').trim();
   const me = window.getMe();

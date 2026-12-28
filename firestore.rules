@@ -1,16 +1,15 @@
 rules_version = '2';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// LOBIYOGO — Zero-Trust Firestore Security Rules
+// LOBIYOGO — Zero-Trust Firestore Security Rules (Audit-Hardened)
 //
 // Core Guarantees:
 // 1. DEFAULT DENY: All unlisted paths are denied.
-// 2. STRICT OTP GATE: Protected access requires custom claim `otp_verified == true`
-//    minted ONLY by trusted server (Admin SDK) after 6-digit email OTP succeeds.
+// 2. STRICT OTP GATE: Protected access requires custom claim `otp_verified == true`.
 // 3. 4-TIER RBAC: `super_admin` | `admin` | `moderator` | `user` from custom claims.
-// 4. FINANCIAL & ROLE INTEGRITY: Clients can NEVER modify role, lobyGold,
+// 4. PRIVATE ROOM ISOLATION: Room messages check parent room visibility/ownership.
+// 5. FINANCIAL & ROLE INTEGRITY: Clients can NEVER modify role, lobyGold,
 //    photoCredits, vip, aura, level, payments, ledger, or audit logs.
-// 5. NO status/story collections (removed per product specification).
 // ═══════════════════════════════════════════════════════════════════════════
 
 service cloud.firestore {
@@ -19,7 +18,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Critical: Client must have completed server-side 6-digit email OTP!
     function isOtpVerified() {
       return isAuthenticated() && request.auth.token.get('otp_verified', false) == true;
     }
@@ -85,7 +83,7 @@ service cloud.firestore {
         && (!('updatedAt' in data) || isValidString(data.updatedAt, 0, 40));
     }
 
-    // 1. User Profiles (OTP-verified read own/public card; NO list enumeration)
+    // 1. User Profiles
     match /users/{userId} {
       allow get: if isOtpVerified();
       allow list: if isAdmin();
@@ -106,102 +104,130 @@ service cloud.firestore {
       allow delete: if isOwner(userId) || isSuperAdmin();
     }
 
-    // 2. Private User Vault (strictly owner or Admin SDK)
     match /users/{userId}/private/{docId} {
       allow read, write: if isOwner(userId);
     }
 
-    // 3. Server-Only OTP Challenges (NEVER readable/writable by clients!)
+    // 2. Server-Only OTP Challenges
     match /otp_challenges/{challengeId} {
       allow read, write: if false;
     }
 
-    // 4. Financial Ledgers & Permanent Photo Credit Wallets (SERVER WRITE-ONLY!)
+    // 3. Financial Ledgers & Permanent Photo Credit Wallets (SERVER WRITE-ONLY!)
     match /photo_credit_wallets/{userId} {
       allow get: if isOwner(userId) || isAdmin();
       allow list: if isAdmin();
-      allow write: if false; // Admin SDK / Cloud Functions only
+      allow write: if false;
     }
 
     match /photo_credit_ledger/{entryId} {
       allow get, list: if isOtpVerified()
         && (resource.data.userId == request.auth.uid || isAdmin());
-      allow write: if false; // Immutable, server-only
+      allow write: if false;
     }
 
     match /payments/{paymentId} {
       allow get, list: if isOtpVerified()
         && (resource.data.userId == request.auth.uid || isAdmin());
-      allow write: if false; // Verified webhook / server only
+      allow write: if false;
     }
 
-    // 5. Security Audit Logs (Admin read-only; NEVER client writable!)
+    // 4. Security Audit Logs (Admin read-only; NEVER client writable!)
     match /security_audit_logs/{logId} {
       allow get, list: if isAdmin();
       allow write: if false;
     }
 
-    // 6. Reports & Moderation Queue
+    // 5. Reports & Moderation Queue
     match /reports/{reportId} {
       allow create: if isOtpVerified()
+        && hasOnlyAllowedFields(['id', 'reporterId', 'targetId', 'reason', 'details', 'status', 'createdAtMs'])
         && request.resource.data.reporterId == request.auth.uid
         && request.resource.data.status == 'open';
       allow get, list: if isModerator()
         || (isOtpVerified() && resource.data.reporterId == request.auth.uid);
-      allow update: if isModerator();
+      allow update: if isModerator()
+        && areImmutableFieldsUnchanged(['reporterId', 'createdAtMs']);
       allow delete: if isSuperAdmin();
     }
 
-    // 7. Feed Posts (free text; paid photos managed via server; max 5 photos)
+    // 6. Feed Posts (free text; paid photos server-created only)
     match /posts/{postId} {
       allow get, list: if isOtpVerified()
         && (resource.data.visibility != 'only_me' || resource.data.userId == request.auth.uid || isModerator());
       allow create: if isOtpVerified()
+        && hasOnlyAllowedFields(['id', 'userId', 'text', 'hashtags', 'visibility', 'photos', 'images', 'img', 'createdAtMs'])
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.get('photos', []).size() == 0; // Paid photos created via server only!
+        && isValidString(request.resource.data.get('text', ''), 1, 2000)
+        && request.resource.data.get('photos', []).size() == 0
+        && request.resource.data.get('images', []).size() == 0;
       allow update: if isOwner(resource.data.userId)
-        && areImmutableFieldsUnchanged(['userId', 'photos', 'createdAtMs']);
+        && areImmutableFieldsUnchanged(['userId', 'photos', 'images', 'img', 'createdAtMs']);
       allow delete: if isOwner(resource.data.userId) || isModerator();
     }
 
-    // 8. Marketplace Listings (no sale price field; OTP-verified only)
+    // 7. Marketplace Listings (NO sale price field!)
     match /listings/{listingId} {
       allow get, list: if isOtpVerified()
         && (resource.data.status == 'active' || resource.data.sellerId == request.auth.uid || isModerator());
       allow create: if isOtpVerified()
+        && hasOnlyAllowedFields([
+          'id', 'sellerId', 'title', 'categoryId', 'categoryName',
+          'description', 'hashtags', 'photos', 'coverIndex', 'status',
+          'packageId', 'publishedAtMs', 'expiresAtMs'
+        ])
         && request.resource.data.sellerId == request.auth.uid
         && !('price' in request.resource.data)
         && request.resource.data.status == 'active';
       allow update: if (isOwner(resource.data.sellerId)
           && !('price' in request.resource.data)
           && areImmutableFieldsUnchanged(['sellerId', 'id', 'publishedAtMs', 'expiresAtMs', 'packageId'])
-          && !(resource.data.status in ['hidden', 'removed']))
+          && !(resource.data.status in ['hidden', 'removed'])
+          && request.resource.data.status in ['active', 'unpublished'])
         || isModerator();
       allow delete: if isOwner(resource.data.sellerId) || isAdmin();
     }
 
     match /drafts/{draftId} {
       allow get, list: if isOtpVerified() && resource.data.userId == request.auth.uid;
-      allow create: if isOtpVerified() && request.resource.data.userId == request.auth.uid;
+      allow create: if isOtpVerified()
+        && hasOnlyAllowedFields([
+          'id', 'userId', 'version', 'title', 'categoryId', 'hashtagsText',
+          'description', 'coverIndex', 'packageId', 'termsAccepted', 'step', 'updatedAtMs'
+        ])
+        && request.resource.data.userId == request.auth.uid;
       allow update: if isOtpVerified()
         && resource.data.userId == request.auth.uid
         && areImmutableFieldsUnchanged(['userId', 'id']);
       allow delete: if isOtpVerified() && resource.data.userId == request.auth.uid;
     }
 
-    // 9. Chat Rooms & Messages (OTP-verified only)
+    // 8. Chat Rooms & Messages (private room isolation enforced!)
     match /rooms/{roomId} {
-      allow get, list: if isOtpVerified()
-        && ((resource.data.status == 'active' && resource.data.get('isPrivate', false) == false)
-          || resource.data.ownerId == request.auth.uid
-          || isModerator());
-      allow create: if isOtpVerified() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if isOwner(resource.data.ownerId) || isModerator();
+      function canAccessRoomData(rd) {
+        return (rd.status == 'active' && rd.get('isPrivate', false) == false)
+          || rd.ownerId == request.auth.uid
+          || isModerator();
+      }
+      allow get, list: if isOtpVerified() && canAccessRoomData(resource.data);
+      allow create: if isOtpVerified()
+        && hasOnlyAllowedFields([
+          'id', 'roomCode', 'name', 'categoryId', 'ownerId', 'ownerName',
+          'maxUsers', 'isPrivate', 'status', 'createdAtMs', 'updatedAtMs'
+        ])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'active';
+      allow update: if (isOwner(resource.data.ownerId)
+          && areImmutableFieldsUnchanged(['ownerId', 'id', 'roomCode', 'createdAtMs']))
+        || isModerator();
       allow delete: if isOwner(resource.data.ownerId) || isAdmin();
 
       match /messages/{messageId} {
-        allow get, list: if isOtpVerified();
+        allow get, list: if isOtpVerified()
+          && canAccessRoomData(get(/databases/$(database)/documents/rooms/$(roomId)).data);
         allow create: if isOtpVerified()
+          && canAccessRoomData(get(/databases/$(database)/documents/rooms/$(roomId)).data)
+          && hasOnlyAllowedFields(['id', 'roomId', 'senderId', 'senderName', 'text', 'type', 'createdAtMs'])
           && request.resource.data.roomId == roomId
           && request.resource.data.senderId == request.auth.uid;
         allow update: if false;
@@ -209,21 +235,23 @@ service cloud.firestore {
       }
     }
 
-    // 10. Direct Messages (STRICT 2-participant ACL + OTP-verified)
+    // 9. Direct Messages (STRICT 2-participant ACL + OTP-verified)
     match /dm_threads/{threadId}/messages/{messageId} {
       allow get, list: if isOtpVerified()
         && request.auth.uid in resource.data.participants;
       allow create: if isOtpVerified()
+        && hasOnlyAllowedFields(['id', 'threadId', 'participants', 'senderId', 'senderName', 'text', 'type', 'createdAtMs'])
         && request.resource.data.threadId == threadId
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
+        && request.resource.data.participants.size() == request.resource.data.participants.toSet().size()
         && request.auth.uid in request.resource.data.participants
         && request.resource.data.senderId == request.auth.uid;
       allow update: if false;
       allow delete: if isOwner(resource.data.senderId);
     }
 
-    // 11. Admin Configuration (Super Admin read; server write-only)
+    // 10. Admin Configuration (Super Admin read; server write-only)
     match /admin_config/{docId} {
       allow read: if isSuperAdmin();
       allow write: if false;
