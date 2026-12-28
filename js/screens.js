@@ -571,8 +571,8 @@ window.renderProfileScreen = function() {
       </div>
 
       <div class="stat-grid">
-        <div class="stat-box"><div class="stat-val">${window.formatNum(me.followers)}</div><div class="stat-lbl">Takipçi</div></div>
-        <div class="stat-box"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
+        <div class="stat-box" role="button" tabindex="0" style="cursor:pointer;" title="Takipçileri görüntüle" onclick="window.openModal('follow_list',{mode:'followers',userId:'${window.SENTINEL.escAttr(me.id)}'})"><div class="stat-val">${window.formatNum(me.followers)}</div><div class="stat-lbl">Takipçi</div></div>
+        <div class="stat-box" role="button" tabindex="0" style="cursor:pointer;" title="Takip edilenleri görüntüle" onclick="window.openModal('follow_list',{mode:'following',userId:'${window.SENTINEL.escAttr(me.id)}'})"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
         <div class="stat-box"><div class="stat-val" style="color:#fde68a;">${window.VEXONA_ICONS.orb(13)} ${window.formatNum(typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : (me.orbs || 0))}</div><div class="stat-lbl">Loby Gold</div></div>
         <div class="stat-box"><div class="stat-val">${window.formatNum(me.giftsReceived || 0)}</div><div class="stat-lbl">Hediye</div></div>
       </div>

@@ -659,6 +659,55 @@ window.renderActiveModal = function(modal) {
         ${inner}
       </div>
     </div>`;
+  } else if (type === 'follow_list') {
+    const mode = payload?.mode === 'following' ? 'following' : 'followers';
+    const me = window.getMe();
+    const targetUser = (payload?.userId && window.getUser(payload.userId)) || me;
+    const isMe = targetUser && targetUser.id === me.id;
+    let ids = [];
+    if (mode === 'following') {
+      ids = Array.isArray(targetUser?.followingIds) ? [...targetUser.followingIds] : [];
+    } else {
+      const set = new Set(Array.isArray(targetUser?.followerIds) ? targetUser.followerIds : []);
+      (window.state.users || []).forEach(other => {
+        if (other && other.id !== targetUser?.id && Array.isArray(other.followingIds) && other.followingIds.includes(targetUser?.id)) {
+          set.add(other.id);
+        }
+      });
+      ids = Array.from(set);
+    }
+    const list = ids.map(id => window.getUser(id)).filter(Boolean);
+    const title = mode === 'following'
+      ? `👥 Takip Edilenler (${list.length})`
+      : `👥 Takipçiler (${list.length})`;
+    const emptyText = mode === 'following'
+      ? (isMe ? 'Henüz kimseyi takip etmiyorsun.' : 'Henüz takip ettiği kimse yok.')
+      : (isMe ? 'Henüz seni takip eden kimse yok.' : 'Henüz takipçisi yok.');
+    body = `
+      <div class="sheet-header">
+        <div class="sheet-title">${title}</div>
+        <button type="button" class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;">
+        ${list.length ? list.map(item => {
+          const isFollowingItem = (me.followingIds || []).includes(item.id);
+          const lbl = typeof window.getFollowButtonLabel === 'function' ? window.getFollowButtonLabel(item.id) : (isFollowingItem ? 'Takipte' : 'Takip Et');
+          return `
+          <div class="list-card" style="padding:9px 11px;gap:8px;">
+            <div class="list-card-left" style="flex:1;min-width:0;cursor:pointer;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(item.id)}')">
+              ${window.renderUserAvatar(item, 40, true)}
+              <div style="min-width:0;">
+                <div class="list-card-title" style="font-size:13px;">${window.esc(item.name || 'Kullanıcı')}${window.renderGenderBadge(item)}</div>
+                <div class="list-card-sub" style="font-size:11px;">${window.esc(item.username || '')}${item.level ? ` • Sv.${item.level}` : ''}</div>
+              </div>
+            </div>
+            ${item.id !== me.id ? `
+              <button type="button" class="${isFollowingItem ? 'btn-secondary' : 'btn-primary'}" style="padding:6px 10px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="window.toggleFollow('${window.SENTINEL.escAttr(item.id)}')">${lbl}</button>
+            ` : ''}
+          </div>`;
+        }).join('') : `<div class="list-card" style="padding:14px;justify-content:center;"><span style="font-size:12px;color:var(--text-secondary);">${emptyText}</span></div>`}
+      </div>
+    `;
   } else if (type === 'new_post') {
     body = typeof window.renderSocialEcosystemModal === 'function' ? window.renderSocialEcosystemModal('eco_new_post') : '';
   } else if (type === 'comments') {
