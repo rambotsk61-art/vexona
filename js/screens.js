@@ -588,25 +588,40 @@ window.renderProfileScreen = function() {
             </div>`}
         </div>`;
       })() :
-      sub === 'gifts' ? `
+      sub === 'gifts' ? (() => {
+        const receivedHistory = (window.state.giftHistory || []).filter(gh => {
+          const isToMe = gh.recipientId === me.id || gh.to === me.name;
+          const isFromOther = (gh.senderId && gh.senderId !== me.id) || (gh.from && gh.from !== me.name);
+          return isToMe && isFromOther;
+        });
+        return `
         <div class="grid-3">
           ${giftEntries.map(([gid, count]) => {
-            const g = window.VEXONA_GIFTS.find(x => x.id === gid) || { icon: '🎁', name: gid };
+            const g = (window.VEXONA_GIFTS || []).find(x => x.id === gid)
+              || (window.LOBI_GIFTS_CATALOG || []).find(x => x.id === gid)
+              || { icon: '🎁', name: gid };
             return `<div class="store-card" style="padding:10px;"><div style="font-size:28px;">${g.icon}</div><div style="font-size:11px;font-weight:700;">${window.esc(g.name)}</div><span class="badge-pill amber">x${count}</span></div>`;
           }).join('')}
         </div>
         <div style="margin-top:6px;">
-          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:7px;">Son Hediye Geçmişi</div>
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:7px;">Bana Gelen Hediyeler & Aura</div>
           <div style="display:flex;flex-direction:column;gap:7px;">
-            ${(window.state.giftHistory || []).length ? window.state.giftHistory.slice(0, 6).map(gh => `
+            ${receivedHistory.length ? receivedHistory.map(gh => {
+              const sender = gh.senderId ? window.getUser(gh.senderId) : null;
+              const senderName = sender?.name || gh.from || 'Kullanıcı';
+              const isAura = gh.kind === 'aura' || String(gh.name || '').toLowerCase().includes('aura');
+              const costVal = gh.totalCost ?? gh.cost ?? 0;
+              return `
               <div class="list-card" style="padding:8px 11px;">
-                <div class="list-card-left"><span style="font-size:18px;">${gh.icon}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(gh.from)} → ${window.esc(gh.to)}</div><div class="list-card-sub">${window.esc(gh.name)} • ${window.esc(gh.time)}</div></div></div>
-                <span style="font-size:11.5px;font-weight:700;color:#fde68a;">${gh.cost} Loby Gold</span>
-              </div>
-            `).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz hediye gönderimi yok.</span></div>`}
+                <div class="list-card-left"><span style="font-size:18px;">${gh.icon || (isAura ? '✨' : '🎁')}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(senderName)} → Sen</div><div class="list-card-sub">${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${(gh.time || gh.ts) ? ` • ${window.esc(gh.time || gh.ts)}` : ''}</div></div></div>
+                ${isAura
+                  ? `<span class="badge-pill amber" style="font-size:10.5px;">✨ Aura</span>`
+                  : `<span style="font-size:11.5px;font-weight:700;color:#fde68a;">${costVal.toLocaleString('tr-TR')} Loby Gold</span>`}
+              </div>`;
+            }).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Henüz sana gönderilen hediye veya Aura yok.</span></div>`}
           </div>
         </div>
-      ` :
+      `; })() :
       sub === 'badges' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${(window.VEXONA_BADGES || []).map(b => {
