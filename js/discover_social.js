@@ -620,7 +620,7 @@ window.renderDiscoverSocialModal = function(type) {
         <button class="btn-primary" style="padding:8px 12px;font-size:11.5px;" onclick="window.applyDiscoverModalSearch()">Bul</button>
       </div>
 
-      <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;">
+      <div id="discover-cat-tabs" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;">
         ${window.DISCOVER_CATEGORIES.map(c => `
           <button class="pill-tab ${!q && cat === c.id ? 'active' : ''}" style="white-space:nowrap;flex-shrink:0;font-size:11px;padding:6px 10px;"
             onclick="window.ui.discoverQuery='';window.setDiscoverCategory('${c.id}')">${c.icon} ${window.esc(c.name)}</button>
