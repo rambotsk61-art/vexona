@@ -763,11 +763,12 @@ window.renderActiveModal = function(modal) {
         <button class="pill-tab ${at === 'users' ? 'active' : ''}" onclick="window.setAdminTab('users')">Kullanıcılar</button>
         <button class="pill-tab ${at === 'reports' ? 'active' : ''}" onclick="window.setAdminTab('reports')">Şikâyetler</button>
         <button class="pill-tab ${at === 'exchange' ? 'active' : ''}" onclick="window.setAdminTab('exchange')">İlan Onay</button>
+        <button class="pill-tab ${at === 'flappy_revenue' ? 'active' : ''}" onclick="window.setAdminTab('flappy_revenue')">Gelir & Fiyat</button>
         <button class="pill-tab ${at === 'store' ? 'active' : ''}" onclick="window.setAdminTab('store')">Mağaza</button>
         <button class="pill-tab ${at === 'events' ? 'active' : ''}" onclick="window.setAdminTab('events')">Etkinlik</button>
         <button class="pill-tab ${at === 'global' ? 'active' : ''}" onclick="window.setAdminTab('global')">🌐 Global</button>
       </div>
-      ${at === 'overview' ? `
+      ${at === 'flappy_revenue' ? (window.renderFlappyAdminRevenueTab ? window.renderFlappyAdminRevenueTab() : '<div class="list-card">Gelir modülü yüklenemedi.</div>') : at === 'overview' ? `
         <div class="kpi-grid">
           <div class="kpi-card"><div class="kpi-num">${window.state.users.length}</div><div class="kpi-lbl">Aktif Kullanıcı</div></div>
           <div class="kpi-card"><div class="kpi-num">${window.state.rooms.length}</div><div class="kpi-lbl">Sesli Oda</div></div>
@@ -980,11 +981,14 @@ window.renderActiveModal = function(modal) {
           <div class="list-card-left">
             ${window.renderUserAvatar(me, 48, true)}
             <div>
-              <div class="list-card-title" style="font-size:12.5px;">Profil Simgesi</div>
-              <div class="list-card-sub">Fotoğraf yükleme kapalı • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
+              <div class="list-card-title" style="font-size:12.5px;">Profil Fotoğrafı</div>
+              <div class="list-card-sub">${(typeof window.flappyIsUserVipActive === 'function' && window.flappyIsUserVipActive(me)) ? 'VIP: Ücretsiz & sınırsız' : (me.profilePhotoFreeUsed || me.photoThumbUrl || me.photoUrl) ? 'Değişiklik: 20,00 TL' : 'İlk yükleme ücretsiz'} • ID: ${window.esc(me.profileId || 'VX-100101')}</div>
             </div>
           </div>
-          <span class="badge-pill emerald">Metin Tabanlı</span>
+          <div style="display:flex;gap:6px;">
+            <label class="btn-primary" style="padding:5px 9px;font-size:11px;cursor:pointer;white-space:nowrap;">📷 Seç<input type="file" hidden accept="image/jpeg,image/png,image/webp,image/gif" onchange="window.uploadProfilePhoto(this.files[0]);this.value=''" /></label>
+            ${(me.photoThumbUrl || me.photoUrl) ? `<button class="btn-secondary" style="padding:5px 8px;font-size:11px;" onclick="window.removeProfilePhoto()">Sil</button>` : ''}
+          </div>
         </div>
         <div class="field">
           <label style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><span>Görünen Ad</span>${nameHint}</label>
@@ -1118,6 +1122,77 @@ window.renderActiveModal = function(modal) {
         </div>
       </div>
     </div>`;
+  } else if (type === 'flappy_mini_card') {
+    const uid = window.ui?.flappyTargetUserId;
+    const u = (window.state?.users || []).find(x => x.id === uid) || window.getMe();
+    const isVip = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(u) : false;
+    body = `
+      <div class="sheet-header"><div class="sheet-title">👤 Kullanıcı Kartı</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="list-card${isVip ? ' vip-profile-card' : ''}" style="cursor:pointer;padding:14px;" onclick="window.closeAllModals();window.openUserProfile && window.openUserProfile('${window.SENTINEL.escAttr(u.id)}');">
+        <div class="list-card-left">
+          ${window.renderUserAvatar(u, 52, true)}
+          <div>
+            <div class="list-card-title" style="font-size:15px;display:flex;align-items:center;gap:6px;">${window.esc(u.name)} ${isVip ? '<span class="badge-pill amber">VIP</span>' : ''}</div>
+            <div class="list-card-sub">${window.esc(u.username || '')} • ID: ${window.esc(u.profileId || '—')}</div>
+            <div style="font-size:11px;color:var(--accent-cyan);margin-top:3px;">Profili görmek için dokun →</div>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (type === 'flappy_vip_gate') {
+    const p = window.flappyGetPricing ? window.flappyGetPricing() : { vipMonthlyMinor: 99900 };
+    const priceTxt = window.flappyFormatTRY ? window.flappyFormatTRY(p.vipMonthlyMinor) : '999,00 TL';
+    body = `
+      <div class="sheet-header"><div class="sheet-title">👑 VIP Özellik</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="text-align:center;display:flex;flex-direction:column;gap:10px;padding:6px 2px;">
+        <div style="font-size:38px;">🔒</div>
+        <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:#fff;">Bu özellik sadece VIP üyelere özeldir.</div>
+        <p style="font-size:12.5px;color:var(--text-secondary);line-height:1.5;margin:0;">
+          Büyük profil fotoğrafına normal kullanıcılar erişemez. Aktif VIP üyeler (<b>${window.esc(priceTxt)} / ay</b>):<br/>
+          • Sınırsız büyük profil fotoğrafı görüntüleme<br/>
+          • Sınırsız profil fotoğrafı değiştirme<br/>
+          • Özel VIP rozeti, tasarım ve hafif ışıldama efekti
+        </p>
+        <div style="font-size:10.5px;color:#fca5a5;">Not: VIP üyelik ilan ve ilan fotoğrafı ücretlerinde indirim sağlamaz.</div>
+        <button class="btn-gold" style="width:100%;padding:12px;" onclick="window.closeAllModals();window.state.activeTab='store';window.state.storeTab='vip';window.renderApp();">VIP Üyelik Sayfasına Git</button>
+      </div>
+    `;
+  } else if (type === 'flappy_profile_photo_full') {
+    const uid = window.ui?.flappyTargetUserId;
+    const me = window.getMe();
+    const u = (window.state?.users || []).find(x => x.id === uid) || me;
+    const canView = (u.id === me.id) || (typeof window.flappyIsUserVipActive === 'function' && window.flappyIsUserVipActive(me));
+    const fullSrc = (u.id === me.id && u.photoFullLocalPreview) ? u.photoFullLocalPreview : '';
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🖼️ Profil Fotoğrafı (${window.esc(u.name)})</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      ${canView && fullSrc ? `
+        <div style="border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);background:#09090b;">
+          <img src="${fullSrc}" alt="${window.esc(u.name)}" style="width:100%;max-height:60vh;object-fit:contain;display:block;" />
+        </div>
+        <div style="font-size:11px;color:var(--text-secondary);text-align:center;">Canlıda bu görsel yalnızca sunucu onaylı, kısa süreli (60 sn) imzalı bağlantı ile yüklenir.</div>
+      ` : canView ? `
+        <div class="list-card" style="text-align:center;font-size:12px;color:var(--text-secondary);">
+          Bu kullanıcının büyük profil fotoğrafı sunucu tarafında (<code>profile_full</code>) korumalıdır. Canlı erişim için Firebase Cloud Functions ve Storage kurulumu tamamlanmalıdır.
+        </div>
+      ` : `
+        <div class="list-card" style="text-align:center;font-size:13px;font-weight:700;color:#fde68a;">Bu özellik sadece VIP üyelere özeldir.</div>
+      `}
+    `;
+  } else if (type === 'flappy_payment_required') {
+    const ctx = window.ui?.flappyPaymentCtx || {};
+    const priceTxt = window.flappyFormatTRY ? window.flappyFormatTRY(ctx.amountMinor || 0) : '0,00 TL';
+    body = `
+      <div class="sheet-header"><div class="sheet-title">💳 ${window.esc(ctx.title || 'Ödeme Gerekli')}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.35);border-radius:12px;padding:12px;font-size:12.5px;color:#fef3c7;line-height:1.5;">
+        <b>Tutar:</b> ${window.esc(priceTxt)}<br/>
+        ${window.esc(ctx.description || '')}
+      </div>
+      <div style="background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.32);border-radius:12px;padding:11px;font-size:11.5px;color:#fecdd3;line-height:1.5;">
+        ⛔ <b>Gerçek ödeme sağlayıcısı henüz yapılandırılmadı.</b><br/>
+        Güvenlik kuralı gereği sahte ödeme kabul edilmez; ödeme sunucu tarafında (webhook imza doğrulamalı) onaylanmadan fotoğraf yükleme, ilan yayını veya VIP yetkisi verilmez.
+      </div>
+      <button class="btn-secondary" style="width:100%;padding:11px;" onclick="window.closeModal()">Tamam</button>
+    `;
   }
 
   const nestedBackBar = (type !== 'exit_confirm' && window.ui.modalHistory && window.ui.modalHistory.length > 0)

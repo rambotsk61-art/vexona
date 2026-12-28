@@ -143,8 +143,8 @@ window.LOBI_GLOBAL_PACKS = [
 
 window.LOBI_VIP_PLAN = {
   id: 'vip_monthly',
-  label: 'LOBIYOGO VIP PASS (Aylık)',
-  tryMinor: 20000, // 200,00 TRY real money
+  label: 'FLAPPY SAY VIP ÜYELİK (Aylık)',
+  tryMinor: 99900, // 999,00 TRY real money
 };
 
 window.quoteVipPlan = function() {
@@ -154,7 +154,7 @@ window.quoteVipPlan = function() {
   const rate = (window.LOBI_FX_USD && window.LOBI_FX_USD[cur.code]) || tryRate;
   const convertedMajor = (window.LOBI_VIP_PLAN.tryMinor / 100) * (rate / tryRate);
   const subtotalMinor = Math.round(convertedMajor * (10 ** cur.minorUnits));
-  const displayPrice = window.formatMoneyMinor ? window.formatMoneyMinor(subtotalMinor, cur.code) : '200,00 ₺';
+  const displayPrice = window.formatMoneyMinor ? window.formatMoneyMinor(subtotalMinor, cur.code) : '999,00 ₺';
   return { ...window.LOBI_VIP_PLAN, currency: cur.code, subtotalMinor, displayPrice };
 };
 

@@ -65,8 +65,9 @@ service cloud.firestore {
       return hasRequiredFields(['uid', 'name'])
         && hasOnlyAllowedFields([
           'uid', 'profileId', 'name', 'username', 'gender', 'bio',
-          'avatarConfig', 'photoUrl', 'role', 'lobyGold', 'photoCredits',
-          'aura', 'level', 'vip', 'lastNameChangeMs', 'updatedAt'
+          'avatarConfig', 'photoUrl', 'photoThumbUrl', 'photoFullPath',
+          'profilePhotoFreeUsed', 'role', 'lobyGold', 'photoCredits',
+          'aura', 'level', 'vip', 'vipUntilMs', 'lastNameChangeMs', 'updatedAt'
         ])
         && isValidString(data.uid, 1, 128)
         && isValidString(data.name, 1, 40)
@@ -74,38 +75,60 @@ service cloud.firestore {
         && (!('gender' in data) || data.gender in ['male', 'female', ''])
         && (!('bio' in data) || isValidString(data.bio, 0, 240))
         && (!('avatarConfig' in data) || (data.avatarConfig is map && data.avatarConfig.keys().size() <= 24))
-        && (!('photoUrl' in data) || data.photoUrl == '')
+        && (!('photoUrl' in data) || isValidString(data.photoUrl, 0, 512))
+        && (!('photoThumbUrl' in data) || isValidString(data.photoThumbUrl, 0, 512))
+        && (!('photoFullPath' in data) || isValidString(data.photoFullPath, 0, 256))
+        && (!('profilePhotoFreeUsed' in data) || data.profilePhotoFreeUsed is bool)
         && (!('role' in data) || data.role in ['user', 'moderator', 'admin', 'super_admin'])
         && (!('lobyGold' in data) || (data.lobyGold is number && data.lobyGold >= 0))
         && (!('photoCredits' in data) || (data.photoCredits is number && data.photoCredits >= 0))
         && (!('aura' in data) || (data.aura is number && data.aura >= 0))
         && (!('level' in data) || (data.level is number && data.level >= 1))
         && (!('vip' in data) || data.vip is bool)
+        && (!('vipUntilMs' in data) || (data.vipUntilMs is number && data.vipUntilMs >= 0))
         && (!('lastNameChangeMs' in data) || (data.lastNameChangeMs is number && data.lastNameChangeMs >= 0))
         && (!('updatedAt' in data) || isValidString(data.updatedAt, 0, 40));
     }
 
-    // 1. User Profiles (text-only; photoUrl must always be empty)
+    // 1. User Profiles (VIP, vipUntilMs, profilePhotoFreeUsed, photoFullPath are SERVER WRITE-ONLY!)
     match /users/{userId} {
       allow get: if isOtpVerified();
       allow list: if isAdmin();
       allow create: if isOwner(userId)
         && isValidUserProfile(request.resource.data)
         && request.resource.data.uid == userId
-        && request.resource.data.get('photoUrl', '') == ''
+        && request.resource.data.get('photoFullPath', '') == ''
+        && request.resource.data.get('profilePhotoFreeUsed', false) == false
         && request.resource.data.get('role', 'user') == 'user'
         && request.resource.data.get('lobyGold', 0) == 0
         && request.resource.data.get('photoCredits', 0) == 0
         && request.resource.data.get('vip', false) == false
+        && request.resource.data.get('vipUntilMs', 0) == 0
         && request.resource.data.get('aura', 0) == 0
         && request.resource.data.get('level', 1) == 1;
       allow update: if isOwner(userId)
         && isValidUserProfile(request.resource.data)
-        && request.resource.data.get('photoUrl', '') == ''
         && areImmutableFieldsUnchanged([
-          'uid', 'profileId', 'role', 'lobyGold', 'photoCredits', 'vip', 'aura', 'level'
+          'uid', 'profileId', 'role', 'lobyGold', 'photoCredits',
+          'vip', 'vipUntilMs', 'aura', 'level', 'photoFullPath', 'profilePhotoFreeUsed'
         ]);
       allow delete: if isOwner(userId) || isSuperAdmin();
+    }
+
+    // 1b. Anti-abuse free first profile photo claim ledger (SERVER-ONLY; survives account deletion!)
+    match /profile_photo_claims/{emailHash} {
+      allow read, write: if false;
+    }
+
+    // 1c. Authoritative pricing config & revenue stats (SERVER WRITE-ONLY!)
+    match /pricing_config/{docId} {
+      allow read: if isOtpVerified();
+      allow write: if false;
+    }
+
+    match /revenue_stats/{docId} {
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /users/{userId}/private/{docId} {

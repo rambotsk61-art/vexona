@@ -181,11 +181,21 @@ window.renderAvatarSVG = function(cfg = {}, mode = 'portrait') {
 
 window.renderUserAvatar = function(user, size = 40, showFrame = true) {
   const frameClass = showFrame && user?.frame ? `av-frame-${user.frame}` : '';
-  const rawName = String(user?.name || 'L').trim();
-  const initials = rawName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'L';
+  const isVip = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(user) : Boolean(user?.vip && user?.vipUntilMs && user.vipUntilMs > Date.now());
+  const vipClass = isVip ? ' vip-avatar-shimmer' : '';
+  const rawName = String(user?.name || 'F').trim();
+  const initials = rawName.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'F';
   const fontSize = Math.max(11, Math.round(size * 0.36));
-  // User-uploaded photos are strictly disabled in LobyGo: render initials only.
-  return `<div class="av-circle ${frameClass}" style="width:${size}px;height:${size}px;background:linear-gradient(135deg,#7c3aed,#0ea5e9);color:#fff;font-weight:800;font-size:${fontSize}px;display:flex;align-items:center;justify-content:center;user-select:none;" aria-label="${String(rawName).replace(/"/g, '')}">
+  // Cost & security rule: ALWAYS use small thumbnail ONLY; NEVER load full photo here.
+  const cached = (user?.id && window._flappyThumbCache && window._flappyThumbCache.get(user.id)) || '';
+  const thumbSrc = String(cached || user?.photoThumbUrl || user?.photoUrl || '');
+  const isSafeThumb = thumbSrc && (/^data:image\/(webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]+$/.test(thumbSrc) || /^assets\//.test(thumbSrc) || /^https:\/\/[^"'<>\s]+profile_thumb/.test(thumbSrc));
+  if (isSafeThumb) {
+    return `<div class="av-circle ${frameClass}${vipClass}" style="width:${size}px;height:${size}px;overflow:hidden;border-radius:50%;flex-shrink:0;background:#1e1b4b;" aria-label="${String(rawName).replace(/"/g, '')}">
+      <img src="${thumbSrc}" alt="${String(rawName).replace(/"/g, '')}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;display:block;" />
+    </div>`;
+  }
+  return `<div class="av-circle ${frameClass}${vipClass}" style="width:${size}px;height:${size}px;background:linear-gradient(135deg,#7c3aed,#0ea5e9);color:#fff;font-weight:800;font-size:${fontSize}px;display:flex;align-items:center;justify-content:center;user-select:none;flex-shrink:0;" aria-label="${String(rawName).replace(/"/g, '')}">
     ${initials.replace(/[<>&"']/g, '')}
   </div>`;
 };

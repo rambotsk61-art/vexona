@@ -80,7 +80,27 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Protected API boundary: ALL /api/v1/* routes require Bearer token & block video!
+  // Public authoritative pricing endpoint (read-only, ZERO VIP discount on listings!)
+  if (req.method === 'GET' && urlPath === '/api/v1/pricing') {
+    sendJson(res, 200, {
+      ok: true,
+      currency: 'TRY',
+      videoAllowed: false,
+      vipDiscountOnListings: false,
+      paymentProviderConfigured: false,
+      pricing: {
+        listing1dMinor: 5000,
+        listing2dMinor: 9000,
+        listing7dMinor: 60000,
+        listingPhotoMinor: 2000,
+        profilePhotoChangeMinor: 2000,
+        vipMonthlyMinor: 99900,
+      },
+    });
+    return;
+  }
+
+  // Protected API boundary: ALL other /api/v1/* routes require Bearer token & block video!
   if (urlPath.startsWith('/api/v1/')) {
     const auth = requireBearerAuth(req);
     if (!auth.ok) {
@@ -88,16 +108,16 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (
-      urlPath === '/api/v1/video' || urlPath.startsWith('/api/v1/video/') ||
-      urlPath === '/api/v1/media' || urlPath.startsWith('/api/v1/media/') ||
-      urlPath === '/api/v1/upload' || urlPath.startsWith('/api/v1/upload/') ||
-      urlPath === '/api/v1/dm/photos' || urlPath.startsWith('/api/v1/dm/photos/')
-    ) {
-      sendJson(res, 403, {
+    if (urlPath === '/api/v1/video' || urlPath.startsWith('/api/v1/video/')) {
+      sendJson(res, 403, { ok: false, error: 'video_disabled', message: 'Video özelliği kesinlikle kapalıdır.' });
+      return;
+    }
+
+    if (urlPath === '/api/v1/profile/full-photo' || urlPath.startsWith('/api/v1/payments')) {
+      sendJson(res, 503, {
         ok: false,
-        error: 'media_disabled',
-        message: 'LobyGo metin tabanlıdır; fotoğraf ve video yükleme/paylaşma tamamen kapalıdır.',
+        error: 'payment_or_functions_not_configured',
+        message: 'Bu işlem için Cloud Functions, Storage ve gerçek ödeme sağlayıcısı (webhook imza doğrulamalı) yapılandırılmalıdır.',
       });
       return;
     }

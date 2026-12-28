@@ -5,10 +5,11 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 window.MKT_DEFAULT_PACKAGES = [
-  { id: 'pkg_24h', label: '24 Saat (1 Gün)', durationHours: 24, feeGold: 300, badge: 'Hızlı' },
-  { id: 'pkg_48h', label: '48 Saat (2 Gün)', durationHours: 48, feeGold: 500, badge: 'Popüler' },
-  { id: 'pkg_7d', label: '7 Gün (168 Saat)', durationHours: 168, feeGold: 1400, badge: 'En Uzun' },
+  { id: 'pkg_24h', label: '1 Gün (24 Saat)', durationHours: 24, feeTryMinor: 5000, feeGold: 0, badge: '50 TL' },
+  { id: 'pkg_48h', label: '2 Gün (48 Saat)', durationHours: 48, feeTryMinor: 9000, feeGold: 0, badge: '90 TL' },
+  { id: 'pkg_7d', label: '7 Gün (168 Saat)', durationHours: 168, feeTryMinor: 60000, feeGold: 0, badge: '600 TL' },
 ];
+window.MKT_PHOTO_FEE_TRY_MINOR = 2000; // 20 TL / fotoğraf (VIP muafiyeti YOK)
 
 window.MKT_GAMES = [
   { id: '5vs5', name: '5vs5', icon: '⚔️', allowed: true },

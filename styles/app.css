@@ -3175,3 +3175,19 @@
 
 
 
+
+/* ─── Flappy Say VIP Lightweight Shimmer (GPU-friendly, zero video) ─── */
+@keyframes vipShimmerGlow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.85), 0 0 10px rgba(251, 191, 36, 0.25); }
+  50% { box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.95), 0 0 16px rgba(245, 158, 11, 0.48); }
+}
+.vip-avatar-shimmer {
+  animation: vipShimmerGlow 3.2s ease-in-out infinite;
+}
+.vip-profile-card {
+  border: 1px solid rgba(251, 191, 36, 0.48) !important;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vip-avatar-shimmer { animation: none; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.9); }
+}

@@ -149,13 +149,33 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
-                // LobyGo is strictly text-only: block all gallery, camera, and file chooser requests.
                 if (filePathCallback != null) {
                     filePathCallback.onReceiveValue(null);
-                    filePathCallback = null;
                 }
-                if (callback != null) {
-                    callback.onReceiveValue(null);
+                // Strictly IMAGES only — video is permanently disallowed in Flappy Say
+                boolean allowsVideo = false;
+                if (params != null && params.getAcceptTypes() != null) {
+                    for (String t : params.getAcceptTypes()) {
+                        if (t != null && t.toLowerCase().contains("video")) {
+                            allowsVideo = true;
+                        }
+                    }
+                }
+                if (allowsVideo) {
+                    if (callback != null) callback.onReceiveValue(null);
+                    filePathCallback = null;
+                    return true;
+                }
+                filePathCallback = callback;
+                try {
+                    android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+                    intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                    intent.setType("image/*");
+                    intent.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"image/jpeg", "image/png", "image/webp", "image/gif"});
+                    startActivityForResult(android.content.Intent.createChooser(intent, "Fotoğraf Seç"), REQ_PICK_IMAGE);
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
                 }
                 return true;
             }

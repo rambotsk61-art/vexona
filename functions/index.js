@@ -307,3 +307,124 @@ exports.revokeOtpSession = onCall(
  * Photo features are permanently disabled (LobyGo is strictly text-only).
  * sweepExpiredFeedPhotos is intentionally not exported.
  */
+
+// ═══════════════════════════════════════════════════════════════════════════
+// FLAPPY SAY — Authoritative Pricing, Listing Quote & VIP Full-Photo Access
+// - VIDEO IS STRICTLY FORBIDDEN.
+// - VIP gets ZERO discount on listing duration or listing photos.
+// - Full profile photos are NEVER public; issued as 60-second signed URLs
+//   ONLY after verifying active VIP status (`vip && vipUntilMs > Date.now()`)
+//   in Firestore (NEVER trusting client claims).
+// ═══════════════════════════════════════════════════════════════════════════
+
+const DEFAULT_FLAPPY_PRICING = {
+  currency: 'TRY',
+  listing1dMinor: 5000,
+  listing2dMinor: 9000,
+  listing7dMinor: 60000,
+  listingPhotoMinor: 2000,
+  profilePhotoChangeMinor: 2000,
+  vipMonthlyMinor: 99900,
+};
+
+async function readAuthoritativePricing() {
+  const snap = await db().collection('pricing_config').doc('current').get();
+  return snap.exists ? { ...DEFAULT_FLAPPY_PRICING, ...snap.data() } : { ...DEFAULT_FLAPPY_PRICING };
+}
+
+exports.getPricingConfig = onCall({ region: REGION, enforceAppCheck: true }, async () => {
+  const pricing = await readAuthoritativePricing();
+  return { ok: true, pricing, vipDiscountOnListings: false, videoAllowed: false };
+});
+
+exports.updatePricingConfig = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const token = request.auth?.token;
+  if (!token || token.otp_verified !== true || (token.otp_expires_at || 0) <= Date.now() / 1000) {
+    throw new HttpsError('unauthenticated', 'OTP doğrulamalı yönetici oturumu gerekli.');
+  }
+  if (!['admin', 'super_admin'].includes(token.role) || (token.mfa_level || 0) < 2) {
+    await writeAudit('pricing_update_denied', { ok: false, userId: request.auth.uid, role: token.role });
+    throw new HttpsError('permission-denied', 'Bu işlem için MFA=2 yetkili yönetici rolü gerekli.');
+  }
+  const fields = ['listing1dMinor', 'listing2dMinor', 'listing7dMinor', 'listingPhotoMinor', 'profilePhotoChangeMinor', 'vipMonthlyMinor'];
+  const next = {};
+  for (const k of fields) {
+    const v = Number(request.data?.[k]);
+    if (!Number.isInteger(v) || v < 0 || v > 10000000) {
+      throw new HttpsError('invalid-argument', `Geçersiz fiyat alanı: ${k}`);
+    }
+    next[k] = v;
+  }
+  next.currency = 'TRY';
+  next.updatedAtMs = Date.now();
+  next.updatedBy = request.auth.uid;
+  await db().collection('pricing_config').doc('current').set(next, { merge: true });
+  await writeAudit('pricing_updated', { ok: true, userId: request.auth.uid, role: token.role });
+  return { ok: true, pricing: next };
+});
+
+exports.computeListingOrderQuote = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  if (!request.auth || request.auth.token?.otp_verified !== true) {
+    throw new HttpsError('unauthenticated', 'Oturum gerekli.');
+  }
+  const durationKey = String(request.data?.durationKey || '1d');
+  const photoCount = parseInt(request.data?.photoCount, 10) || 0;
+  if (photoCount < 0 || photoCount > 10) {
+    throw new HttpsError('invalid-argument', 'Fotoğraf sayısı 0 ile 10 arasında olmalıdır.');
+  }
+  const p = await readAuthoritativePricing();
+  let durationMinor = p.listing1dMinor;
+  let durationHours = 24;
+  if (durationKey === '2d' || durationKey === 'pkg_48h') { durationMinor = p.listing2dMinor; durationHours = 48; }
+  else if (durationKey === '7d' || durationKey === 'pkg_7d') { durationMinor = p.listing7dMinor; durationHours = 168; }
+  const photosMinor = photoCount * p.listingPhotoMinor;
+  const nowMs = Date.now();
+  // NO VIP discount on listing duration or listing photos!
+  return {
+    ok: true,
+    currency: 'TRY',
+    durationHours,
+    photoCount,
+    durationMinor,
+    photosMinor,
+    totalMinor: durationMinor + photosMinor,
+    vipDiscountApplied: false,
+    serverIssuedAtMs: nowMs,
+    expiresAtMs: nowMs + durationHours * 3600 * 1000,
+  };
+});
+
+exports.getProfileFullPhotoUrl = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const token = request.auth?.token;
+  if (!request.auth || !token || token.otp_verified !== true || (token.otp_expires_at || 0) <= Date.now() / 1000) {
+    throw new HttpsError('unauthenticated', 'OTP doğrulamalı oturum gerekli.');
+  }
+  const targetUserId = String(request.data?.targetUserId || '').trim();
+  if (!targetUserId) throw new HttpsError('invalid-argument', 'Hedef kullanıcı ID gerekli.');
+
+  const viewerSnap = await db().collection('users').doc(request.auth.uid).get();
+  const viewer = viewerSnap.data() || {};
+  const isOwner = request.auth.uid === targetUserId;
+  const isActiveVip = viewer.vip === true && Number(viewer.vipUntilMs || 0) > Date.now();
+
+  if (!isOwner && !isActiveVip) {
+    await writeAudit('full_photo_access_denied', {
+      ok: false,
+      userId: request.auth.uid,
+      reason: `target=${targetUserId.slice(0, 32)}`,
+    });
+    throw new HttpsError('permission-denied', 'Bu özellik sadece VIP üyelere özeldir.');
+  }
+
+  const targetSnap = await db().collection('users').doc(targetUserId).get();
+  const fullPath = String(targetSnap.data()?.photoFullPath || '');
+  if (!fullPath.startsWith(`users/${targetUserId}/profile_full/`)) {
+    throw new HttpsError('not-found', 'Büyük profil fotoğrafı bulunamadı.');
+  }
+
+  const [signedUrl] = await admin.storage().bucket().file(fullPath).getSignedUrl({
+    action: 'read',
+    expires: Date.now() + 60 * 1000, // 60-second short-lived URL ONLY
+  });
+  return { ok: true, signedUrl, expiresInSeconds: 60 };
+});

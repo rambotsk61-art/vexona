@@ -1596,17 +1596,20 @@ window.readAndResizeImage = async function(file, maxDim = 480, quality = 0.82) {
   });
 };
 
-window.uploadProfilePhoto = async function() {
-  if (typeof window.showToast === 'function') {
-    window.showToast('⛔ LobyGo metin tabanlıdır; profil fotoğrafı yüklenemez.');
+window.uploadProfilePhoto = async function(file) {
+  if (typeof window.flappyHandleProfilePhotoUpload === 'function') {
+    return window.flappyHandleProfilePhotoUpload(file);
   }
+  window.showToast('⛔ Fotoğraf modülü yüklenemedi.');
 };
 
 window.removeProfilePhoto = function() {
+  if (typeof window.flappyRemoveProfilePhoto === 'function') {
+    return window.flappyRemoveProfilePhoto();
+  }
+  window.getMe().photoThumbUrl = '';
   window.getMe().photoUrl = '';
-  window.vibrateTap(10);
   window.renderApp();
-  window.showToast('Profil simgesi yenilendi');
 };
 
 window.handleBlogPhotoPick = async function() {

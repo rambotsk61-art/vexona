@@ -136,76 +136,43 @@ test('Firebase Emulator Suite: Firestore & Storage zero-trust rules verification
   await assertSucceeds(bobDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
   await assertFails(eveDb.doc('dm_threads/u_alice__u_bob/messages/dm_1').get());
 
-  // 5. Text-only Firestore lockdown: photoUrl, post images/img/photos, listing photos, photo_credit_*, dm_photos ALL blocked
-  await assertFails(aliceDb.doc('users/u_alice').update({ photoUrl: 'https://evil.example/a.png' }));
-  await assertFails(aliceDb.doc('photo_credit_wallets/u_alice').get());
-  await assertFails(adminMfaDb.doc('photo_credit_wallets/u_alice').get());
-  await assertFails(aliceDb.doc('dm_photos/p1').get());
-  await assertFails(adminMfaDb.doc('dm_photos/p1').get());
-  await assertSucceeds(aliceDb.doc('posts/txt_ok').set({
-    id: 'txt_ok',
-    userId: 'u_alice',
-    text: 'Yalnızca metin gönderisi!',
-    hashtags: ['sohbet'],
-    visibility: 'followers',
-    photos: [],
-    images: [],
-    img: '',
-    createdAtMs: 1010,
-  }));
-  await assertFails(aliceDb.doc('posts/img_bad').set({
-    id: 'img_bad',
-    userId: 'u_alice',
-    text: 'Fotoğraflı deneme',
-    hashtags: [],
-    visibility: 'followers',
-    photos: [],
-    images: [],
-    img: 'https://evil.example/x.png',
-    createdAtMs: 1011,
-  }));
-  await assertSucceeds(aliceDb.doc('listings/l_ok').set({
-    id: 'l_ok',
-    sellerId: 'u_alice',
-    title: 'Metin ilanı',
-    categoryId: 'battle_royale',
-    categoryName: 'Battle Royale',
-    description: 'Sadece metin',
-    hashtags: [],
-    photos: [],
-    coverIndex: 0,
-    status: 'active',
-    packageId: 'free',
-    publishedAtMs: 1020,
-    expiresAtMs: 2020,
-  }));
-  await assertFails(aliceDb.doc('listings/l_bad').set({
-    id: 'l_bad',
-    sellerId: 'u_alice',
-    title: 'Fotoğraflı ilan denemesi',
-    categoryId: 'battle_royale',
-    categoryName: 'Battle Royale',
-    description: 'Yasak',
-    hashtags: [],
-    photos: ['https://evil.example/l.png'],
-    coverIndex: 0,
-    status: 'active',
-    packageId: 'free',
-    publishedAtMs: 1021,
-    expiresAtMs: 2021,
-  }));
+  // 5. Flappy Say VIP & anti-abuse Firestore lockdown
+  await assertFails(aliceDb.doc('users/u_alice').update({ vip: true }));
+  await assertFails(aliceDb.doc('users/u_alice').update({ vipUntilMs: Date.now() + 99999999 }));
+  await assertFails(aliceDb.doc('users/u_alice').update({ profilePhotoFreeUsed: false }));
+  await assertFails(aliceDb.doc('users/u_alice').update({ photoFullPath: 'users/u_bob/profile_full/a.webp' }));
+  await assertFails(aliceDb.doc('profile_photo_claims/hash123').get());
+  await assertFails(adminMfaDb.doc('profile_photo_claims/hash123').get());
+  await assertFails(aliceDb.doc('pricing_config/current').set({ vipMonthlyMinor: 1 }));
+  await assertFails(adminMfaDb.doc('pricing_config/current').set({ vipMonthlyMinor: 1 }));
+  await assertFails(aliceDb.doc('revenue_stats/daily').get());
+  await assertSucceeds(adminMfaDb.doc('revenue_stats/daily').get());
+  await assertFails(adminMfaDb.doc('revenue_stats/daily').set({ vip: 0 }));
 
-  // 6. Total Storage lockdown: ALL reads & writes denied for EVERYONE (including OTP-verified users and MFA=2 admin)
+  // 6. Flappy Say Two-Tier Storage security:
+  // - profile_thumb: <= 128 KB image only; owner write/delete; OTP read; NO video; NO other user delete/write
+  // - profile_full: ALL direct client reads & writes DENIED (even owner & MFA=2 admin!)
+  // - listings: OTP read; ALL client writes DENIED (must pay 20 TL/photo via server!)
   const aliceSt = testEnv.authenticatedContext('u_alice', { role: 'user', otp_verified: true, otp_expires_at: user24hSec, mfa_level: 1 }).storage();
+  const bobSt = testEnv.authenticatedContext('u_bob', { role: 'user', otp_verified: true, otp_expires_at: futureSec, mfa_level: 1 }).storage();
   const adminSt = testEnv.authenticatedContext('u_admin', { role: 'admin', otp_verified: true, otp_expires_at: admin2hSec, mfa_level: 2 }).storage();
   const smallPng = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const bigThumb = new Uint8Array(131073); // 1 byte over 128 KB
+  bigThumb.set(smallPng, 0);
 
-  await assertFails(aliceSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
-  await assertFails(aliceSt.ref('users/u_alice/feed_photos/ph1.png').put(smallPng, { contentType: 'image/png' }));
-  await assertFails(aliceSt.ref('reports/u_alice/rep1/ev.png').put(smallPng, { contentType: 'image/png' }));
+  await assertSucceeds(aliceSt.ref('users/u_alice/profile_thumb/a.png').put(smallPng, { contentType: 'image/png' }));
+  await assertSucceeds(bobSt.ref('users/u_alice/profile_thumb/a.png').getDownloadURL());
+  await assertFails(bobSt.ref('users/u_alice/profile_thumb/a.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(bobSt.ref('users/u_alice/profile_thumb/a.png').delete());
+  await assertFails(aliceSt.ref('users/u_alice/profile_thumb/big.png').put(bigThumb, { contentType: 'image/png' }));
+  await assertFails(aliceSt.ref('users/u_alice/profile_thumb/v.mp4').put(smallPng, { contentType: 'video/mp4' }));
+
+  await assertFails(aliceSt.ref('users/u_alice/profile_full/a.png').put(smallPng, { contentType: 'image/png' }));
+  await assertFails(aliceSt.ref('users/u_alice/profile_full/a.png').getDownloadURL());
+  await assertFails(bobSt.ref('users/u_alice/profile_full/a.png').getDownloadURL());
+  await assertFails(adminSt.ref('users/u_alice/profile_full/a.png').getDownloadURL());
+
   await assertFails(aliceSt.ref('listings/u_alice/l1/a.png').put(smallPng, { contentType: 'image/png' }));
-  await assertFails(aliceSt.ref('dm_photos/u_alice__u_bob/ph1.png').put(smallPng, { contentType: 'image/png' }));
-  await assertFails(aliceSt.ref('users/u_alice/profile/v.mp4').put(smallPng, { contentType: 'video/mp4' }));
-  await assertFails(adminSt.ref('users/u_alice/profile/a.png').put(smallPng, { contentType: 'image/png' }));
-  await assertFails(adminSt.ref('users/u_alice/profile/a.png').getDownloadURL());
+  await assertFails(aliceSt.ref('videos/u_alice/v.mp4').put(smallPng, { contentType: 'video/mp4' }));
+  await assertSucceeds(aliceSt.ref('users/u_alice/profile_thumb/a.png').delete());
 });

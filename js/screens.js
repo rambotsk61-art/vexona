@@ -447,17 +447,26 @@ window.renderStoreScreen = function() {
       <div class="daily-banner" style="flex-direction:column;align-items:flex-start;gap:10px;">
         <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
           <div class="daily-banner-title" style="font-size:18px;">👑 LOBIYOGO VIP PASS</div>
-          <span class="badge-pill amber">${me.vip ? 'AKTİF' : 'Aylık'}</span>
+          <span class="badge-pill amber">${(typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(me) : false) ? 'AKTİF' : 'Aylık'}</span>
         </div>
-        <div style="font-size:12.5px;color:#e2e8f0;line-height:1.5;">
-          • Profilde özel altın çerçeve ve VIP rozeti<br/>
-          • Sesli odalarda öncelikli eşleşme ve animasyonlu giriş<br/>
-          • Her gün ekstra +100 Loby Gold ve %20 hediye puan bonusu<br/>
-          • Özel avatar efektlerine sınırsız erişim
+        <div style="font-size:12.5px;color:#e2e8f0;line-height:1.6;">
+          • Sınırsız büyük profil fotoğrafı görüntüleme<br/>
+          • Sınırsız kendi profil fotoğrafını değiştirme<br/>
+          • Özel VIP rozeti<br/>
+          • VIP profillerinde özel görsel tasarım<br/>
+          • Profil üzerinde hafif ışıldama efekti
         </div>
+        <div style="font-size:11px;color:#fca5a5;background:rgba(244,63,94,0.1);border:1px solid rgba(244,63,94,0.28);border-radius:10px;padding:7px 9px;">
+          ⚠️ VIP üyelik ilan yayınlama (50 / 90 / 600 TL) ve ilan fotoğrafı (20 TL/adet) ücretlerinde <b>hiçbir indirim veya muafiyet sağlamaz</b>.
+        </div>
+        <label style="display:flex;align-items:flex-start;gap:7px;font-size:11px;color:#cbd5f5;cursor:pointer;">
+          <input id="vip-autorenew-consent" type="checkbox" style="margin-top:2px;accent-color:#f59e0b;" />
+          <span>Otomatik aylık yenileme koşullarını anladım ve açık rızamla etkinleştirmek istiyorum. (İşaretlenmezse tek dönemlik 30 gün olur.)</span>
+        </label>
         ${(() => {
-          const vq = typeof window.quoteVipPlan === 'function' ? window.quoteVipPlan() : { displayPrice: '200,00 ₺' };
-          return `<button class="btn-gold" style="width:100%;" onclick="window.activateVIP()">${me.vip ? 'VIP Üyeliğin Aktif ✓' : `VIP Ol — ${window.esc(vq.displayPrice)} / Ay`}</button>`;
+          const isVipActive = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(me) : false;
+          const vq = typeof window.quoteVipPlan === 'function' ? window.quoteVipPlan() : { displayPrice: '999,00 ₺' };
+          return `<button class="btn-gold" style="width:100%;" onclick="window.flappyStartVipCheckout ? window.flappyStartVipCheckout() : window.activateVIP()">${isVipActive ? 'VIP Üyeliğin Aktif ✓' : `VIP Ol — ${window.esc(vq.displayPrice)} / Ay`}</button>`;
         })()}
       </div>
     `}
@@ -471,21 +480,22 @@ window.renderProfileScreen = function() {
   const giftEntries = Object.entries(me.giftCollection || {});
   const popPct = Math.min(100, Math.round((me.popularity % 20000) / 200));
   const proPct = Math.min(100, Math.round((me.protection % 10000) / 100));
+  const isVipActive = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(me) : false;
 
   return `
   <div class="screen-pad">
-    <section class="profile-hero">
+    <section class="profile-hero${isVipActive ? ' vip-profile-card' : ''}">
       <div class="profile-dual-visual">
         <div style="display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;">
           <div style="display:flex;align-items:center;gap:10px;">
             <div style="position:relative;flex-shrink:0;">
-              <div style="border-radius:50%;display:flex;align-items:center;justify-content:center;">
+              <div role="button" tabindex="0" title="Profil fotoğrafını görüntüle" onclick="window.flappyOpenProfilePhoto && window.flappyOpenProfilePhoto('${window.SENTINEL.escAttr(me.id)}')" style="border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;">
                 ${window.renderUserAvatar(me, 54, true)}
               </div>
             </div>
             <div style="min-width:0;">
               <div style="font-family:var(--font-display);font-size:17px;font-weight:700;color:#fff;display:flex;align-items:center;gap:6px;">
-                ${window.esc(me.name)}${window.renderGenderBadge(me)} ${me.vip ? '<span class="badge-pill amber">VIP</span>' : ''}
+                ${window.esc(me.name)}${window.renderGenderBadge(me)} ${isVipActive ? '<span class="badge-pill amber">VIP</span>' : ''}
               </div>
               <div style="font-size:12px;color:var(--accent-cyan);">${window.esc(me.username)} • Sv.${me.level}</div>
               <button class="profile-id-pill" onclick="window.copyProfileId('${window.SENTINEL.escAttr(me.profileId || 'VX-100101')}')" title="ID'yi Kopyala">

@@ -1,13 +1,55 @@
 rules_version = '2';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// LOBIYOGO — TOTAL STORAGE LOCKDOWN (TEXT-ONLY PLATFORM)
-// Photo and video uploading, reading, sharing, and transferring are
-// permanently disabled across the entire application.
+// FLAPPY SAY — Zero-Trust Firebase Storage Rules (Two-Tier Photo Security)
+// - VIDEO IS PERMANENTLY FORBIDDEN EVERYWHERE.
+// - `profile_thumb`: small avatar (<= 128 KB, images only); OTP-verified read, owner write/delete.
+// - `profile_full`: PRIVATE high-res photo; ALL direct client reads & writes DENIED.
+//   Served ONLY via server-verified, short-lived signed URLs to active VIP members.
+// - `listings`: OTP-verified read, SERVER WRITE-ONLY (enforces 20 TL/photo payment!).
+// - Everything else: DEFAULT DENY.
 // ═══════════════════════════════════════════════════════════════════════════
 
 service firebase.storage {
   match /b/{bucket}/o {
+    function isOtpVerified() {
+      return request.auth != null
+        && request.auth.token.get('otp_verified', false) == true
+        && request.auth.token.get('otp_expires_at', 0) > (request.time.toMillis() / 1000);
+    }
+
+    function isOwner(userId) {
+      return isOtpVerified() && request.auth.uid == userId;
+    }
+
+    function isSafeThumbImage() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 131072
+        && request.resource.contentType in ['image/webp', 'image/jpeg', 'image/png', 'image/gif'];
+    }
+
+    // A) Small profile thumbnail (chat rooms, user lists, small profile slot)
+    match /users/{userId}/profile_thumb/{fileName} {
+      allow get: if isOtpVerified();
+      allow list: if false;
+      allow create, update: if isOwner(userId) && isSafeThumbImage();
+      allow delete: if isOwner(userId);
+    }
+
+    // B) Large profile photo (STRICTLY VIP-only via server short-lived signed URL)
+    match /users/{userId}/profile_full/{fileName} {
+      allow read, write: if false;
+    }
+
+    // C) Listing photos (OTP-verified read; SERVER WRITE-ONLY after 20 TL/photo payment!)
+    match /listings/{userId}/{listingId}/{fileName} {
+      allow get: if isOtpVerified();
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Default deny ALL other paths (including any video paths, reports, dm_photos, etc.)
     match /{allPaths=**} {
       allow read, write: if false;
     }
