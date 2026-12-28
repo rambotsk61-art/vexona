@@ -315,6 +315,10 @@ window.toggleFollowFromDiscover = function(targetId) {
     window.showToast('⚠️ Engellenen kullanıcı takip edilemez.');
     return;
   }
+  if (typeof window.toggleFollow === 'function') {
+    window.toggleFollow(targetId);
+    return;
+  }
   me.followingIds = me.followingIds || [];
   const idx = me.followingIds.indexOf(targetId);
   const target = window.getUser(targetId);
@@ -656,7 +660,7 @@ window.renderDiscoverSocialModal = function(type) {
               </div>` : ''}
 
             <div style="display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;">
-              <button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:7px 8px;font-size:11px;" onclick="window.toggleFollowFromDiscover('${user.id}')">${isFollowing ? '✓ Takip' : '+ Takip Et'}</button>
+              <button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:7px 8px;font-size:11px;" onclick="window.toggleFollowFromDiscover('${user.id}')">${typeof window.getFollowButtonLabel === 'function' ? window.getFollowButtonLabel(user.id) : (isFollowing ? '✓ Takip' : '+ Takip Et')}</button>
               <button class="btn-secondary" style="padding:7px 8px;font-size:11px;" onclick="window.openUserProfile('${user.id}')">Profili Gör</button>
               <button class="btn-gold" style="padding:7px 8px;font-size:11px;" onclick="window.openChatInviteModal('${user.id}','discover_invite')">💬 Sohbete Davet</button>
             </div>

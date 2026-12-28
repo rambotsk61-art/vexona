@@ -4,13 +4,17 @@ window.ensureSocialPrivacyState = function() {
   if (!window.state) return;
   if (!window.state.privacySettings) {
     window.state.privacySettings = {
-      profileMode: 'public',
+      profileMode: 'private',
       postsVisibility: 'followers',
       photosVisibility: 'followers',
+      requireFollowApproval: true,
     };
   } else {
     delete window.state.privacySettings.storiesVisibility;
     delete window.state.privacySettings.statusesVisibility;
+    if (typeof window.state.privacySettings.requireFollowApproval !== 'boolean') {
+      window.state.privacySettings.requireFollowApproval = window.state.privacySettings.profileMode !== 'public';
+    }
   }
   if (!Array.isArray(window.state.closeFriends)) window.state.closeFriends = [];
   if (!window.state.mutedSocial || typeof window.state.mutedSocial !== 'object') window.state.mutedSocial = {};
@@ -38,10 +42,14 @@ window.canViewerSeeLocalItem = function(ownerId, visibility = 'followers', kind 
 
 window.savePrivacySettingsUI = function() {
   window.ensureSocialPrivacyState();
+  const mode = document.getElementById('priv-profile-mode')?.value || 'public';
+  const reqEl = document.getElementById('priv-follow-approval');
+  const requireApproval = reqEl ? Boolean(reqEl.checked) : (mode === 'private');
   window.state.privacySettings = {
-    profileMode: document.getElementById('priv-profile-mode')?.value || 'public',
+    profileMode: mode,
     postsVisibility: document.getElementById('priv-posts-vis')?.value || 'followers',
     photosVisibility: document.getElementById('priv-photos-vis')?.value || 'followers',
+    requireFollowApproval: requireApproval,
   };
   window.saveVexonaState();
   window.renderApp();
@@ -93,6 +101,10 @@ window.renderPrivacySettingsBody = function() {
         <option value="private" ${p.profileMode === 'private' ? 'selected' : ''}>🔐 Özel profil (takip isteği onayı)</option>
       </select>
     </div>
+    <label class="list-card" style="cursor:pointer;padding:9px 11px;gap:10px;align-items:center;">
+      <input id="priv-follow-approval" type="checkbox" ${p.requireFollowApproval !== false ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent-violet);" />
+      <span style="font-size:11.5px;color:#e2e8f0;line-height:1.35;"><b>Takip isteği onayı iste</b><br><span style="color:var(--text-muted);font-size:10.5px;">Kapalı olursa herkes istek göndermeden seni doğrudan takip edebilir.</span></span>
+    </label>
     <div class="grid-2">
       <div class="field"><label>Gönderilerim</label><select id="priv-posts-vis">${visOpts(p.postsVisibility)}</select></div>
       <div class="field"><label>Fotoğraflarım</label><select id="priv-photos-vis">${visOpts(p.photosVisibility)}</select></div>

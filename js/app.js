@@ -5,6 +5,7 @@ window.renderTopbar = function() {
   const top = document.getElementById('topbar');
   if (!top) return;
   const canGoBack = window.state.activeTab !== 'discover' || Boolean(window.ui.storeOrigin);
+  const unreadNotifs = (window.state.notifications || []).filter(n => !n.read).length + ((window.state.followRequests || []).length);
   top.innerHTML = `
     <div class="topbar-left">
       ${canGoBack ? `<button class="topbar-back-btn" onclick="window.handleBackNavigation()" aria-label="Geri dön" title="Geri">←</button>` : ''}
@@ -24,7 +25,7 @@ window.renderTopbar = function() {
       </button>
       <button class="icon-btn" onclick="window.openModal('notifications')" title="Bildirim Merkezi">
         ${window.VEXONA_ICONS.bell}
-        <span class="notif-dot"></span>
+        ${unreadNotifs > 0 ? `<span class="notif-dot"></span>` : ''}
       </button>
       <button class="user-mini-btn" onclick="window.setTab('profile')" title="Profilim">
         ${window.renderUserAvatar(me, 36, true)}
@@ -36,7 +37,7 @@ window.renderTopbar = function() {
 window.renderBottomNav = function() {
   const nav = document.getElementById('bottom-nav');
   if (!nav) return;
-  const unread = window.state.conversations.reduce((sum, c) => sum + (c.unread || 0), 0);
+  const unread = (window.state.conversations || []).reduce((sum, c) => sum + (Number(c.unread) || 0), 0);
   const tr = window.t || (k => k);
   const items = [
     { id: 'discover', label: tr('nav_discover'), icon: window.VEXONA_ICONS.discover },
@@ -1302,16 +1303,149 @@ window.activateVIP = function() {
   window.showToast(`👑 Tebrikler! VIP üye oldun (${vq.displayPrice}).`);
 };
 
-/* Social Actions */
+/* Social Actions & Follow Requests */
+window.ensureFollowRequestState = function() {
+  if (!window.state) return;
+  if (!Array.isArray(window.state.followRequests)) window.state.followRequests = [];
+  if (!Array.isArray(window.state.sentFollowRequests)) window.state.sentFollowRequests = [];
+  if (!Array.isArray(window.state.notifications)) window.state.notifications = [];
+  if (typeof window.ensureSocialPrivacyState === 'function') window.ensureSocialPrivacyState();
+  if (window.state.privacySettings && typeof window.state.privacySettings.requireFollowApproval !== 'boolean') {
+    window.state.privacySettings.requireFollowApproval = true;
+  }
+};
+
+window.doesUserRequireFollowApproval = function(target) {
+  window.ensureFollowRequestState();
+  const me = window.getMe();
+  if (!target) return true;
+  if (me && target.id === me.id) {
+    return window.state.privacySettings.requireFollowApproval !== false;
+  }
+  if (typeof target.requireFollowApproval === 'boolean') return target.requireFollowApproval;
+  if (target.profileMode === 'public') return false;
+  return true;
+};
+
+window.getFollowButtonLabel = function(uid) {
+  window.ensureFollowRequestState();
+  const me = window.getMe();
+  if ((me?.followingIds || []).includes(uid)) return 'Takipte';
+  if ((window.state.sentFollowRequests || []).includes(uid)) return 'İstek Gönderildi';
+  return 'Takip Et';
+};
+
+window.toggleFollowApprovalSetting = function() {
+  window.ensureFollowRequestState();
+  const next = !(window.state.privacySettings.requireFollowApproval !== false);
+  window.state.privacySettings.requireFollowApproval = next;
+  window.state.privacySettings.profileMode = next ? 'private' : 'public';
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.renderApp();
+  window.renderOverlays();
+  window.showToast(next
+    ? '🔐 Takip isteği onayı açıldı (takip etmek isteyenler istek gönderir).'
+    : '🌍 Doğrudan takip açıldı (herkes istek göndermeden takip edebilir).');
+};
+
+window.pushSocialNotification = function({ type = 'follow', senderId = '', recipientId = '', text = '' } = {}) {
+  window.ensureFollowRequestState();
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  window.state.notifications.unshift({
+    id: 'sn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    type,
+    senderId,
+    recipientId,
+    text,
+    ts: timeStr,
+    time: timeStr,
+    read: false
+  });
+  if (window.state.notifications.length > 80) {
+    window.state.notifications = window.state.notifications.slice(0, 80);
+  }
+};
+
+window.acceptFollowRequest = function(reqId) {
+  window.ensureFollowRequestState();
+  const me = window.getMe();
+  const idx = window.state.followRequests.findIndex(r => r.id === reqId);
+  if (idx < 0) return;
+  const req = window.state.followRequests.splice(idx, 1)[0];
+  const sender = window.getUser(req.fromUserId) || { id: req.fromUserId, name: req.fromName || 'Kullanıcı' };
+  me.followerIds = Array.isArray(me.followerIds) ? me.followerIds : [];
+  if (!me.followerIds.includes(sender.id)) {
+    me.followerIds.push(sender.id);
+    me.followers = (Number(me.followers) || 0) + 1;
+  }
+  window.pushSocialNotification({
+    type: 'follow',
+    senderId: sender.id,
+    recipientId: me.id,
+    text: `${sender.name} seni takip etmeye başladı.`
+  });
+  window.state.notifications = window.state.notifications.filter(n => !(n.type === 'follow_request' && n.senderId === sender.id && n.recipientId === me.id));
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.renderApp();
+  window.renderOverlays();
+  window.showToast(`✅ ${sender.name} takip isteği kabul edildi.`);
+};
+
+window.rejectFollowRequest = function(reqId) {
+  window.ensureFollowRequestState();
+  const me = window.getMe();
+  const idx = window.state.followRequests.findIndex(r => r.id === reqId);
+  if (idx < 0) return;
+  const req = window.state.followRequests.splice(idx, 1)[0];
+  const sender = window.getUser(req.fromUserId) || { id: req.fromUserId, name: req.fromName || 'Kullanıcı' };
+  window.state.notifications = window.state.notifications.filter(n => !(n.type === 'follow_request' && n.senderId === sender.id && n.recipientId === me.id));
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.renderApp();
+  window.renderOverlays();
+  window.showToast(`❌ ${sender.name} takip isteği reddedildi.`);
+};
+
 window.toggleFollow = function(uid) {
   const bh = window.SENTINEL.recordBehavior('follow', 6, 15000);
   if (bh.suspicious) { window.showToast('🛡️ ' + bh.message); return; }
+  window.ensureFollowRequestState();
   const me = window.getMe();
+  if (!me || !uid || uid === me.id) return;
+  const target = window.getUser(uid);
+  const targetName = target?.name || 'Kullanıcı';
   me.followingIds = me.followingIds || [];
   const idx = me.followingIds.indexOf(uid);
-  if (idx >= 0) { me.followingIds.splice(idx, 1); window.showToast('Takipten çıkıldı'); }
-  else { me.followingIds.push(uid); window.showToast('Takip ediliyor!'); }
+  const reqIdx = window.state.sentFollowRequests.indexOf(uid);
+
+  if (idx >= 0) {
+    me.followingIds.splice(idx, 1);
+    window.showToast(`${targetName} takipten çıkarıldı`);
+  } else if (reqIdx >= 0) {
+    window.state.sentFollowRequests.splice(reqIdx, 1);
+    window.showToast(`${targetName} için takip isteği geri çekildi`);
+  } else if (window.doesUserRequireFollowApproval(target)) {
+    window.state.sentFollowRequests.push(uid);
+    window.pushSocialNotification({
+      type: 'follow_request_sent',
+      senderId: me.id,
+      recipientId: uid,
+      text: `${targetName} kullanıcısına takip isteği gönderildi.`
+    });
+    window.showToast(`📨 ${targetName} kullanıcısına takip isteği gönderildi!`);
+  } else {
+    me.followingIds.push(uid);
+    window.pushSocialNotification({
+      type: 'following',
+      senderId: me.id,
+      recipientId: uid,
+      text: `${targetName} kullanıcısını takip etmeye başladın.`
+    });
+    window.showToast(`✅ ${targetName} takip ediliyor!`);
+  }
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.renderApp();
+  window.renderOverlays();
 };
 
 window.togglePostLike = pid => {

@@ -208,23 +208,31 @@ window.renderRoomCard = function(room) {
 
 /* 2. MESSAGES SCREEN */
 window.renderMessagesScreen = function() {
+  if (typeof window.ensureFollowRequestState === 'function') window.ensureFollowRequestState();
   const me = window.getMe();
   const filter = window.ui.messagesFilter || 'chats';
-  const convs = window.state.conversations.filter(c => filter === 'requests' ? c.request : !c.request);
+  const dmRequests = (window.state.conversations || []).filter(c => c.request);
+  const followReqs = Array.isArray(window.state.followRequests) ? window.state.followRequests : [];
+  const totalUnreadDm = (window.state.conversations || []).reduce((sum, c) => sum + (Number(c.unread) || 0), 0);
+  const convs = (window.state.conversations || []).filter(c => filter === 'requests' ? c.request : !c.request);
   const friends = window.state.users.filter(u => u.id !== me.id && (me.followingIds || []).includes(u.id));
+  const requireApproval = window.state.privacySettings?.requireFollowApproval !== false;
 
   return `
   <div class="screen-pad">
     <div class="section-header" style="margin-bottom:0;">
-      <h1 class="section-title" style="font-size:18px;">💬 Mesajlar</h1>
+      <h1 class="section-title" style="font-size:18px;display:flex;align-items:center;gap:8px;">
+        💬 Mesajlar
+        ${totalUnreadDm > 0 ? `<span class="badge-pill rose" style="font-size:11px;padding:2px 8px;">${totalUnreadDm}</span>` : ''}
+      </h1>
       <span class="badge-pill emerald">${window.state.users.filter(u => u.online).length} Çevrimiçi</span>
     </div>
 
     ${typeof window.renderDiscoverMessagesBar === 'function' ? window.renderDiscoverMessagesBar() : ''}
 
     <div class="pill-tabs" style="margin-bottom:2px;">
-      <button class="pill-tab ${filter === 'chats' ? 'active' : ''}" onclick="window.setMessagesFilter('chats')">Sohbetler</button>
-      <button class="pill-tab ${filter === 'requests' ? 'active' : ''}" onclick="window.setMessagesFilter('requests')">İstekler (${window.state.conversations.filter(c => c.request).length})</button>
+      <button class="pill-tab ${filter === 'chats' ? 'active' : ''}" onclick="window.setMessagesFilter('chats')">Sohbetler${totalUnreadDm > 0 ? ` (${totalUnreadDm})` : ''}</button>
+      <button class="pill-tab ${filter === 'requests' ? 'active' : ''}" onclick="window.setMessagesFilter('requests')">İstekler (${dmRequests.length + followReqs.length})</button>
       <button class="pill-tab ${filter === 'friends' ? 'active' : ''}" onclick="window.setMessagesFilter('friends')">Takip Edilenler</button>
     </div>
 
@@ -245,6 +253,56 @@ window.renderMessagesScreen = function() {
             <button class="btn-primary" style="padding:7px 12px;font-size:12px;" onclick="window.openDirectChat('${u.id}')">Yaz</button>
           </div>
         `).join('') : `<div class="list-card"><span style="color:var(--text-secondary);">Henüz kimseyi takip etmiyorsun.</span></div>`}
+      </div>
+    ` : filter === 'requests' ? `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="list-card" style="padding:10px 12px;gap:10px;align-items:center;justify-content:space-between;">
+          <div style="min-width:0;">
+            <div class="list-card-title" style="font-size:12.5px;">${requireApproval ? '🔐 Takip İsteği Onayı Açık' : '🌍 Doğrudan Takip Açık'}</div>
+            <div class="list-card-sub" style="font-size:11px;">${requireApproval ? 'Seni takip etmek isteyenler onayına düşer.' : 'Herkes istek göndermeden seni doğrudan takip edebilir.'}</div>
+          </div>
+          <button type="button" class="${requireApproval ? 'btn-primary' : 'btn-secondary'}" style="padding:6px 10px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="window.toggleFollowApprovalSetting()">${requireApproval ? 'İsteksiz Yap' : 'İstek Aç'}</button>
+        </div>
+
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Takip İstekleri (${followReqs.length})</div>
+        ${followReqs.length ? followReqs.map(req => {
+          const u = window.getUser(req.fromUserId) || { id: req.fromUserId, name: req.fromName || 'Kullanıcı' };
+          return `
+          <div class="list-card" style="padding:10px 12px;gap:8px;">
+            <div class="list-card-left" style="flex:1;min-width:0;cursor:pointer;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')">
+              ${window.renderUserAvatar(u, 42, true)}
+              <div style="min-width:0;">
+                <div class="list-card-title" style="font-size:13px;">${window.esc(u.name || req.fromName || 'Kullanıcı')}</div>
+                <div class="list-card-sub" style="font-size:11px;">Seni takip etmek istiyor${req.time ? ` • ${window.esc(req.time)}` : ''}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button type="button" style="background:#10b981;color:#fff;border:none;border-radius:10px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;" onclick="window.acceptFollowRequest('${window.SENTINEL.escAttr(req.id)}')">Kabul Et</button>
+              <button type="button" style="background:#ef4444;color:#fff;border:none;border-radius:10px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;" onclick="window.rejectFollowRequest('${window.SENTINEL.escAttr(req.id)}')">Reddet</button>
+            </div>
+          </div>`;
+        }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12px;">Bekleyen takip isteğin bulunmuyor.</span></div>`}
+
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-top:4px;">Mesaj İstekleri (${convs.length})</div>
+        ${convs.length ? convs.map(c => {
+          const u = window.getUser(c.userId);
+          const last = c.messages[c.messages.length - 1] || { text: '', time: '' };
+          return `
+            <div class="list-card" style="cursor:pointer;" onclick="window.openDirectChat('${u.id}')">
+              <div class="list-card-left" style="flex:1;">
+                <div style="position:relative;">
+                  ${window.renderUserAvatar(u, 46, true)}
+                  <span style="position:absolute;bottom:1px;right:1px;width:11px;height:11px;border-radius:50%;background:${u.online ? '#10b981' : '#64748b'};border:2px solid var(--bg-surface);"></span>
+                </div>
+                <div style="min-width:0;flex:1;">
+                  <div class="list-card-title">${window.esc(u.name)}${window.renderGenderBadge(u)} <span style="font-size:10.5px;color:var(--text-muted);font-weight:500;margin-left:auto;">${window.esc(last.time)}</span></div>
+                  <div class="list-card-sub">${last.from === 'me' ? '✓✓ ' : ''}${window.esc(last.text)}</div>
+                </div>
+              </div>
+              ${c.unread ? `<span class="badge-pill rose">${c.unread}</span>` : ''}
+            </div>
+          `;
+        }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12px;">Bekleyen mesaj isteğin bulunmuyor.</span></div>`}
       </div>
     ` : `
       <div style="display:flex;flex-direction:column;gap:8px;">
@@ -773,7 +831,7 @@ window.renderOtherUserProfileScreen = function(uid) {
           <p style="font-size:12px;color:#cbd5f5;margin-top:2px;">${window.esc(u.bio || 'LOBIYOGO oyuncusu')}</p>
           ${u.id !== me.id ? `
           <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
-            <button type="button" class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:5px 10px;font-size:10.5px;" onclick="window.toggleFollow('${window.SENTINEL.escAttr(u.id)}');window.renderOverlays();">${isFollowing ? 'Takipte' : 'Takip Et'}</button>
+            <button type="button" class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:5px 10px;font-size:10.5px;" onclick="window.toggleFollow('${window.SENTINEL.escAttr(u.id)}');">${typeof window.getFollowButtonLabel === 'function' ? window.getFollowButtonLabel(u.id) : (isFollowing ? 'Takipte' : 'Takip Et')}</button>
             <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:10.5px;" onclick="window.openDirectChat('${window.SENTINEL.escAttr(u.id)}')">Mesaj</button>
             <button type="button" class="btn-gold" style="padding:5px 10px;font-size:10.5px;" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${window.SENTINEL.escAttr(u.id)}')">Hediye</button>
           </div>` : ''}

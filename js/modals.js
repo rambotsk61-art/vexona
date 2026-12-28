@@ -638,7 +638,7 @@ window.renderActiveModal = function(modal) {
       </div>
       ${u.id !== me.id ? `
         <div class="grid-3">
-          <button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" onclick="window.toggleFollow('${u.id}')">${isFollowing ? 'Takipte' : 'Takip Et'}</button>
+          <button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" onclick="window.toggleFollow('${u.id}')">${typeof window.getFollowButtonLabel === 'function' ? window.getFollowButtonLabel(u.id) : (isFollowing ? 'Takipte' : 'Takip Et')}</button>
           <button class="btn-secondary" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
           <button class="btn-gold" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${u.id}')">Hediye</button>
         </div>
@@ -1187,10 +1187,49 @@ window.renderActiveModal = function(modal) {
       <button class="btn-danger" style="width:100%;" onclick="window.modKickSeat('${room.id}',${seatIdx});window.closeModal()">🚪 Koltuktan Çıkar</button>
     `;
   } else if (type === 'notifications') {
+    if (typeof window.ensureFollowRequestState === 'function') window.ensureFollowRequestState();
+    const followReqs = Array.isArray(window.state.followRequests) ? window.state.followRequests : [];
+    const socialNotifs = (window.state.notifications || []).filter(n =>
+      ['follow', 'following', 'follow_request', 'follow_request_sent', 'follow_accepted', 'profile_visit'].includes(n.type)
+    );
+    const socialToShow = socialNotifs.slice(0, 12);
     const unreadTx = window.state.transactions.slice(0, 4);
     const logs = window.state.auditLogs.slice(0, 4);
+    // Mark viewed social notifications as read
+    socialNotifs.forEach(n => { n.read = true; });
     body = `
       <div class="sheet-header"><div class="sheet-title">🔔 Bildirim Merkezi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">👥 Takip & İstek Bildirimleri</div>
+        <button type="button" class="btn-secondary" style="padding:4px 8px;font-size:10.5px;" onclick="window.closeModal();window.setTab('messages');window.setMessagesFilter('requests');">İstekler (${followReqs.length})</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        ${followReqs.map(req => {
+          const u = window.getUser(req.fromUserId) || { id: req.fromUserId, name: req.fromName || 'Kullanıcı' };
+          return `
+          <div class="list-card" style="padding:9px 11px;gap:8px;">
+            <div class="list-card-left" style="flex:1;min-width:0;cursor:pointer;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')">
+              ${window.renderUserAvatar(u, 36, true)}
+              <div style="min-width:0;">
+                <div class="list-card-title" style="font-size:12px;">${window.esc(u.name || req.fromName || 'Kullanıcı')}</div>
+                <div class="list-card-sub" style="font-size:10.5px;">Takip isteği gönderdi${req.time ? ` • ${window.esc(req.time)}` : ''}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button type="button" style="background:#10b981;color:#fff;border:none;border-radius:8px;padding:6px 9px;font-size:10.5px;font-weight:800;cursor:pointer;" onclick="window.acceptFollowRequest('${window.SENTINEL.escAttr(req.id)}')">Kabul Et</button>
+              <button type="button" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:6px 9px;font-size:10.5px;font-weight:800;cursor:pointer;" onclick="window.rejectFollowRequest('${window.SENTINEL.escAttr(req.id)}')">Reddet</button>
+            </div>
+          </div>`;
+        }).join('')}
+        ${socialToShow.map(n => `
+          <div class="list-card" style="padding:9px 11px;cursor:pointer;" onclick="${n.senderId ? `window.openUserProfileModal('${window.SENTINEL.escAttr(n.senderId)}')` : ''}">
+            <div style="min-width:0;">
+              <div class="list-card-title" style="font-size:12px;">${window.esc(n.text || 'Sosyal bildirim')}</div>
+              <div class="list-card-sub" style="font-size:10.5px;">${window.esc(n.time || n.ts || '')}</div>
+            </div>
+          </div>`).join('')}
+        ${(!followReqs.length && !socialToShow.length) ? `<div class="list-card" style="padding:9px 11px;"><span style="font-size:11.5px;color:var(--text-secondary);">Takip ettiğin, seni takip eden veya istek gönderen yeni bir bildirim yok.</span></div>` : ''}
+      </div>
       <button class="btn-gold" style="width:100%;" onclick="window.openModal('quests')">🎯 Günlük Görevleri Aç</button>
       <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Cüzdan & Ödül Hareketleri</div>
       <div style="display:flex;flex-direction:column;gap:7px;">
