@@ -134,6 +134,17 @@
         <path d="M20 6L21.6 10.2L26 10.6L22.5 13.2L23.6 17.5L20 15L16.4 17.5L17.5 13.2L14 10.6L18.4 10.2L20 6Z" fill="#fef08a"/>
       </svg>`;
     }
+    if (kind === 'vip') {
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 40 40" fill="none" aria-label="VIP Rozeti" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="vipCrownG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient>
+          <linearGradient id="vipBgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b2606"/><stop offset="100%" stop-color="#1e1405"/></linearGradient>
+        </defs>
+        <circle cx="20" cy="20" r="17" fill="url(#vipBgG)" stroke="url(#vipCrownG)" stroke-width="2.2"/>
+        <path d="M10.5 24.5L9 13.5L15.5 18.5L20 11L24.5 18.5L31 13.5L29.5 24.5H10.5Z" fill="url(#vipCrownG)" stroke="#fef9c3" stroke-width="1" stroke-linejoin="round"/>
+        <rect x="11" y="26.5" width="18" height="3" rx="1.5" fill="url(#vipCrownG)"/>
+      </svg>`;
+    }
     return '';
   }
 
@@ -873,6 +884,37 @@
     return { ok: true, hidden: idx < 0 };
   }
 
+  function hideDivorceTracePermanently(ringId, relationshipId = '') {
+    ensureFamilyState();
+    const me = getMeSafe();
+    if (!isUserVip(me)) {
+      toast('🔒 Boşanma yüzüklerini ve izlerini gizleme özelliği yalnızca VIP üyelere özeldir.');
+      return { ok: false, reason: 'not_vip' };
+    }
+    const rArr = window.state.vipHiddenFamily.ringIds;
+    if (ringId && !rArr.includes(ringId)) rArr.push(ringId);
+    const hArr = window.state.vipHiddenFamily.historyIds;
+    const relHist = (window.state.relationshipHistory || []).filter(h =>
+      h && ((relationshipId && (h.relationshipId === relationshipId || h.id === relationshipId)) || (ringId && h.ringInstanceId === ringId))
+    );
+    relHist.forEach(h => {
+      if (h.id && !hArr.includes(h.id)) hArr.push(h.id);
+    });
+    if (Array.isArray(window.state.giftHistory) && (ringId || relationshipId)) {
+      window.state.giftHistory = window.state.giftHistory.filter(gh => {
+        if (!gh) return false;
+        if (ringId && gh.ringInstanceId === ringId) return false;
+        if (relationshipId && gh.relationshipId === relationshipId && gh.kind === 'divorce') return false;
+        return true;
+      });
+    }
+    saveSafe();
+    rerender();
+    if (typeof window.renderApp === 'function') window.renderApp();
+    toast('✅ Boşanma yüzüğü ve boşanma izleri profilinden kalıcı olarak gizlendi.');
+    return { ok: true };
+  }
+
   /* ── UI Actions & Renderers ────────────────────────────────────────────── */
   function openFamilyHub(tab) {
     ensureFamilyState();
@@ -1106,8 +1148,18 @@
               ${myHistory.length ? myHistory.map(h => {
                 const isH = hiddenHist.includes(h.id);
                 const ex = getUserSafe((h.users || []).find(id => id !== me.id));
-                return `<div class="list-card" style="padding:9px 11px;"><span style="font-size:12px;">${esc(ex?.name || 'Kullanıcı')} • ${formatDateTR(h.divorcedAtMs)}</span><button type="button" class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.FAMILY.toggleVipHideHistory('${escAttr(h.id)}')">${isH ? 'Göster' : 'Gizle'}</button></div>`;
+                return `<div class="list-card" style="padding:9px 11px;"><span style="font-size:12px;">${esc(ex?.name || 'Kullanıcı')} • ${formatDateTR(h.divorcedAtMs)}</span><div style="display:flex;gap:5px;flex-shrink:0;"><button type="button" class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.FAMILY.toggleVipHideHistory('${escAttr(h.id)}')">${isH ? 'Göster' : 'Gizle'}</button>${!isH ? `<button type="button" class="btn-danger" style="padding:5px 9px;font-size:10.5px;" onclick="window.FAMILY.hideDivorceTracePermanently('${escAttr(h.ringInstanceId || '')}','${escAttr(h.relationshipId || h.id || '')}')">Kalıcı Gizle</button>` : ''}</div></div>`;
               }).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Kayıt yok.</span></div>`}
+              ${(() => {
+                const divorcedRings = getUserRings(me.id, true).filter(r => r && r.status === 'archived_divorced' && !hiddenRings.includes(r.id));
+                return `
+                  <div style="font-size:12px;font-weight:700;color:#fff;margin-top:6px;">Boşanma Yüzükleri (${divorcedRings.length})</div>
+                  ${divorcedRings.length ? divorcedRings.map(r => `
+                    <div class="list-card" style="padding:9px 11px;gap:8px;align-items:center;">
+                      <span style="font-size:12px;flex:1;min-width:0;">${r.icon || '💍'} ${esc(r.name || 'Yüzük')} <span style="font-size:10.5px;color:var(--text-secondary);">(Boşanma)</span></span>
+                      <button type="button" class="btn-danger" style="padding:5px 9px;font-size:10.5px;flex-shrink:0;" onclick="window.FAMILY.hideDivorceTracePermanently('${escAttr(r.id)}','${escAttr(r.relationshipId || '')}')">Kalıcı Gizle</button>
+                    </div>`).join('') : `<div class="list-card"><span style="font-size:12px;color:var(--text-secondary);">Görünür boşanma yüzüğü yok.</span></div>`}`;
+              })()}
             ` : `<div class="list-card" style="flex-direction:column;gap:8px;padding:12px;"><span style="font-size:12px;color:#fde68a;">Bu özellik yalnızca aktif VIP üyelere özeldir.</span><button type="button" class="btn-gold" style="width:100%;" onclick="window.closeAllModals();window.state.activeTab='store';window.state.storeTab='vip';window.renderApp();">VIP Üyelik Sayfasına Git</button></div>`}
           `}
         </div>
@@ -1139,6 +1191,7 @@
     processExpiredDivorces,
     toggleVipHideHistory,
     toggleVipHideRing,
+    hideDivorceTracePermanently,
     openFamilyHub,
     setFamilyTab,
     openMarriageProposalSheet,

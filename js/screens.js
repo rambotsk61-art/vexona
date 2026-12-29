@@ -529,10 +529,11 @@ window.renderStoreScreen = function() {
         <div style="font-size:12.5px;color:#e2e8f0;line-height:1.6;">
           • Sınırsız büyük profil fotoğrafı görüntüleme<br/>
           • Sınırsız kendi profil fotoğrafını değiştirme<br/>
-          • Özel VIP rozeti<br/>
+          • VIP üyelere özel VIP rozeti<br/>
           • VIP profillerinde özel görsel tasarım<br/>
           • Profil üzerinde ışıldama efekti<br/>
-          • Gönderdiğin ve aldığın hediyeler ile günlük Aura 2 katı Aura olarak işlenir
+          • Gönderdiğin ve aldığın hediyeler ile günlük Aura 2 katı Aura olarak işlenir<br/>
+          • Boşanma yüzüklerini hediyeler kısmından kaldırma ve boşanma izlerini kalıcı olarak gizleme
         </div>
         <div style="font-size:11.5px;color:#cbd5f5;line-height:1.45;">
           1 aylık (30 gün) tek dönemlik üyelik olarak alınır. Süre bitince otomatik yenilenmez; isterseniz 1 ay sonunda tekrar satın alabilirsiniz.
@@ -679,7 +680,34 @@ window.renderProfileScreen = function() {
           const isFromOther = (gh.senderId && gh.senderId !== me.id) || (gh.from && gh.from !== me.name);
           return isToMe && isFromOther;
         });
+        const myRings = (window.FAMILY && typeof window.FAMILY.getUserRings === 'function')
+          ? window.FAMILY.getUserRings(me.id, false)
+          : [];
         return `
+        ${myRings.length ? `
+        <div style="margin-bottom:8px;">
+          <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:7px;">💍 Yüzüklerim (${myRings.length})</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            ${myRings.map(r => {
+              const isDivorced = r.status === 'archived_divorced';
+              return `
+              <div class="list-card" style="padding:9px 11px;gap:8px;align-items:center;">
+                <div class="list-card-left" style="flex:1;min-width:0;">
+                  <span style="font-size:20px;">${r.icon || '💍'}</span>
+                  <div style="min-width:0;">
+                    <div class="list-card-title" style="font-size:12px;">${window.esc(r.name || 'Yüzük')}</div>
+                    <div class="list-card-sub" style="font-size:10.5px;">${isDivorced ? 'Boşanma yüzüğü' : (r.status === 'active_marriage' ? 'Aktif evlilik yüzüğü' : 'Envanterde')}</div>
+                  </div>
+                </div>
+                ${isDivorced ? (
+                  isVipActive
+                    ? `<button type="button" class="btn-danger" style="padding:5px 9px;font-size:10.5px;flex-shrink:0;" onclick="window.FAMILY.hideDivorceTracePermanently('${window.SENTINEL.escAttr(r.id)}','${window.SENTINEL.escAttr(r.relationshipId || '')}')">Kalıcı Gizle</button>`
+                    : `<button type="button" class="badge-pill amber" style="border:none;cursor:pointer;font-size:10px;" onclick="window.showToast('🔒 Boşanma yüzüklerini ve izlerini gizleme özelliği sadece VIP üyelere özeldir.')">🔒 VIP</button>`
+                ) : `<span class="badge-pill emerald" style="font-size:10px;">Aktif</span>`}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>` : ''}
         <div class="grid-3">
           ${giftEntries.map(([gid, count]) => {
             const g = (window.VEXONA_GIFTS || []).find(x => x.id === gid)
@@ -710,7 +738,7 @@ window.renderProfileScreen = function() {
       sub === 'badges' ? `
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${(window.VEXONA_BADGES || []).map(b => {
-            const earned = (me.badges || []).includes(b.label);
+            const earned = b.id === 'b_vip' ? isVipActive : (me.badges || []).includes(b.label);
             const iconHtml = (b.customIcon && typeof window.renderFamilyBadgeSvg === 'function')
               ? `<span style="flex-shrink:0;display:inline-flex;align-items:center;">${window.renderFamilyBadgeSvg(b.customIcon, 30)}</span>`
               : '';
@@ -942,8 +970,11 @@ window.renderOtherUserProfileScreen = function(uid) {
     ` : `
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${(window.VEXONA_BADGES || []).map(b => {
-          const earned = (u.badges || []).includes(b.label);
-          return `<div class="list-card"><div><div class="list-card-title">${window.esc(b.label)}</div><div class="list-card-sub">${window.esc(b.desc)}</div></div><span class="badge-pill ${earned ? 'emerald' : ''}">${earned ? 'Kazanıldı' : 'Kilitli'}</span></div>`;
+          const earned = b.id === 'b_vip' ? isVipActive : (u.badges || []).includes(b.label);
+          const iconHtml = (b.customIcon && typeof window.renderFamilyBadgeSvg === 'function')
+            ? `<span style="flex-shrink:0;display:inline-flex;align-items:center;">${window.renderFamilyBadgeSvg(b.customIcon, 30)}</span>`
+            : '';
+          return `<div class="list-card" style="gap:10px;"><div class="list-card-left">${iconHtml}<div><div class="list-card-title">${window.esc(b.label)}</div><div class="list-card-sub">${window.esc(b.desc)}</div></div></div><span class="badge-pill ${earned ? 'emerald' : ''}">${earned ? 'Kazanıldı' : 'Kilitli'}</span></div>`;
         }).join('')}
       </div>
     `}

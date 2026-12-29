@@ -87,6 +87,7 @@ window.VEXONA_STORE_ITEMS = [
 ];
 
 window.VEXONA_BADGES = [
+  { id: 'b_vip', label: 'VIP Rozeti', customIcon: 'vip', desc: 'VIP üyelere özel VIP rozeti' },
   { id: 'b_founder', label: '🏆 Kurucu Üye', desc: 'İlk nesil LOBIYOGO üyesi' },
   { id: 'b_voice', label: '🎙️ Ses Yıldızı', desc: 'Sesli odalarda aktif konuşmacı' },
   { id: 'b_streak7', label: '⚡ 7 Gün Seri', desc: '7 gün üst üste giriş serisi' },
