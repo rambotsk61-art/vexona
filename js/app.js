@@ -1028,6 +1028,12 @@ window.toggleRoomLock = function(id) {
   }
 };
 
+window.returnToRoomAdmin = function(roomId) {
+  window.ui.modalHistory = [];
+  window.ui.modal = { type: 'room_admin', payload: roomId };
+  window.renderOverlays();
+};
+
 window.setRoomLockPassword = async function(id) {
   const r = window.state.rooms.find(x => x.id === id);
   const me = window.getMe();
@@ -1042,7 +1048,7 @@ window.setRoomLockPassword = async function(id) {
   }
   r.locked = true;
   window.addLog(`${r.name}: şifre ile kilitlendi`);
-  window.openModal('room_settings', r.id);
+  window.returnToRoomAdmin(r.id);
   window.showToast('🔒 Oda şifrelendi ve kilitlendi.');
   try {
     if (window.SENTINEL && typeof window.SENTINEL.hashRoomSecret === 'function') {
