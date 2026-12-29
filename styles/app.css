@@ -1287,6 +1287,37 @@
   color: #e2e8f0;
 }
 
+.audience-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.audience-kick-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.audience-kick-btn:active {
+  transform: scale(0.92);
+  background: #dc2626;
+}
+
 /* Framed Compact Room Mini Chat */
 .room-chat-frame {
   position: relative;

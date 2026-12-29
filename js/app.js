@@ -978,6 +978,41 @@ window.modMuteSeat = (id, idx) => { const r = window.state.rooms.find(x => x.id 
 window.modToggleRole = (id, uid) => { const r = window.state.rooms.find(x => x.id === id); if (!r) return; r.modIds = r.modIds || []; const i = r.modIds.indexOf(uid); if (i >= 0) r.modIds.splice(i, 1); else r.modIds.push(uid); window.renderOverlays(); window.saveVexonaState(); };
 window.modKickSeat = (id, idx) => { const r = window.state.rooms.find(x => x.id === id); if (r && r.seats[idx]) { const u = window.getUser(r.seats[idx].userId); r.seats[idx] = null; r.audienceIds = (r.audienceIds || []).filter(uid => uid !== u.id); r.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} odadan atıldı.` }); window.renderOverlays(); window.saveVexonaState(); } };
 
+window.openKickAudienceConfirm = function(roomId, userId) {
+  const r = (window.state.rooms || []).find(x => x && x.id === roomId);
+  const me = window.getMe();
+  if (!r || !me || r.ownerId !== me.id) {
+    window.showToast('⚠️ Bu işlem yalnızca oda sahibi içindir.');
+    return;
+  }
+  if (!userId || userId === me.id) return;
+  window.openModal('room_kick_confirm', { roomId, userId });
+};
+
+window.kickAudienceUser = function(roomId, userId) {
+  const r = (window.state.rooms || []).find(x => x && x.id === roomId);
+  const me = window.getMe();
+  if (!r || !me || r.ownerId !== me.id) {
+    window.showToast('⚠️ Bu işlem yalnızca oda sahibi içindir.');
+    return;
+  }
+  if (!userId || userId === me.id) return;
+  const u = window.getUser ? window.getUser(userId) : null;
+  const name = u?.name || 'Kullanıcı';
+  r.audienceIds = (r.audienceIds || []).filter(uid => uid !== userId);
+  if (Array.isArray(r.seats)) {
+    r.seats = r.seats.map(s => (s && s.userId === userId ? null : s));
+  }
+  r.kickedUserIds = Array.isArray(r.kickedUserIds) ? r.kickedUserIds : [];
+  if (!r.kickedUserIds.includes(userId)) r.kickedUserIds.push(userId);
+  r.messages = Array.isArray(r.messages) ? r.messages : [];
+  r.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${name} odadan atıldı.` });
+  window.closeModal();
+  window.renderOverlays();
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.showToast(`🚪 ${name} odadan atıldı.`);
+};
+
 /* Gifts, Store & Economy */
 window.buyOrbPack = function(packId) {
   const pk = window.VEXONA_ORB_PACKS.find(x => x.id === packId);

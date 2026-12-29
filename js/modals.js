@@ -179,10 +179,14 @@ window.renderVoiceRoomOverlay = function(roomId) {
         <div class="audience-list">
           ${uniqueAud.map(uid => {
             const au = window.getUser(uid);
-            return `<button class="audience-item" onclick="window.openFullUserProfile('${au.id}')" title="${window.esc(au.name)}">
-              ${window.renderUserAvatar(au, 24, false)}
-              <span>${window.esc(au.name)}</span>
-            </button>`;
+            const canKick = isOwner && au && au.id !== me.id;
+            return `<span class="audience-chip">
+              <button class="audience-item" onclick="window.openFullUserProfile('${au.id}')" title="${window.esc(au.name)}">
+                ${window.renderUserAvatar(au, 24, false)}
+                <span>${window.esc(au.name)}</span>
+              </button>
+              ${canKick ? `<button type="button" class="audience-kick-btn" onclick="event.stopPropagation();window.openKickAudienceConfirm('${window.SENTINEL.escAttr(room.id)}','${window.SENTINEL.escAttr(au.id)}')" title="${window.esc(au.name)} kullanıcısını odadan at" aria-label="${window.esc(au.name)} kullanıcısını odadan at">✕</button>` : ''}
+            </span>`;
           }).join('')}
         </div>
       </div>`;
@@ -1657,6 +1661,23 @@ window.renderActiveModal = function(modal) {
         <div class="grid-2" style="gap:10px;width:100%;">
           <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.blockUser('${safeUid}')">Engelle</button>
           <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (type === 'room_kick_confirm') {
+    const info = payload || {};
+    const safeRoomId = window.SENTINEL ? window.SENTINEL.escAttr(info.roomId || '') : window.esc(info.roomId || '');
+    const safeUid = window.SENTINEL ? window.SENTINEL.escAttr(info.userId || '') : window.esc(info.userId || '');
+    const targetUser = window.getUser ? window.getUser(info.userId) : null;
+    const targetName = targetUser?.name || info.userName || 'Kullanıcı';
+    return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="room-kick-dialog-title">
+        <div class="exit-dialog-icon">🚪</div>
+        <div id="room-kick-dialog-title" class="exit-dialog-title">Odadan atmak istediğine emin misin?</div>
+        <div style="font-size:12px;color:var(--text-secondary);margin-top:-4px;">${window.esc(targetName)} bu odadan çıkarılacak.</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
+          <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.kickAudienceUser('${safeRoomId}','${safeUid}')">Odadan At</button>
+          <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Kalsın</button>
         </div>
       </div>
     </div>`;
