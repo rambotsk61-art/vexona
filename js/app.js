@@ -4,6 +4,7 @@ window.renderTopbar = function() {
   const me = window.getMe();
   const top = document.getElementById('topbar');
   if (!top) return;
+  if (typeof window.pruneExpiredNotifications === 'function') window.pruneExpiredNotifications();
   const canGoBack = window.state.activeTab !== 'discover' || Boolean(window.ui.storeOrigin);
   const unreadNotifs = (window.state.notifications || []).filter(n => !n.read).length + ((window.state.followRequests || []).length);
   top.innerHTML = `
@@ -1580,12 +1581,67 @@ window.pushSocialNotification = function({ type = 'follow', senderId = '', recip
     text,
     ts: timeStr,
     time: timeStr,
+    createdAtMs: now.getTime(),
     read: false
   });
   if (window.state.notifications.length > 80) {
     window.state.notifications = window.state.notifications.slice(0, 80);
   }
 };
+
+window.NOTIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+
+window.pruneExpiredNotifications = function() {
+  if (!window.state) return false;
+  const now = Date.now();
+  const ttl = window.NOTIFICATION_TTL_MS;
+  let changed = false;
+
+  const keepRecent = (item) => {
+    if (!item || typeof item !== 'object') { changed = true; return false; }
+    let ts = Number(item.createdAtMs);
+    if (!Number.isFinite(ts) || ts <= 0) {
+      const parsed = item.createdAt ? Date.parse(item.createdAt) : NaN;
+      ts = Number.isFinite(parsed) && parsed > 0 ? parsed : now;
+      item.createdAtMs = ts;
+      changed = true;
+    }
+    if ((now - ts) >= ttl) {
+      changed = true;
+      return false;
+    }
+    return true;
+  };
+
+  if (Array.isArray(window.state.notifications)) {
+    const next = window.state.notifications.filter(keepRecent);
+    if (next.length !== window.state.notifications.length) window.state.notifications = next;
+  }
+  if (Array.isArray(window.state.familyNotifications)) {
+    const next = window.state.familyNotifications.filter(keepRecent);
+    if (next.length !== window.state.familyNotifications.length) window.state.familyNotifications = next;
+  }
+  if (Array.isArray(window.state.chatInvites)) {
+    const next = window.state.chatInvites.filter(keepRecent);
+    if (next.length !== window.state.chatInvites.length) window.state.chatInvites = next;
+  }
+
+  if (changed && typeof window.saveVexonaState === 'function') {
+    window.saveVexonaState();
+  }
+  return changed;
+};
+
+if (!window._vexonaNotifPruneTimer) {
+  window._vexonaNotifPruneTimer = setInterval(() => {
+    if (typeof window.pruneExpiredNotifications === 'function' && window.pruneExpiredNotifications()) {
+      if (typeof window.renderTopbar === 'function') window.renderTopbar();
+      if (window.ui && window.ui.modal && window.ui.modal.type === 'notifications' && typeof window.renderOverlays === 'function') {
+        window.renderOverlays();
+      }
+    }
+  }, 5 * 60 * 1000);
+}
 
 window.acceptFollowRequest = function(reqId) {
   window.ensureFollowRequestState();

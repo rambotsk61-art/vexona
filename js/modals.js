@@ -1468,6 +1468,7 @@ window.renderActiveModal = function(modal) {
       <button class="btn-danger" style="width:100%;" onclick="window.modKickSeat('${room.id}',${seatIdx});window.closeModal()">🚪 Koltuktan Çıkar</button>
     `;
   } else if (type === 'notifications') {
+    if (typeof window.pruneExpiredNotifications === 'function') window.pruneExpiredNotifications();
     if (typeof window.ensureFollowRequestState === 'function') window.ensureFollowRequestState();
     const me = window.getMe();
     const followReqs = Array.isArray(window.state.followRequests) ? window.state.followRequests : [];
