@@ -6,7 +6,9 @@ window.VEXONA_CATEGORIES = [
   { id: 'goose_deduction', name: 'İhanet', sub: 'Köylü Vampir', emoji: '🧛', img: 'assets/cat_goose_deduction.jpg', activeRooms: 76, layout: '', color: '#f59e0b', empty: false },
   { id: 'chess', name: 'Futbol', sub: 'Maç & Taraftar Sohbeti', emoji: '⚽', img: 'assets/cat_futbol.jpg', activeRooms: 64, layout: '', color: '#22d3ee', empty: false },
   { id: 'brawl_5v5', name: '5vs5 Arena', sub: 'Takım Savaşı & Eğlence', emoji: '💥', img: 'assets/cat_brawl_5v5.jpg', activeRooms: 58, layout: '', color: '#3b82f6', empty: false },
-  { id: 'okey', name: 'Okey', sub: 'Masa Kur, Çay & Sohbet', emoji: '🀄', img: 'assets/cat_okey.jpg', activeRooms: 84, layout: '', color: '#f59e0b', empty: false }
+  { id: 'okey', name: 'Okey', sub: 'Masa Kur, Çay & Sohbet', emoji: '🀄', img: 'assets/cat_okey.jpg', activeRooms: 84, layout: '', color: '#f59e0b', empty: false },
+  { id: 'coming_soon_7', name: '', sub: '', emoji: '+', img: '', activeRooms: 0, layout: '', color: '#64748b', empty: true },
+  { id: 'kitap_kurdu', name: 'Kitap Kurdu', sub: 'Kitap, Kurgu & Sohbet', emoji: '📚', img: 'assets/cat_kitap_kurdu.jpg', activeRooms: 0, layout: '', color: '#f59e0b', empty: false }
 ];
 
 window.VEXONA_ORB_PACKS = [

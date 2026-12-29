@@ -50,7 +50,7 @@ window.renderDiscoverScreen = function() {
       </button>
     </div>
 
-    <!-- 6 Equal Room Entry Cards (3 rows x 2 columns) — moved up & renamed -->
+    <!-- 8 Equal Room Entry Cards (4 rows x 2 columns) — moved up & renamed -->
     <section>
       ${(() => {
         const myOpenCount = (window.state.rooms || []).filter(r => r && r.ownerId === me.id).length;
