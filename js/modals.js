@@ -406,9 +406,9 @@ window.renderActiveModal = function(modal) {
       </div>
       <button class="btn-gold" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Oda Tasarım Mağazası & Arka Planlarım (${(window.state.ownedRoomBgs || []).length})</button>
       <div class="grid-2">
-        <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${room.locked ? '🔓 Kilidi Aç' : '🔒 Odayı Kilitle'}</button>
+        <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${(room.locked || room.passwordHash || room.password) ? '🔓 Şifreyi Kaldır' : '🔒 Odayı Kilitle'}</button>
         <button class="btn-secondary" onclick="window.toggleRoomMatch('${room.id}')">${room.autoMatch ? '⏸ Eşleşmeyi Durdur' : '⚡ Eşleşmeyi Başlat'}</button>
-        <button class="btn-secondary" onclick="window.toggleRoomPrivacy('${room.id}')">${room.isPrivate ? '🌍 Herkese Açık Yap' : '🛡️ Özel Oda Yap'}</button>
+        <button class="btn-secondary" onclick="window.toggleRoomFollowersOnly('${room.id}')">${room.followersOnly ? '🌍 Herkese Açık' : '👥 Sadece Takip Ettiklerim'}</button>
         <button class="btn-danger" onclick="window.requestCloseRoom('${room.id}')">Odayı Kapat</button>
       </div>
       <div class="field">
@@ -1581,6 +1581,18 @@ window.renderActiveModal = function(modal) {
       <p style="font-size:12.5px;color:var(--text-secondary);"><b>${window.esc(room.name)}</b> odasına katılmak için oda şifresini gir.</p>
       <div class="field"><label>Oda Şifresi</label><input id="rp-input" type="password" placeholder="Şifre..." onkeydown="if(event.key==='Enter')window.verifyRoomPassword('${room.id}')" /></div>
       <button class="btn-primary" onclick="window.verifyRoomPassword('${room.id}')">Giriş Yap</button>
+    `;
+  } else if (type === 'room_set_password') {
+    const room = window.state.rooms.find(r => r.id === payload);
+    if (!room) return '';
+    body = `
+      <div class="sheet-header"><div class="sheet-title">🔒 Oda Şifresi Belirle</div><button class="icon-btn" aria-label="Kapat" onclick="window.openModal('room_settings','${room.id}')">${window.VEXONA_ICONS.close}</button></div>
+      <p style="font-size:12.5px;color:var(--text-secondary);"><b>${window.esc(room.name)}</b> odasını kilitlemek için bir şifre belirle. Odaya girmek isteyenler bu şifreyi yazmak zorunda olacak.</p>
+      <div class="field"><label>Oda Şifresi</label><input id="rsp-input" type="password" placeholder="İstediğin şifreyi yaz..." onkeydown="if(event.key==='Enter')window.setRoomLockPassword('${room.id}')" /></div>
+      <div class="grid-2" style="gap:8px;">
+        <button class="btn-primary" onclick="window.setRoomLockPassword('${room.id}')">Şifrele</button>
+        <button class="btn-secondary" onclick="window.openModal('room_settings','${room.id}')">Vazgeç</button>
+      </div>
     `;
   } else if (type === 'discover_users') {
     const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';

@@ -691,12 +691,25 @@ window.crHandleBackNavigation = function() {
 window.joinVoiceRoom = function(roomId, bypassed = false) {
   const room = window.state.rooms.find(r => r.id === roomId);
   if (!room) return;
-  if (room.locked) { window.showToast('Bu oda kilitli!'); return; }
-  if (room.isPrivate && (room.passwordHash || room.password) && room.ownerId !== window.state.currentUserId && !bypassed) {
-    window.openModal('room_password', room.id);
+  const me = window.getMe();
+  const isOwner = room.ownerId === me.id;
+  if (room.followersOnly && !isOwner) {
+    const owner = window.getUser ? window.getUser(room.ownerId) : null;
+    const ownerFollowsMe = Array.isArray(owner?.followingIds) && owner.followingIds.includes(me.id);
+    if (!ownerFollowsMe) {
+      window.showToast('👥 Bu odaya sadece oda sahibinin takip ettiği kişiler girebilir.');
+      return;
+    }
+  }
+  const hasPassword = !!(room.passwordHash || room.password);
+  if ((room.locked || hasPassword) && !isOwner && !bypassed) {
+    if (hasPassword) {
+      window.openModal('room_password', room.id);
+      return;
+    }
+    window.showToast('🔒 Bu oda kilitli!');
     return;
   }
-  const me = window.getMe();
   const isAlreadyHere = window.ui.activeRoomId === room.id;
   if (!window.ui.activeRoomId) {
     window.ui.roomOrigin = captureNavSnapshot();
@@ -991,9 +1004,78 @@ window.saveRoomRules = id => {
     window.showToast('Oda kuralları kaydedildi');
   }
 };
-window.toggleRoomLock = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.locked = !r.locked; window.addLog(`${r.name}: kilit ${r.locked ? 'açıldı' : 'kapatıldı'}`); window.renderOverlays(); window.saveVexonaState(); } };
+window.toggleRoomLock = function(id) {
+  const r = window.state.rooms.find(x => x.id === id);
+  const me = window.getMe();
+  if (!r || !me) return;
+  if (r.ownerId !== me.id) {
+    window.showToast('⚠️ Bu işlem yalnızca oda sahibi içindir.');
+    return;
+  }
+  const isLockedOrPw = !!(r.locked || r.passwordHash || r.password);
+  if (isLockedOrPw) {
+    r.locked = false;
+    r.password = '';
+    r.passwordHash = '';
+    r.passwordSalt = '';
+    r.isPrivate = !!r.followersOnly;
+    window.addLog(`${r.name}: oda şifresi kaldırıldı`);
+    window.renderOverlays();
+    window.saveVexonaState();
+    window.showToast('🔓 Oda şifresi kaldırıldı. Oda artık şifresiz açık.');
+  } else {
+    window.openModal('room_set_password', r.id);
+  }
+};
+
+window.setRoomLockPassword = async function(id) {
+  const r = window.state.rooms.find(x => x.id === id);
+  const me = window.getMe();
+  if (!r || !me || r.ownerId !== me.id) {
+    window.showToast('⚠️ Bu işlem yalnızca oda sahibi içindir.');
+    return;
+  }
+  const rawPw = (document.getElementById('rsp-input')?.value || '').trim();
+  if (!rawPw) {
+    window.showToast('⚠️ Lütfen bir oda şifresi yaz.');
+    return;
+  }
+  if (window.SENTINEL && typeof window.SENTINEL.hashRoomSecret === 'function') {
+    const pwObj = await window.SENTINEL.hashRoomSecret(rawPw);
+    r.passwordHash = pwObj.hash;
+    r.passwordSalt = pwObj.salt;
+    r.password = '';
+  } else {
+    r.password = rawPw;
+    r.passwordHash = '';
+    r.passwordSalt = '';
+  }
+  r.locked = true;
+  window.addLog(`${r.name}: şifre ile kilitlendi`);
+  window.openModal('room_settings', r.id);
+  window.saveVexonaState();
+  window.showToast('🔒 Oda şifrelendi ve kilitlendi.');
+};
+
 window.toggleRoomMatch = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.autoMatch = !r.autoMatch; window.renderOverlays(); window.saveVexonaState(); } };
-window.toggleRoomPrivacy = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.isPrivate = !r.isPrivate; window.renderOverlays(); window.saveVexonaState(); } };
+
+window.toggleRoomFollowersOnly = function(id) {
+  const r = window.state.rooms.find(x => x.id === id);
+  const me = window.getMe();
+  if (!r || !me) return;
+  if (r.ownerId !== me.id) {
+    window.showToast('⚠️ Bu işlem yalnızca oda sahibi içindir.');
+    return;
+  }
+  r.followersOnly = !r.followersOnly;
+  r.isPrivate = !!r.followersOnly;
+  window.addLog(`${r.name}: ${r.followersOnly ? 'sadece takip edilenlere özel yapıldı' : 'herkese açık yapıldı'}`);
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast(r.followersOnly ? '👥 Oda artık sadece takip ettiklerine açık.' : '🌍 Oda artık herkese açık.');
+};
+
+window.toggleRoomPrivacy = window.toggleRoomFollowersOnly;
 window.requestCloseRoom = id => {
   window.openModal('close_room_confirm', id);
 };
