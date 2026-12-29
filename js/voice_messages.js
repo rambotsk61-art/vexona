@@ -212,6 +212,10 @@
       return false;
     }
     if (!scope || !targetId) return false;
+    if (scope === 'room') {
+      safeToast('⚠️ Sohbet odalarında sesli mesaj gönderme kapalıdır.');
+      return false;
+    }
     if (scope === 'dm' && typeof window.isDmBlockedBetween === 'function' && window.isDmBlockedBetween(targetId)) {
       safeToast('⛔ Bu kullanıcıyla mesajlaşma engellendi.');
       return false;
@@ -466,17 +470,6 @@
       }
       if (storageSynced && window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendDmMessageToFirestore === 'function') {
         await window.LOBI_FIREBASE.sendDmMessageToFirestore(targetId, msgObj);
-      }
-    } else if (scope === 'room') {
-      const room = (window.state.rooms || []).find(r => r && r.id === targetId);
-      if (room) {
-        room.messages = Array.isArray(room.messages) ? room.messages : [];
-        if (!room.messages.some(m => m && m.id === msgId)) {
-          room.messages.push(msgObj);
-        }
-        if (storageSynced && window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendRoomMessageToFirestore === 'function') {
-          await window.LOBI_FIREBASE.sendRoomMessageToFirestore(targetId, msgObj);
-        }
       }
     }
 

@@ -912,9 +912,21 @@ window.sendRoomMessage = function(roomId) {
   if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendRoomMessageToFirestore === 'function') {
     window.LOBI_FIREBASE.sendRoomMessageToFirestore(roomId, msgObj);
   }
-  if (input) input.value = '';
+  if (input) {
+    input.value = '';
+    input.blur();
+  }
+  window.syncRoomInputTypingState(false);
   window.renderOverlays();
   window.saveVexonaState();
+};
+
+window.syncRoomInputTypingState = function(isFocused) {
+  const bar = document.getElementById('room-controls-bar');
+  const input = document.getElementById('room-chat-input');
+  if (!bar) return;
+  const hasText = !!(input && input.value.trim().length > 0);
+  bar.classList.toggle('typing-active', !!isFocused || hasText);
 };
 
 window.toggleEmojiPicker = function() {
