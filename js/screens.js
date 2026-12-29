@@ -234,9 +234,29 @@ window.renderMessagesScreen = function() {
       <button class="pill-tab ${filter === 'chats' ? 'active' : ''}" onclick="window.setMessagesFilter('chats')">Sohbetler${totalUnreadDm > 0 ? ` (${totalUnreadDm})` : ''}</button>
       <button class="pill-tab ${filter === 'requests' ? 'active' : ''}" onclick="window.setMessagesFilter('requests')">İstekler (${dmRequests.length + followReqs.length})</button>
       <button class="pill-tab ${filter === 'friends' ? 'active' : ''}" onclick="window.setMessagesFilter('friends')">Takip Edilenler</button>
+      <button class="pill-tab ${filter === 'blocked' ? 'active' : ''}" onclick="window.setMessagesFilter('blocked')">Engellenenler${(window.state.blockedUsers || []).length ? ` (${(window.state.blockedUsers || []).length})` : ''}</button>
     </div>
 
-    ${filter === 'friends' ? `
+    ${filter === 'blocked' ? (() => {
+      const blockedIds = Array.isArray(window.state.blockedUsers) ? window.state.blockedUsers : [];
+      return `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${blockedIds.length ? blockedIds.map(bid => {
+          const bu = window.getUser(bid) || { id: bid, name: 'Kullanıcı', username: '' };
+          return `
+          <div class="list-card" style="padding:10px 12px;gap:8px;">
+            <div class="list-card-left" style="flex:1;min-width:0;">
+              ${window.renderUserAvatar(bu, 42, true)}
+              <div style="min-width:0;">
+                <div class="list-card-title" style="font-size:13px;">${window.esc(bu.name || 'Kullanıcı')}${window.renderGenderBadge(bu)}</div>
+                <div class="list-card-sub" style="font-size:11px;">${bu.username ? window.esc(bu.username) + ' • ' : ''}Engellendi</div>
+              </div>
+            </div>
+            <button type="button" class="btn-secondary" style="padding:6px 11px;font-size:11.5px;white-space:nowrap;flex-shrink:0;" onclick="window.unblockUser('${window.SENTINEL ? window.SENTINEL.escAttr(bid) : window.esc(bid)}')">Engeli Kaldır</button>
+          </div>`;
+        }).join('') : `<div class="list-card"><span style="color:var(--text-secondary);font-size:12px;">Engellediğin kullanıcı bulunmuyor.</span></div>`}
+      </div>`;
+    })() : filter === 'friends' ? `
       <div style="display:flex;flex-direction:column;gap:8px;">
         ${friends.length ? friends.map(u => `
           <div class="list-card">

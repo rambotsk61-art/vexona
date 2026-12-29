@@ -1203,6 +1203,10 @@ window.toggleDmGift = function() {
   window.renderOverlays();
 };
 window.sendDirectEmoji = function(targetId, emoji) {
+  if (typeof window.isDmBlockedBetween === 'function' && window.isDmBlockedBetween(targetId)) {
+    window.showToast('⛔ Bu kullanıcıyla mesajlaşma engellendi.');
+    return;
+  }
   let conv = window.state.conversations.find(c => c.userId === targetId);
   if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
   conv.request = false;
@@ -1488,7 +1492,23 @@ window.submitComment = function(pid) {
 };
 
 /* Direct Messages */
+window.isDmBlockedBetween = function(targetId) {
+  if (!targetId || !window.state) return false;
+  const me = typeof window.getMe === 'function' ? window.getMe() : null;
+  if (!me) return false;
+  const blocked = Array.isArray(window.state.blockedUsers) ? window.state.blockedUsers : [];
+  if (blocked.includes(targetId)) return true;
+  if (typeof window.isUserBlockedEitherWay === 'function' && window.isUserBlockedEitherWay(me.id, targetId)) return true;
+  const target = typeof window.getUser === 'function' ? window.getUser(targetId) : null;
+  if (target && Array.isArray(target.blockedIds) && target.blockedIds.includes(me.id)) return true;
+  return false;
+};
+
 window.sendDirectMessage = function(targetId) {
+  if (window.isDmBlockedBetween(targetId)) {
+    window.showToast('⛔ Bu kullanıcıyla mesajlaşma engellendi.');
+    return;
+  }
   const inp = document.getElementById('dm-input');
   const text = (inp?.value || '').trim();
   if (!text) return;
@@ -1539,11 +1559,24 @@ if (typeof document !== 'undefined' && !window._lobygoMediaGuardBound) {
   }, true);
 }
 
+window.requestBlockUser = uid => {
+  if (!uid) return;
+  window.openModal('block_user_confirm', uid);
+};
+
 window.blockUser = uid => {
+  if (!uid) return;
+  if (!Array.isArray(window.state.blockedUsers)) window.state.blockedUsers = [];
   if (!window.state.blockedUsers.includes(uid)) window.state.blockedUsers.push(uid);
-  window.closeModal();
-  window.showToast('Kullanıcı engellendi');
+  window.ui.dmEmojiOpen = false;
+  window.ui.dmGiftOpen = false;
+  if (window.ui.modal && window.ui.modal.type === 'block_user_confirm') {
+    window.closeModal();
+  }
   window.saveVexonaState();
+  window.renderApp();
+  window.renderOverlays();
+  window.showToast('Kullanıcı engellendi');
 };
 
 /* Avatar Editor */
@@ -1621,7 +1654,9 @@ window.setFeedFilter = f => { window.ui.feedFilter = f; window.renderApp(); };
 window.setExchangeFilter = f => { window.ui.exchangeFilter = f; window.renderApp(); window.scrollActiveTabsIntoView(); };
 window.unblockUser = uid => {
   window.state.blockedUsers = (window.state.blockedUsers || []).filter(id => id !== uid);
+  window.saveVexonaState();
   window.renderApp();
+  window.renderOverlays();
   window.showToast('Kullanıcı engeli kaldırıldı');
 };
 window.adminAddGift = function() {
@@ -1930,6 +1965,10 @@ window.togglePostReaction = function(postId, emoji) {
   window.renderApp();
 };
 window.sendVoiceNote = function(targetId) {
+  if (typeof window.isDmBlockedBetween === 'function' && window.isDmBlockedBetween(targetId)) {
+    window.showToast('⛔ Bu kullanıcıyla mesajlaşma engellendi.');
+    return;
+  }
   let conv = window.state.conversations.find(c => c.userId === targetId);
   if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
   const secs = 4 + Math.floor(Math.random() * 8);

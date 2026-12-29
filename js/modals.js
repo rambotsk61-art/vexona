@@ -523,8 +523,9 @@ window.renderActiveModal = function(modal) {
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
           <button class="icon-btn ${window.getGlobalPrefs?.().autoTranslate ? 'active' : ''}" onclick="window.toggleDmAutoTranslate()" title="Otomatik Çeviri">🌐</button>
-          <button class="icon-btn" onclick="window.openUserProfileModal('${u.id}')" title="Profili Gör">👤</button>
-          <button class="icon-btn" onclick="window.blockUser('${u.id}')" title="Engelle">🚫</button>
+          ${(window.state.blockedUsers || []).includes(u.id)
+            ? `<button class="icon-btn" style="color:#6ee7b7;border-color:rgba(16,185,129,0.5);" onclick="window.unblockUser('${u.id}')" title="Engeli Kaldır">🔓</button>`
+            : `<button class="icon-btn" onclick="window.requestBlockUser('${u.id}')" title="Engelle">🚫</button>`}
         </div>
       </header>
 
@@ -568,50 +569,62 @@ window.renderActiveModal = function(modal) {
         }).join('') : `<div style="text-align:center;color:var(--text-muted);font-size:12.5px;margin:auto 0;">İlk mesajı, sesli notu veya hediyeyi sen gönder ✨</div>`}
       </div>
 
-      ${window.ui.dmEmojiOpen ? `
-        <div class="dm-fs-drawer">
-          <div class="dm-fs-drawer-head">
-            <span>😊 Hızlı Emoji Gönder</span>
-            <button style="font-size:12px;color:var(--text-muted);" onclick="window.toggleDmEmoji()">Kapat ✕</button>
+      ${(() => {
+        const iBlocked = (window.state.blockedUsers || []).includes(u.id);
+        const isBlockedEither = typeof window.isDmBlockedBetween === 'function' ? window.isDmBlockedBetween(u.id) : iBlocked;
+        if (isBlockedEither) {
+          return `
+          <div class="dm-fs-composer" style="gap:8px;align-items:center;background:rgba(15,23,42,0.96);border-top:1px solid rgba(244,63,94,0.35);">
+            <input id="dm-input" class="room-chat-input" type="text" disabled placeholder="${iBlocked ? 'Bu kullanıcıyı engelledin. Mesaj yazılamaz.' : 'Bu kullanıcıyla mesajlaşılamıyor.'}" style="opacity:0.65;cursor:not-allowed;" />
+            ${iBlocked ? `<button type="button" class="btn-secondary" style="padding:8px 10px;font-size:11px;white-space:nowrap;flex-shrink:0;" onclick="window.unblockUser('${u.id}')">Engeli Kaldır</button>` : ''}
+          </div>`;
+        }
+        return `
+        ${window.ui.dmEmojiOpen ? `
+          <div class="dm-fs-drawer">
+            <div class="dm-fs-drawer-head">
+              <span>😊 Hızlı Emoji Gönder</span>
+              <button style="font-size:12px;color:var(--text-muted);" onclick="window.toggleDmEmoji()">Kapat ✕</button>
+            </div>
+            <div class="dm-fs-emoji-grid">
+              ${dmEmojis.map(em => `<button class="dm-emoji-btn" onclick="window.sendDirectEmoji('${u.id}','${em}')">${em}</button>`).join('')}
+            </div>
           </div>
-          <div class="dm-fs-emoji-grid">
-            ${dmEmojis.map(em => `<button class="dm-emoji-btn" onclick="window.sendDirectEmoji('${u.id}','${em}')">${em}</button>`).join('')}
-          </div>
-        </div>
-      ` : ''}
+        ` : ''}
 
-      ${window.ui.dmGiftOpen ? `
-        <div class="dm-fs-drawer">
-          <div class="dm-fs-drawer-head">
-            <span>🎁 ${window.esc(u.name)} için Hediye Gönder</span>
-            <span style="color:#fde68a;font-size:11.5px;font-weight:700;">${window.VEXONA_ICONS.orb(12)} ${me.orbs.toLocaleString('tr-TR')}</span>
+        ${window.ui.dmGiftOpen ? `
+          <div class="dm-fs-drawer">
+            <div class="dm-fs-drawer-head">
+              <span>🎁 ${window.esc(u.name)} için Hediye Gönder</span>
+              <span style="color:#fde68a;font-size:11.5px;font-weight:700;">${window.VEXONA_ICONS.orb(12)} ${me.orbs.toLocaleString('tr-TR')}</span>
+            </div>
+            <div id="dm-gift-grid" class="dm-fs-gift-grid">
+              ${window.VEXONA_GIFTS.map(g => {
+                const ctxKey = `dm:${u.id}`;
+                const ps = window.ui.giftPickerState || {};
+                const isFramed = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'selected';
+                const isConfirm = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'confirm';
+                const stateCls = isConfirm ? ' gift-card-confirm' : (isFramed ? ' gift-card-framed' : '');
+                return `
+                <button type="button" class="store-card${stateCls}" style="padding:8px 5px;cursor:pointer;position:relative;" onclick="window.handleGiftCardClick('${g.id}','${u.id}','', true)">
+                  ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
+                  <div style="font-size:26px;line-height:1.1;">${g.icon}</div>
+                  <div style="font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${window.esc(g.name)}</div>
+                  <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost}</div>
+                </button>`;
+              }).join('')}
+            </div>
           </div>
-          <div id="dm-gift-grid" class="dm-fs-gift-grid">
-            ${window.VEXONA_GIFTS.map(g => {
-              const ctxKey = `dm:${u.id}`;
-              const ps = window.ui.giftPickerState || {};
-              const isFramed = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'selected';
-              const isConfirm = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'confirm';
-              const stateCls = isConfirm ? ' gift-card-confirm' : (isFramed ? ' gift-card-framed' : '');
-              return `
-              <button type="button" class="store-card${stateCls}" style="padding:8px 5px;cursor:pointer;position:relative;" onclick="window.handleGiftCardClick('${g.id}','${u.id}','', true)">
-                ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
-                <div style="font-size:26px;line-height:1.1;">${g.icon}</div>
-                <div style="font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${window.esc(g.name)}</div>
-                <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost}</div>
-              </button>`;
-            }).join('')}
-          </div>
-        </div>
-      ` : ''}
+        ` : ''}
 
-      <div class="dm-fs-composer">
-        <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo)">🎙️</button>
-        <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
-        <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
-        <input id="dm-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
-        <button class="icon-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendDirectMessage('${u.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
-      </div>
+        <div class="dm-fs-composer">
+          <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo)">🎙️</button>
+          <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
+          <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
+          <input id="dm-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
+          <button class="icon-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendDirectMessage('${u.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
+        </div>`;
+      })()}
     </div>`;
   } else if (type === 'user_profile') {
     const u = window.getUser(payload);
@@ -1371,6 +1384,19 @@ window.renderActiveModal = function(modal) {
         <div id="delete-room-dialog-title" class="exit-dialog-title">Silmek istediğine emin misin?</div>
         <div class="grid-2" style="gap:10px;width:100%;">
           <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.deleteOwnRoom('${window.SENTINEL ? window.SENTINEL.escAttr(roomId) : window.esc(roomId)}')">Sil</button>
+          <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (type === 'block_user_confirm') {
+    const targetUid = payload;
+    const safeUid = window.SENTINEL ? window.SENTINEL.escAttr(targetUid) : window.esc(targetUid);
+    return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="block-user-dialog-title">
+        <div class="exit-dialog-icon">🚫</div>
+        <div id="block-user-dialog-title" class="exit-dialog-title">Bu kullanıcıyı engellemek istiyor musunuz?</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
+          <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.blockUser('${safeUid}')">Engelle</button>
           <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
         </div>
       </div>
