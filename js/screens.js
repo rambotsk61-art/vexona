@@ -26,18 +26,17 @@ window.renderDiscoverScreen = function() {
 
   return `
   <div class="screen-pad">
-    <!-- 3 Equal Circular Shortcuts: Görevler, Çevrimiçi Arkadaşlar, Sıralama -->
+    <!-- 3 Equal Circular Shortcuts: Görevler, Ailem, Sıralama -->
     <section class="discover-circles-row" aria-label="Hızlı erişim">
       <button class="discover-circle-btn" onclick="window.openModal('quests')" aria-label="Görevler">
         <div class="discover-circle-icon circle-quests">🎯</div>
         <span class="discover-circle-lbl">Görevler</span>
       </button>
-      <button class="discover-circle-btn" onclick="window.openModal('online_friends')" aria-label="Çevrimiçi Arkadaşlar">
-        <div class="discover-circle-icon circle-online">
-          👥
-          ${onlineFriendsCount > 0 ? `<span class="online-count-badge">${onlineFriendsCount}</span>` : ''}
+      <button class="discover-circle-btn" onclick="window.FAMILY ? window.FAMILY.openFamilyHub() : window.openModal('family_hub')" aria-label="Ailem">
+        <div class="discover-circle-icon circle-family">
+          ${typeof window.renderFamilyBadgeSvg === 'function' ? window.renderFamilyBadgeSvg('married', 30) : '💍'}
         </div>
-        <span class="discover-circle-lbl">Çevrimiçi Arkadaşlar</span>
+        <span class="discover-circle-lbl">Ailem</span>
       </button>
       <button class="discover-circle-btn" onclick="window.openModal('leaderboard')" aria-label="Sıralama">
         <div class="discover-circle-icon circle-trophy">🏆</div>
@@ -623,6 +622,7 @@ window.renderProfileScreen = function() {
           </div>
         </div>`;
       })()}
+      ${(window.FAMILY && typeof window.FAMILY.renderActiveRelationshipSummaryHtml === 'function') ? window.FAMILY.renderActiveRelationshipSummaryHtml(me.id) : ''}
     </section>
 
     <div class="pill-tabs" style="margin-bottom:2px;">
@@ -711,7 +711,10 @@ window.renderProfileScreen = function() {
         <div style="display:flex;flex-direction:column;gap:8px;">
           ${(window.VEXONA_BADGES || []).map(b => {
             const earned = (me.badges || []).includes(b.label);
-            return `<div class="list-card"><div><div class="list-card-title">${window.esc(b.label)}</div><div class="list-card-sub">${window.esc(b.desc)}</div></div><span class="badge-pill ${earned ? 'emerald' : ''}">${earned ? 'Kazanıldı' : 'Kilitli'}</span></div>`;
+            const iconHtml = (b.customIcon && typeof window.renderFamilyBadgeSvg === 'function')
+              ? `<span style="flex-shrink:0;display:inline-flex;align-items:center;">${window.renderFamilyBadgeSvg(b.customIcon, 30)}</span>`
+              : '';
+            return `<div class="list-card" style="gap:10px;"><div class="list-card-left">${iconHtml}<div><div class="list-card-title">${window.esc(b.label)}</div><div class="list-card-sub">${window.esc(b.desc)}</div></div></div><span class="badge-pill ${earned ? 'emerald' : ''}">${earned ? 'Kazanıldı' : 'Kilitli'}</span></div>`;
           }).join('')}
         </div>
       ` :

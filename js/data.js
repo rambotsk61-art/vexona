@@ -90,7 +90,10 @@ window.VEXONA_BADGES = [
   { id: 'b_streak7', label: '⚡ 7 Gün Seri', desc: '7 gün üst üste giriş serisi' },
   { id: 'b_wheel', label: '🎡 Şanslı Oyuncu', desc: 'Günlük şans çarkını çevir' },
   { id: 'b_social', label: '💬 Sosyal Kelebek', desc: 'Gönderilere tepki veya anket oyu ver' },
-  { id: 'b_style', label: '🎨 Stil İkonu', desc: 'Avatarını atölyede özelleştir' }
+  { id: 'b_style', label: '🎨 Stil İkonu', desc: 'Avatarını atölyede özelleştir' },
+  { id: 'b_promised', label: 'Sözlü Rozeti', customIcon: 'promised', desc: 'Karşılıklı 4.000 Aura sonrası söz teklifinin kabulüyle kazanılır' },
+  { id: 'b_engaged', label: 'Nişanlı Rozeti', customIcon: 'engaged', desc: 'İki tarafın da nişan aşamasını onaylamasıyla kazanılır' },
+  { id: 'b_married', label: 'Evli Rozeti', customIcon: 'married', desc: 'Karşılıklı 5.000 Aura ve yüzük ile evlilik kabulüyle kazanılır' }
 ];
 
 window.VEXONA_PROFILE_TRACKS = [

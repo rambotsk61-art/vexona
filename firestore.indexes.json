@@ -1,0 +1,21 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "familyDivorceRequests",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "scheduledDivorceAtMs", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "familyRelationships",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "users", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

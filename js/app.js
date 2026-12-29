@@ -1192,6 +1192,9 @@ window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁'
       ? (Number(auraAmount) > 0 ? Number(auraAmount) : 20)
       : Math.max(10, Math.round((Number(cost) || 0) * (Number(qty) || 1)));
     window.addDmAuraBond(target.id, bondDelta);
+    if (window.FAMILY && typeof window.FAMILY.recordMutualAura === 'function') {
+      window.FAMILY.recordMutualAura(me.id, target.id, bondDelta);
+    }
   }
   if (!skipDm) {
     window.sendDmGiftNotification(target.id, { icon, name, qty, cost: cost * qty, text: dmText, kind });

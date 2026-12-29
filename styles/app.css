@@ -2506,6 +2506,35 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* AİLEM System Styles */
+.circle-family {
+  background: radial-gradient(circle at 30% 25%, rgba(251, 113, 133, 0.55), rgba(168, 85, 247, 0.35) 55%, rgba(15, 23, 42, 0.96) 100%) !important;
+  border: 1.5px solid rgba(251, 191, 36, 0.65) !important;
+  box-shadow: 0 0 18px rgba(251, 113, 133, 0.35), 0 0 12px rgba(251, 191, 36, 0.25) !important;
+}
+.fam-hero-card {
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1.5px solid rgba(251, 191, 36, 0.45);
+  background: linear-gradient(155deg, rgba(139, 92, 246, 0.24), rgba(244, 63, 94, 0.14), rgba(15, 23, 42, 0.95));
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+}
+.fam-stage-married {
+  border-color: rgba(251, 191, 36, 0.72);
+  background: linear-gradient(155deg, rgba(245, 158, 11, 0.24), rgba(244, 63, 94, 0.14), rgba(15, 23, 42, 0.95));
+}
+.fam-stage-engaged {
+  border-color: rgba(125, 211, 252, 0.72);
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.22), rgba(168, 85, 247, 0.18), rgba(15, 23, 42, 0.95));
+}
+.fam-stage-promised {
+  border-color: rgba(251, 113, 133, 0.72);
+  background: linear-gradient(155deg, rgba(244, 63, 94, 0.22), rgba(168, 85, 247, 0.18), rgba(15, 23, 42, 0.95));
+}
+
 
 /* Voice Room Effects, Music Bar & Locked Seats */
 .room-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }

@@ -894,6 +894,55 @@ window.renderActiveModal = function(modal) {
         </button>
       </div>
     `;
+  } else if (type === 'family_hub') {
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    const inner = typeof window.renderFamilyScreen === 'function' ? window.renderFamilyScreen() : '';
+    return `
+    <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Ailem">
+      <div class="lb-fs-body" style="padding:0;height:100%;overflow:hidden;">${inner}</div>
+    </div>`;
+  } else if (type === 'family_marry_select') {
+    const targetUid = String(payload || '');
+    const target = window.getUser(targetUid);
+    const me = window.getMe();
+    const rings = (window.FAMILY && typeof window.FAMILY.getAvailableMarriageRings === 'function')
+      ? window.FAMILY.getAvailableMarriageRings(me.id)
+      : [];
+    const safeTarget = window.SENTINEL ? window.SENTINEL.escAttr(targetUid) : window.esc(targetUid);
+    body = `
+      <div class="sheet-header">
+        <div class="sheet-title">💍 Evlilik Teklifi Yüzüğü Seç</div>
+        <button type="button" class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+      </div>
+      <div style="font-size:12px;color:#e2e8f0;"><b>${window.esc(target?.name || 'Kullanıcı')}</b> kişisine evlilik teklifi göndermek için envanterinden bir yüzük seç. Teklif kabul edilirse tek yüzükle iki profilde de ortak yüzük görünür.</div>
+      ${rings.length ? `
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto;">
+          ${rings.map(r => `
+            <button type="button" class="list-card" style="cursor:pointer;padding:10px 12px;border:1px solid rgba(251,191,36,0.45);" onclick="window.FAMILY.sendMarriageProposal('${safeTarget}','${window.SENTINEL.escAttr(r.id)}');window.closeModal();">
+              <div class="list-card-left"><span style="font-size:24px;">${window.esc(r.icon || '💍')}</span><div><div class="list-card-title" style="font-size:13px;">${window.esc(r.name)}</div><div class="list-card-sub" style="font-size:10.5px;">Kullanıma hazır</div></div></div>
+              <span class="badge-pill amber">Seç</span>
+            </button>`).join('')}
+        </div>
+      ` : `
+        <div class="list-card" style="flex-direction:column;gap:8px;padding:12px;">
+          <span style="font-size:12px;color:#fde68a;">Envanterinde uygun evlilik yüzüğü yok. Önce mağazadan bir yüzük satın almalısın.</span>
+          <button type="button" class="btn-gold" style="width:100%;" onclick="window.closeModal();window.FAMILY.setFamilyTab('rings');">Yüzük Mağazasına Git</button>
+        </div>`}
+    `;
+  } else if (type === 'family_divorce_confirm') {
+    const relId = String(payload || '');
+    const safeRelId = window.SENTINEL ? window.SENTINEL.escAttr(relId) : window.esc(relId);
+    return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="divorce-dialog-title">
+        <div class="exit-dialog-icon">⚠️</div>
+        <div id="divorce-dialog-title" class="exit-dialog-title">Boşanma teklifi göndermek istiyor musun?</div>
+        <div style="font-size:11.5px;color:#cbd5e1;text-align:center;line-height:1.45;">Eşin kabul ederse hemen, aksi halde <b>7 gün (168 saat)</b> sonunda otomatik boşanma gerçekleşir. Yüzüğün eşine kilitli <b>Boşanma Yüzüğü</b> olarak devredilir.</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
+          <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.FAMILY.requestDivorce('${safeRelId}');window.closeModal();">Gönder</button>
+          <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
+        </div>
+      </div>
+    </div>`;
   } else if (type === 'new_post') {
     body = typeof window.renderSocialEcosystemModal === 'function' ? window.renderSocialEcosystemModal('eco_new_post') : '';
   } else if (type === 'comments') {

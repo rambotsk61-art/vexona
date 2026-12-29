@@ -428,3 +428,264 @@ exports.getProfileFullPhotoUrl = onCall({ region: REGION, enforceAppCheck: true 
   });
   return { ok: true, signedUrl, expiresInSeconds: 60 };
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AİLEM SİSTEMİ — Relationships, Rings, Dual Approval, Divorce & 7-Day Scheduler
+// - ALL state mutations execute strictly inside Firestore transactions.
+// - Clients CANNOT directly write relationships, rings, badges, or divorces.
+// - Auto-divorce executes via Cloud Scheduler (`every 15 minutes`).
+// ═══════════════════════════════════════════════════════════════════════════
+
+const FAMILY_PROMISE_AURA = 4000;
+const FAMILY_MARRIAGE_AURA = 5000;
+const FAMILY_AUTO_DIVORCE_MS = 7 * 24 * 60 * 60 * 1000; // 168 hours
+
+function assertOtpCaller(request) {
+  const token = request.auth?.token;
+  if (!request.auth || !token || token.otp_verified !== true || (token.otp_expires_at || 0) <= Date.now() / 1000) {
+    throw new HttpsError('unauthenticated', 'OTP doğrulamalı oturum gerekli.');
+  }
+  return request.auth.uid;
+}
+
+function pairKey(a, b) {
+  return [String(a), String(b)].sort().join('__');
+}
+
+async function readMutualAuraServer(tx, uidA, uidB) {
+  const snap = await tx.get(db().collection('relationshipAuraStats').doc(pairKey(uidA, uidB)));
+  if (!snap.exists) return 0;
+  const d = snap.data() || {};
+  return (Number(d.aToB) || 0) + (Number(d.bToA) || 0);
+}
+
+async function completeDivorceTx(tx, reqRef, reqData, mode, nowMs) {
+  if (!reqData || reqData.status === 'completed') return { ok: false, reason: 'already_completed' };
+  const relRef = db().collection('familyRelationships').doc(reqData.relationshipId);
+  const relSnap = await tx.get(relRef);
+  if (!relSnap.exists || relSnap.data()?.status !== 'married') {
+    tx.update(reqRef, { status: 'completed', completedAtMs: nowMs, completionMode: mode });
+    return { ok: false, reason: 'not_married' };
+  }
+  const rel = relSnap.data();
+  const initiatorId = reqData.initiatorId;
+  const otherSpouseId = reqData.recipientId;
+
+  // Transfer initiator's ring to the other spouse as permanently locked "Boşanma Yüzüğü"
+  const ringQuery = await tx.get(
+    db().collection('userRings').where('relationshipId', '==', relRef.id)
+  );
+  ringQuery.forEach((docSnap) => {
+    const r = docSnap.data() || {};
+    if (r.ownerId === initiatorId && !r.isDivorceRing) {
+      tx.update(docSnap.ref, {
+        ownerId: otherSpouseId,
+        isDivorceRing: true,
+        locked: true,
+        status: 'divorce_locked',
+        displayLabel: 'Boşanma Yüzüğü',
+        transferredAtMs: nowMs,
+      });
+    } else if (r.ownerId === otherSpouseId && !r.isDivorceRing) {
+      tx.update(docSnap.ref, {
+        status: 'archived_divorced',
+        locked: true,
+      });
+    }
+  });
+
+  tx.update(relRef, { status: 'divorced', divorcedAtMs: nowMs, updatedAtMs: nowMs });
+  tx.update(reqRef, { status: 'completed', completedAtMs: nowMs, completionMode: mode });
+
+  const histRef = db().collection('relationshipHistory').doc(`rh_${nowMs}_${relRef.id}`);
+  tx.set(histRef, {
+    id: histRef.id,
+    relationshipId: relRef.id,
+    users: rel.users || [initiatorId, otherSpouseId].sort(),
+    marriedAtMs: rel.marriedAtMs || 0,
+    divorcedAtMs: nowMs,
+    initiatorId,
+    ringName: rel.ringName || '',
+    completionMode: mode,
+  });
+
+  const text = mode === 'auto_7d'
+    ? '7 günlük süre dolduğu için otomatik boşanma tamamlandı.'
+    : 'Boşanma teklifi kabul edildi ve evlilik sona erdi.';
+  for (const uid of [initiatorId, otherSpouseId]) {
+    const nRef = db().collection('familyNotifications').doc(`div_${reqRef.id}_${uid}`);
+    tx.set(nRef, {
+      id: nRef.id,
+      type: mode === 'auto_7d' ? 'divorce_auto' : 'divorce_accepted',
+      recipientId: uid,
+      senderId: 'system',
+      text,
+      createdAtMs: nowMs,
+      read: false,
+    });
+  }
+  return { ok: true, status: 'completed', completionMode: mode };
+}
+
+exports.sendFamilyProposal = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const uid = assertOtpCaller(request);
+  const type = String(request.data?.type || '');
+  const toUserId = String(request.data?.toUserId || '').trim();
+  const ringInstanceId = String(request.data?.ringInstanceId || '').trim();
+  if (!['promise', 'marriage'].includes(type) || !toUserId || toUserId === uid) {
+    throw new HttpsError('invalid-argument', 'Geçersiz teklif parametresi.');
+  }
+
+  return await db().runTransaction(async (tx) => {
+    const mutual = await readMutualAuraServer(tx, uid, toUserId);
+    const minAura = type === 'marriage' ? FAMILY_MARRIAGE_AURA : FAMILY_PROMISE_AURA;
+    if (mutual < minAura) {
+      throw new HttpsError('failed-precondition', `En az ${minAura} karşılıklı Aura gerekli.`);
+    }
+    const existingActive = await tx.get(
+      db().collection('familyRelationships').where('users', 'array-contains', uid).where('status', 'in', ['promised', 'engaged', 'married'])
+    );
+    if (type === 'promise' && !existingActive.empty) {
+      throw new HttpsError('failed-precondition', 'Zaten aktif bir ilişkin var.');
+    }
+    if (type === 'marriage' && existingActive.docs.some(d => d.data().status === 'married')) {
+      throw new HttpsError('failed-precondition', 'Zaten evlisin.');
+    }
+
+    let ringData = null;
+    if (type === 'marriage') {
+      if (!ringInstanceId) throw new HttpsError('failed-precondition', 'Evlilik yüzüğü seçilmeli.');
+      const ringRef = db().collection('userRings').doc(ringInstanceId);
+      const ringSnap = await tx.get(ringRef);
+      if (!ringSnap.exists || ringSnap.data().ownerId !== uid) {
+        throw new HttpsError('permission-denied', 'Yüzük sana ait değil.');
+      }
+      const rd = ringSnap.data();
+      if (rd.isDivorceRing || rd.locked || rd.status !== 'available') {
+        throw new HttpsError('failed-precondition', 'Bu yüzük kilitli veya kullanılamaz.');
+      }
+      tx.update(ringRef, { status: 'reserved' });
+      ringData = rd;
+    }
+
+    const nowMs = Date.now();
+    const propRef = db().collection('familyProposals').doc(`fp_${nowMs}_${uid.slice(0, 8)}`);
+    tx.set(propRef, {
+      id: propRef.id,
+      type,
+      fromUserId: uid,
+      toUserId,
+      mutualAuraAtProposal: mutual,
+      ringInstanceId: ringData ? ringInstanceId : '',
+      ringDefId: ringData ? ringData.ringDefId || '' : '',
+      ringName: ringData ? ringData.name || '' : '',
+      status: 'pending',
+      createdAtMs: nowMs,
+      respondedAtMs: 0,
+    });
+    return { ok: true, proposalId: propRef.id };
+  });
+});
+
+exports.requestFamilyDivorce = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const uid = assertOtpCaller(request);
+  const relationshipId = String(request.data?.relationshipId || '').trim();
+  if (!relationshipId) throw new HttpsError('invalid-argument', 'İlişki ID gerekli.');
+
+  return await db().runTransaction(async (tx) => {
+    const relSnap = await tx.get(db().collection('familyRelationships').doc(relationshipId));
+    if (!relSnap.exists) throw new HttpsError('not-found', 'Evlilik kaydı bulunamadı.');
+    const rel = relSnap.data();
+    if (rel.status !== 'married' || !(rel.users || []).includes(uid)) {
+      throw new HttpsError('permission-denied', 'Bu evlilik için boşanma talebi gönderilemez.');
+    }
+    const existing = await tx.get(
+      db().collection('familyDivorceRequests')
+        .where('relationshipId', '==', relationshipId)
+        .where('status', '==', 'pending')
+    );
+    if (!existing.empty) throw new HttpsError('already-exists', 'Zaten bekleyen boşanma talebi var.');
+    const recipientId = rel.users.find(id => id !== uid);
+    const nowMs = Date.now();
+    const reqRef = db().collection('familyDivorceRequests').doc(`fd_${nowMs}_${relationshipId}`);
+    tx.set(reqRef, {
+      id: reqRef.id,
+      relationshipId,
+      users: rel.users,
+      initiatorId: uid,
+      recipientId,
+      status: 'pending',
+      recipientDeclined: false,
+      createdAtMs: nowMs,
+      scheduledDivorceAtMs: nowMs + FAMILY_AUTO_DIVORCE_MS,
+      completedAtMs: 0,
+      completionMode: '',
+    });
+    return { ok: true, requestId: reqRef.id, scheduledDivorceAtMs: nowMs + FAMILY_AUTO_DIVORCE_MS };
+  });
+});
+
+exports.respondFamilyDivorce = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const uid = assertOtpCaller(request);
+  const requestId = String(request.data?.requestId || '').trim();
+  const accept = Boolean(request.data?.accept);
+  if (!requestId) throw new HttpsError('invalid-argument', 'Talep ID gerekli.');
+
+  return await db().runTransaction(async (tx) => {
+    const reqRef = db().collection('familyDivorceRequests').doc(requestId);
+    const reqSnap = await tx.get(reqRef);
+    if (!reqSnap.exists) throw new HttpsError('not-found', 'Boşanma talebi bulunamadı.');
+    const req = reqSnap.data();
+    if (req.status !== 'pending' || req.recipientId !== uid) {
+      throw new HttpsError('permission-denied', 'Bu talebi yanıtlama yetkin yok.');
+    }
+    if (accept) {
+      return await completeDivorceTx(tx, reqRef, req, 'accepted', Date.now());
+    }
+    // Rejecting MUST NOT stop or reset the 7-day countdown!
+    tx.update(reqRef, { recipientDeclined: true, declinedAtMs: Date.now() });
+    return { ok: true, status: 'pending', countdownContinues: true };
+  });
+});
+
+exports.updateVipHistoryVisibility = onCall({ region: REGION, enforceAppCheck: true }, async (request) => {
+  const uid = assertOtpCaller(request);
+  const kind = String(request.data?.kind || '');
+  const targetId = String(request.data?.targetId || '').trim();
+  const hidden = Boolean(request.data?.hidden);
+  if (!['history', 'ring'].includes(kind) || !targetId) {
+    throw new HttpsError('invalid-argument', 'Geçersiz görünürlük parametresi.');
+  }
+  const userSnap = await db().collection('users').doc(uid).get();
+  const u = userSnap.data() || {};
+  const isActiveVip = u.vip === true && Number(u.vipUntilMs || 0) > Date.now();
+  if (!isActiveVip) {
+    throw new HttpsError('permission-denied', 'Bu özellik yalnızca aktif VIP üyelere özeldir.');
+  }
+  const field = kind === 'ring' ? 'vipHiddenRingIds' : 'vipHiddenHistoryIds';
+  const op = hidden ? admin.firestore.FieldValue.arrayUnion(targetId) : admin.firestore.FieldValue.arrayRemove(targetId);
+  await db().collection('users').doc(uid).collection('private').doc('family_prefs').set({ [field]: op }, { merge: true });
+  return { ok: true, kind, targetId, hidden };
+});
+
+// Scheduled Cloud Function (Cloud Scheduler) — runs every 15 minutes
+exports.processScheduledDivorces = onSchedule(
+  { schedule: 'every 15 minutes', region: REGION, retryCount: 3 },
+  async () => {
+    const nowMs = Date.now();
+    const expiredSnap = await db().collection('familyDivorceRequests')
+      .where('status', '==', 'pending')
+      .where('scheduledDivorceAtMs', '<=', nowMs)
+      .limit(100)
+      .get();
+
+    for (const docSnap of expiredSnap.docs) {
+      await db().runTransaction(async (tx) => {
+        const fresh = await tx.get(docSnap.ref);
+        if (!fresh.exists || fresh.data()?.status !== 'pending') return;
+        await completeDivorceTx(tx, docSnap.ref, fresh.data(), 'auto_7d', nowMs);
+      });
+    }
+  }
+);
+
