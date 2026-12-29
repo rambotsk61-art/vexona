@@ -1005,6 +1005,69 @@ window.sendDmGiftNotification = function(targetId, { icon = '🎁', name = 'Hedi
   }
 };
 
+window.startDmAuraFabDrag = function(ev, btn) {
+  if (!ev || !btn) return;
+  const container = btn.closest('.dm-fullscreen');
+  if (!container) return;
+  ev.preventDefault();
+  const cRect = container.getBoundingClientRect();
+  const bRect = btn.getBoundingClientRect();
+  const startX = ev.clientX;
+  const startY = ev.clientY;
+  const origLeft = bRect.left - cRect.left;
+  const origTop = bRect.top - cRect.top;
+  let moved = false;
+  let latestLeft = origLeft;
+  let latestTop = origTop;
+  const pad = 6;
+  const minTop = 58;
+  const maxLeft = Math.max(pad, cRect.width - bRect.width - pad);
+  const maxTop = Math.max(minTop, cRect.height - bRect.height - 64);
+
+  const onMove = (me) => {
+    const dx = me.clientX - startX;
+    const dy = me.clientY - startY;
+    if (!moved && Math.hypot(dx, dy) >= 6) {
+      moved = true;
+      btn.classList.add('dragging');
+      btn.style.transform = 'none';
+      btn.style.bottom = 'auto';
+    }
+    if (!moved) return;
+    latestLeft = Math.max(pad, Math.min(maxLeft, origLeft + dx));
+    latestTop = Math.max(minTop, Math.min(maxTop, origTop + dy));
+    btn.style.left = `${latestLeft}px`;
+    btn.style.top = `${latestTop}px`;
+  };
+
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    btn.classList.remove('dragging');
+    if (moved) {
+      const xPct = (latestLeft / Math.max(1, cRect.width)) * 100;
+      const yPct = (latestTop / Math.max(1, cRect.height)) * 100;
+      if (window.state) {
+        window.state.dmAuraFabPos = {
+          xPct: Math.max(2, Math.min(92, Number(xPct.toFixed(2)))),
+          yPct: Math.max(10, Math.min(88, Number(yPct.toFixed(2)))),
+        };
+        if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+      }
+      return;
+    }
+    const peerUid = btn.getAttribute('data-peer-uid') || '';
+    if (peerUid && typeof window.openModal === 'function') {
+      window.openModal('dm_aura_panel', peerUid);
+    }
+  };
+
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerup', onUp, { passive: true });
+  window.addEventListener('pointercancel', onUp, { passive: true });
+};
+
 window.getLocalDayKey = function() {
   const d = new Date();
   const y = d.getFullYear();

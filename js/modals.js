@@ -624,15 +624,22 @@ window.renderActiveModal = function(modal) {
         ${typeof window.renderVoiceRecorderBar === 'function' ? window.renderVoiceRecorderBar('dm', u.id) : ''}
 
         <div class="dm-fs-composer">
-          <div style="position:relative;display:inline-flex;flex-shrink:0;">
-            <button type="button" class="dm-aura-fab${(typeof window.hasSentDailyAuraToday === 'function' && window.hasSentDailyAuraToday(u.id)) ? ' used' : ''}" onclick="window.openModal('dm_aura_panel','${window.SENTINEL ? window.SENTINEL.escAttr(u.id) : window.esc(u.id)}')" title="Aura (${typeof window.getDmAuraBondScore === 'function' ? window.getDmAuraBondScore(u.id) : 0}/1000)" aria-label="Aura">✨</button>
-            <button class="icon-btn" onclick="window.startVoiceRecording ? window.startVoiceRecording('dm','${u.id}') : window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Kaydet" aria-label="Sesli Mesaj Kaydet">🎙️</button>
-          </div>
+          <button class="icon-btn" onclick="window.startVoiceRecording ? window.startVoiceRecording('dm','${u.id}') : window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Kaydet" aria-label="Sesli Mesaj Kaydet">🎙️</button>
           <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
           <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
           <input id="dm-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
           <button class="icon-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendDirectMessage('${u.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
-        </div>`;
+        </div>
+        ${(() => {
+          const safeUid = window.SENTINEL ? window.SENTINEL.escAttr(u.id) : window.esc(u.id);
+          const pos = window.state && window.state.dmAuraFabPos;
+          const posStyle = (pos && Number.isFinite(pos.xPct) && Number.isFinite(pos.yPct))
+            ? `left:${Math.max(2, Math.min(92, pos.xPct))}%;top:${Math.max(10, Math.min(88, pos.yPct))}%;bottom:auto;transform:none;`
+            : '';
+          const usedCls = (typeof window.hasSentDailyAuraToday === 'function' && window.hasSentDailyAuraToday(u.id)) ? ' used' : '';
+          const score = typeof window.getDmAuraBondScore === 'function' ? window.getDmAuraBondScore(u.id) : 0;
+          return `<button type="button" id="dm-aura-fab" class="dm-aura-fab${usedCls}" style="${posStyle}" data-peer-uid="${safeUid}" onpointerdown="window.startDmAuraFabDrag && window.startDmAuraFabDrag(event, this)" title="Aura (${score}/1000) — sürükleyerek taşı" aria-label="Aura">✨</button>`;
+        })()}`;
       })()}
     </div>`;
   } else if (type === 'user_profile') {
