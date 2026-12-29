@@ -1040,21 +1040,27 @@ window.setRoomLockPassword = async function(id) {
     window.showToast('⚠️ Lütfen bir oda şifresi yaz.');
     return;
   }
-  if (window.SENTINEL && typeof window.SENTINEL.hashRoomSecret === 'function') {
-    const pwObj = await window.SENTINEL.hashRoomSecret(rawPw);
-    r.passwordHash = pwObj.hash;
-    r.passwordSalt = pwObj.salt;
-    r.password = '';
-  } else {
+  r.locked = true;
+  window.addLog(`${r.name}: şifre ile kilitlendi`);
+  window.openModal('room_settings', r.id);
+  window.showToast('🔒 Oda şifrelendi ve kilitlendi.');
+  try {
+    if (window.SENTINEL && typeof window.SENTINEL.hashRoomSecret === 'function') {
+      const pwObj = await window.SENTINEL.hashRoomSecret(rawPw);
+      r.passwordHash = pwObj.hash;
+      r.passwordSalt = pwObj.salt;
+      r.password = '';
+    } else {
+      r.password = rawPw;
+      r.passwordHash = '';
+      r.passwordSalt = '';
+    }
+  } catch (err) {
     r.password = rawPw;
     r.passwordHash = '';
     r.passwordSalt = '';
   }
-  r.locked = true;
-  window.addLog(`${r.name}: şifre ile kilitlendi`);
-  window.openModal('room_settings', r.id);
-  window.saveVexonaState();
-  window.showToast('🔒 Oda şifrelendi ve kilitlendi.');
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
 };
 
 window.toggleRoomMatch = id => { const r = window.state.rooms.find(x => x.id === id); if (r) { r.autoMatch = !r.autoMatch; window.renderOverlays(); window.saveVexonaState(); } };
