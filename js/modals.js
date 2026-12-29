@@ -1588,7 +1588,7 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title">🔒 Oda Şifresi Belirle</div><button class="icon-btn" aria-label="Kapat" onclick="window.openModal('room_settings','${room.id}')">${window.VEXONA_ICONS.close}</button></div>
       <p style="font-size:12.5px;color:var(--text-secondary);"><b>${window.esc(room.name)}</b> odasını kilitlemek için bir şifre belirle. Odaya girmek isteyenler bu şifreyi yazmak zorunda olacak.</p>
-      <div class="field"><label>Oda Şifresi</label><input id="rsp-input" type="password" placeholder="İstediğin şifreyi yaz..." onkeydown="if(event.key==='Enter')window.setRoomLockPassword('${room.id}')" /></div>
+      <div class="field"><label>Oda Şifresi</label><input id="rsp-input" type="text" autocomplete="off" placeholder="İstediğin şifreyi yaz..." onkeydown="if(event.key==='Enter')window.setRoomLockPassword('${room.id}')" /></div>
       <div class="grid-2" style="gap:8px;">
         <button class="btn-secondary" onclick="window.openModal('room_settings','${room.id}')">Vazgeç</button>
         <button class="btn-primary" onclick="window.setRoomLockPassword('${room.id}')">Şifrele</button>
