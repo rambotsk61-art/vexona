@@ -2309,6 +2309,105 @@
 .vn-dur { font-size: 10.5px; opacity: 0.85; font-variant-numeric: tabular-nums; }
 @keyframes vxWave { from { height: 5px; } to { height: 17px; } }
 
+/* Unified Real Voice Recorder Bar & Player */
+.voice-rec-bar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(15, 23, 42, 0.96);
+  border-top: 1px solid rgba(244, 63, 94, 0.4);
+  flex-shrink: 0;
+}
+.voice-rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+  animation: vxRecPulse 0.9s ease-in-out infinite alternate;
+  flex-shrink: 0;
+}
+.voice-rec-dot.uploading {
+  background: #fbbf24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.85);
+}
+@keyframes vxRecPulse { from { opacity: 0.45; transform: scale(0.85); } to { opacity: 1; transform: scale(1.1); } }
+.voice-rec-timer {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fecdd3;
+  font-variant-numeric: tabular-nums;
+  min-width: 36px;
+}
+.voice-rec-track {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+.voice-rec-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f43f5e, #fbbf24);
+  transition: width 0.2s linear;
+}
+.vp-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 176px;
+  max-width: 100%;
+}
+.vp-play-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.vp-wrap.playing .vp-play-btn {
+  background: rgba(16, 185, 129, 0.35);
+  border-color: rgba(52, 211, 153, 0.7);
+}
+.vp-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vp-seek {
+  width: 100%;
+  height: 4px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+  margin: 0;
+}
+.vp-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+.vp-err {
+  font-size: 9.5px;
+  color: #fda4af;
+  margin-top: 1px;
+}
+
+
 /* Voice Room Effects, Music Bar & Locked Seats */
 .room-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .room-fx-neon .room-fx-layer { background: radial-gradient(circle at 20% 25%, rgba(167,139,250,0.26), transparent 45%), radial-gradient(circle at 80% 70%, rgba(34,230,255,0.22), transparent 48%); animation: vxFxPulse 4s ease-in-out infinite alternate; }

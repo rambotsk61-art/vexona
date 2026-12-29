@@ -216,6 +216,9 @@ window.openModal = (type, payload = null) => {
   window.renderOverlays();
 };
 window.closeModal = () => {
+  if (window.ui.modal?.type === 'direct_chat' && typeof window.cleanupVoiceResources === 'function') {
+    window.cleanupVoiceResources();
+  }
   window.ui.dmEmojiOpen = false;
   window.ui.dmGiftOpen = false;
   if (window.ui.modal?.type === 'exit_confirm') {
@@ -777,6 +780,9 @@ window.leaveVoiceRoom = function(confirmed = false) {
       window.openModal('room_exit_confirm');
     }
     return;
+  }
+  if (typeof window.cleanupVoiceResources === 'function') {
+    window.cleanupVoiceResources();
   }
   window.closeAllModals();
   const leavingId = window.ui.activeRoomId;
@@ -1969,30 +1975,11 @@ window.sendVoiceNote = function(targetId) {
     window.showToast('⛔ Bu kullanıcıyla mesajlaşma engellendi.');
     return;
   }
-  let conv = window.state.conversations.find(c => c.userId === targetId);
-  if (!conv) { conv = { id: 'c_' + targetId, userId: targetId, unread: 0, request: false, messages: [] }; window.state.conversations.unshift(conv); }
-  const secs = 4 + Math.floor(Math.random() * 8);
-  const dur = '0:' + String(secs).padStart(2, '0');
-  conv.request = false;
-  conv.messages.push({ id: 'vn_' + Date.now(), from: 'me', type: 'voice', duration: dur, text: `Sesli mesaj (${dur})`, time: window.nowTime() });
-  window.vibrateTap(18);
-  window.renderOverlays();
-  window.saveVexonaState();
-  window.showToast(`🎙️ Sesli mesaj gönderildi (${dur} simülasyon)`);
-};
-window.toggleVoiceNote = function(msgId) {
-  window.ui.playingVoiceId = window.ui.playingVoiceId === msgId ? null : msgId;
-  window.vibrateTap(8);
-  window.renderOverlays();
-  if (window.ui.playingVoiceId) {
-    const active = window.ui.playingVoiceId;
-    setTimeout(() => {
-      if (window.ui.playingVoiceId === active) {
-        window.ui.playingVoiceId = null;
-        window.renderOverlays();
-      }
-    }, 3000);
+  if (typeof window.startVoiceRecording === 'function') {
+    window.startVoiceRecording('dm', targetId);
+    return;
   }
+  window.showToast('⚠️ Ses kayıt modülü yüklenemedi.');
 };
 window.reactDirectMessage = function(targetId, idx, emoji) {
   const conv = window.state.conversations.find(c => c.userId === targetId);

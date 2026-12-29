@@ -256,26 +256,48 @@ service cloud.firestore {
           && canAccessRoomData(get(/databases/$(database)/documents/rooms/$(roomId)).data);
         allow create: if isOtpVerified()
           && canAccessRoomData(get(/databases/$(database)/documents/rooms/$(roomId)).data)
-          && hasOnlyAllowedFields(['id', 'roomId', 'senderId', 'senderName', 'text', 'type', 'createdAtMs'])
+          && hasOnlyAllowedFields([
+            'id', 'roomId', 'senderId', 'senderName', 'text', 'type', 'createdAtMs',
+            'audioUrl', 'audioPath', 'duration', 'durationSec', 'mimeType', 'fileSize'
+          ])
           && request.resource.data.roomId == roomId
-          && request.resource.data.senderId == request.auth.uid;
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.type in ['text', 'voice', 'gift', 'system']
+          && (request.resource.data.type != 'voice' || (
+            request.resource.data.get('mimeType', '').matches('^audio/.*')
+            && request.resource.data.get('fileSize', 0) > 0
+            && request.resource.data.get('fileSize', 0) <= 2097152
+            && request.resource.data.get('durationSec', 0) > 0
+            && request.resource.data.get('durationSec', 0) <= 60
+          ));
         allow update: if false;
         allow delete: if isOwner(resource.data.senderId) || isModerator();
       }
     }
 
-    // 9. Direct Messages (STRICT 2-participant ACL + OTP-verified)
+    // 9. Direct Messages (STRICT 2-participant ACL + OTP-verified + audio-only voice metadata)
     match /dm_threads/{threadId}/messages/{messageId} {
       allow get, list: if isOtpVerified()
         && request.auth.uid in resource.data.participants;
       allow create: if isOtpVerified()
-        && hasOnlyAllowedFields(['id', 'threadId', 'participants', 'senderId', 'senderName', 'text', 'type', 'createdAtMs'])
+        && hasOnlyAllowedFields([
+          'id', 'threadId', 'participants', 'senderId', 'senderName', 'text', 'type', 'createdAtMs',
+          'audioUrl', 'audioPath', 'duration', 'durationSec', 'mimeType', 'fileSize'
+        ])
         && request.resource.data.threadId == threadId
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
         && request.resource.data.participants.size() == request.resource.data.participants.toSet().size()
         && request.auth.uid in request.resource.data.participants
-        && request.resource.data.senderId == request.auth.uid;
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.type in ['text', 'voice', 'gift']
+        && (request.resource.data.type != 'voice' || (
+          request.resource.data.get('mimeType', '').matches('^audio/.*')
+          && request.resource.data.get('fileSize', 0) > 0
+          && request.resource.data.get('fileSize', 0) <= 2097152
+          && request.resource.data.get('durationSec', 0) > 0
+          && request.resource.data.get('durationSec', 0) <= 60
+        ));
       allow update: if false;
       allow delete: if isOwner(resource.data.senderId);
     }

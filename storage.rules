@@ -42,11 +42,36 @@ service firebase.storage {
       allow read, write: if false;
     }
 
+    function isSafeVoiceAudio() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 2097152
+        && request.resource.contentType.matches('^audio/(webm|mp4|m4a|mpeg|ogg|aac)(;.*)?$');
+    }
+
     // C) Listing photos (OTP-verified read; SERVER WRITE-ONLY after listing payment!)
     match /listings/{userId}/{listingId}/{fileName} {
       allow get: if isOtpVerified();
       allow list: if false;
       allow write: if false;
+    }
+
+    // D) Voice messages — Rooms (audio-only, <= 2 MB, no video, no overwrite)
+    match /voice_messages/rooms/{roomId}/{fileName} {
+      allow get: if isOtpVerified();
+      allow list: if false;
+      allow create: if isOtpVerified() && isSafeVoiceAudio();
+      allow update, delete: if false;
+    }
+
+    // E) Voice messages — Direct Messages (STRICT 2-participant ACL, audio-only, <= 2 MB)
+    match /voice_messages/dm/{threadId}/{fileName} {
+      allow get: if isOtpVerified() && request.auth.uid in threadId.split('__');
+      allow list: if false;
+      allow create: if isOtpVerified()
+        && request.auth.uid in threadId.split('__')
+        && isSafeVoiceAudio();
+      allow update, delete: if false;
     }
 
     // Default deny ALL other paths (including any video paths, reports, dm_photos, etc.)

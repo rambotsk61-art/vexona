@@ -194,6 +194,9 @@ window.renderVoiceRoomOverlay = function(roomId) {
         ${room.messages.map(m => {
           if (m.type === 'system') return `<div class="chat-bubble system">${window.esc(m.text)}</div>`;
           if (m.type === 'gift') return `<div class="chat-bubble system">🎁 <b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
+          if (m.type === 'voice') {
+            return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author || 'Oyuncu')}</span>${typeof window.renderVoiceMessagePlayer === 'function' ? window.renderVoiceMessagePlayer(m) : window.esc(m.text || 'Sesli mesaj')}</div>`;
+          }
           return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author)}</span>${window.esc(m.text)}</div>`;
         }).join('')}
       </div>
@@ -204,6 +207,8 @@ window.renderVoiceRoomOverlay = function(roomId) {
         ${['🔥','🎉','👏','💜','⚡','🎧','😂','👑','🚀','💎'].map(em => `<button style="font-size:20px;padding:3px 6px;" onclick="window.sendRoomEmoji('${room.id}','${em}')">${em}</button>`).join('')}
       </div>
     ` : ''}
+
+    ${typeof window.renderVoiceRecorderBar === 'function' ? window.renderVoiceRecorderBar('room', room.id) : ''}
 
     <!-- Fixed Bottom Message & Voice Controls Bar -->
     <div class="room-controls-bar">
@@ -221,6 +226,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
       </button>
       ${mySeat ? `<button class="icon-btn" onclick="window.standUpSeat('${room.id}')" title="Koltuktan Kalk">⬇️</button>` : ''}
       <input id="room-chat-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
+      <button class="icon-btn" style="background:rgba(244,63,94,0.2);color:#fecdd3;" onclick="window.startVoiceRecording && window.startVoiceRecording('room','${room.id}')" title="Sesli Mesaj Kaydet" aria-label="Sesli Mesaj Kaydet">🎙️</button>
       <button class="icon-btn" style="background:rgba(167,139,250,0.22);color:#e9d5ff;" onclick="window.rollRoomDice('${room.id}')" title="Zar At" aria-label="Zar At">🎲</button>
       <button class="icon-btn" style="background:rgba(245,158,11,0.2);color:#fde68a;" onclick="window.openSendGiftModal('g_spark','${room.id}')" title="Hediye Gönder">${window.VEXONA_ICONS.gift}</button>
       <button class="icon-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendRoomMessage('${room.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
@@ -536,11 +542,9 @@ window.renderActiveModal = function(modal) {
           let content = '';
           let extraCls = '';
           if (m.type === 'voice') {
-            content = `<button class="voice-note-btn ${isPlaying ? 'playing' : ''}" onclick="window.toggleVoiceNote('${window.SENTINEL.escAttr(mid)}')">
-                <span class="vn-play">${isPlaying ? '⏸' : '▶'}</span>
-                <span class="vn-wave">${'<span></span>'.repeat(10)}</span>
-                <span class="vn-dur">${window.esc(m.duration || '0:06')}</span>
-              </button>`;
+            content = typeof window.renderVoiceMessagePlayer === 'function'
+              ? window.renderVoiceMessagePlayer(m)
+              : `<span style="font-size:12px;">🎙️ ${window.esc(m.text || 'Sesli mesaj')}</span>`;
           } else if (m.type === 'gift') {
             extraCls = ' gift';
             content = `<div class="dm-gift-bubble">
@@ -617,8 +621,10 @@ window.renderActiveModal = function(modal) {
           </div>
         ` : ''}
 
+        ${typeof window.renderVoiceRecorderBar === 'function' ? window.renderVoiceRecorderBar('dm', u.id) : ''}
+
         <div class="dm-fs-composer">
-          <button class="icon-btn" onclick="window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Gönder (Demo)">🎙️</button>
+          <button class="icon-btn" onclick="window.startVoiceRecording ? window.startVoiceRecording('dm','${u.id}') : window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Kaydet" aria-label="Sesli Mesaj Kaydet">🎙️</button>
           <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
           <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
           <input id="dm-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
