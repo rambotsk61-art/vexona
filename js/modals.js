@@ -16,7 +16,7 @@ window.renderOverlays = function() {
     : '';
   const sameRoom = Boolean(nextRoomId && nextRoomId === window.ui._lastRoomId);
   const sameModal = Boolean(nextModalKey && nextModalKey === window.ui._lastModalKey);
-  const prevHadSheet = Boolean(root.querySelector('.modal-sheet'));
+  const prevHadSheet = Boolean(root.querySelector('.modal-sheet, .lb-fullscreen'));
 
   const prevSheet = root.querySelector('.modal-sheet');
   const prevSheetScroll = (sameModal && prevSheet) ? prevSheet.scrollTop : 0;
@@ -480,7 +480,11 @@ window.renderActiveModal = function(modal) {
       })()}
     `;
   } else if (type === 'room_bg_store') {
-    body = typeof window.renderRoomBgStoreBody === 'function' ? window.renderRoomBgStoreBody(payload) : '';
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    const inner = typeof window.renderRoomBgStoreBody === 'function' ? window.renderRoomBgStoreBody(payload) : '';
+    return `<div id="room-bg-store-fs" class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Oda Tasarım Mağazası">
+      <div class="room-bg-store-fs-body">${inner}</div>
+    </div>`;
   } else if (type === 'send_gift') {
     const { giftId, roomId, targetUserId } = payload || {};
     const me = window.getMe();
