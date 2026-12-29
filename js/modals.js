@@ -213,7 +213,12 @@ window.renderVoiceRoomOverlay = function(roomId) {
     ` : ''}
 
     <!-- Fixed Bottom Message & Voice Controls Bar -->
-    <div id="room-controls-bar" class="room-controls-bar">
+    ${(() => {
+      const _roomDraft = (window.ui._roomChatDraftByRoom && window.ui._roomChatDraftByRoom[room.id]) || '';
+      const _safeDraft = window.SENTINEL ? window.SENTINEL.escAttr(_roomDraft) : window.esc(_roomDraft);
+      const _hasDraft = _roomDraft.trim().length > 0;
+      return `
+    <div id="room-controls-bar" class="room-controls-bar${_hasDraft ? ' typing-active' : ''}">
       <button class="icon-btn" style="background:${mySeat && mySeat.micOn ? 'rgba(16,185,129,0.22)' : 'rgba(244,63,94,0.2)'};color:${mySeat && mySeat.micOn ? '#6ee7b7' : '#fda4af'};" onclick="window.toggleMyMic('${room.id}')" title="Mikrofon">
         ${mySeat && mySeat.micOn ? window.VEXONA_ICONS.micOn : window.VEXONA_ICONS.micOff}
       </button>
@@ -227,11 +232,12 @@ window.renderVoiceRoomOverlay = function(roomId) {
         </svg>
       </button>
       ${mySeat ? `<button class="icon-btn room-ctrl-hide-on-type" onclick="window.standUpSeat('${room.id}')" title="Koltuktan Kalk">⬇️</button>` : ''}
-      <input id="room-chat-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onfocus="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" oninput="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" onblur="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(false)" onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
+      <input id="room-chat-input" class="room-chat-input" type="text" value="${_safeDraft}" placeholder="Mesaj yaz..." onfocus="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" oninput="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" onblur="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(false)" onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
       <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(167,139,250,0.22);color:#e9d5ff;" onclick="window.rollRoomDice('${room.id}')" title="Zar At" aria-label="Zar At">🎲</button>
       <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(245,158,11,0.2);color:#fde68a;" onclick="window.openSendGiftModal('g_spark','${room.id}')" title="Hediye Gönder">${window.VEXONA_ICONS.gift}</button>
       <button class="icon-btn room-send-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendRoomMessage('${room.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
-    </div>
+    </div>`;
+    })()}
   </div>`;
 };
 

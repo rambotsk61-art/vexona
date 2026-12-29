@@ -295,8 +295,30 @@ window.handleBackNavigation = function() {
     window.closeModal();
     return 'handled';
   }
-  // 4. If inside a voice room, leave cleanly back to the exact tab/category screen entered from
+  // 4. If inside a voice room:
+  //    - 1st Back while keyboard/input is focused -> dismiss keyboard, KEEP draft text
+  //    - 2nd Back while keyboard is closed and draft text exists -> clear draft text
+  //    - Back when empty & unfocused -> normal room exit confirmation
   if (window.ui.activeRoomId) {
+    const roomInput = document.getElementById('room-chat-input');
+    const draftMap = window.ui._roomChatDraftByRoom || {};
+    const currentDraft = roomInput ? roomInput.value : (draftMap[window.ui.activeRoomId] || '');
+    const isInputFocused = !!(roomInput && document.activeElement === roomInput);
+    if (isInputFocused) {
+      if (window.ui.activeRoomId) {
+        window.ui._roomChatDraftByRoom = draftMap;
+        window.ui._roomChatDraftByRoom[window.ui.activeRoomId] = roomInput.value;
+      }
+      roomInput.blur();
+      if (typeof window.syncRoomInputTypingState === 'function') window.syncRoomInputTypingState(false);
+      return 'handled';
+    }
+    if (currentDraft && currentDraft.length > 0) {
+      if (roomInput) roomInput.value = '';
+      if (window.ui._roomChatDraftByRoom) delete window.ui._roomChatDraftByRoom[window.ui.activeRoomId];
+      if (typeof window.syncRoomInputTypingState === 'function') window.syncRoomInputTypingState(false);
+      return 'handled';
+    }
     window.leaveVoiceRoom();
     return 'handled';
   }
@@ -913,6 +935,9 @@ window.sendRoomMessage = function(roomId) {
   if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendRoomMessageToFirestore === 'function') {
     window.LOBI_FIREBASE.sendRoomMessageToFirestore(roomId, msgObj);
   }
+  if (window.ui._roomChatDraftByRoom) {
+    delete window.ui._roomChatDraftByRoom[roomId];
+  }
   if (input) {
     input.value = '';
     input.blur();
@@ -925,6 +950,14 @@ window.sendRoomMessage = function(roomId) {
 window.syncRoomInputTypingState = function(isFocused) {
   const bar = document.getElementById('room-controls-bar');
   const input = document.getElementById('room-chat-input');
+  if (window.ui && window.ui.activeRoomId && input) {
+    window.ui._roomChatDraftByRoom = window.ui._roomChatDraftByRoom || {};
+    if (input.value.length > 0) {
+      window.ui._roomChatDraftByRoom[window.ui.activeRoomId] = input.value;
+    } else {
+      delete window.ui._roomChatDraftByRoom[window.ui.activeRoomId];
+    }
+  }
   if (!bar) return;
   const hasText = !!(input && input.value.trim().length > 0);
   bar.classList.toggle('typing-active', !!isFocused || hasText);
