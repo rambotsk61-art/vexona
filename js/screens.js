@@ -503,7 +503,7 @@ window.renderStoreScreen = function() {
         }).join('')}
         <p style="font-size:11px;color:var(--text-muted);text-align:center;">Fiyatlar ISO 4217 & bölgesel vergi kurallarına göre hesaplanır; ödeme ekranında toplam tutar ve geçerli yöntemler gösterilir.</p>
       </div>`;
-    })() : tab === 'gifts' ? (window.renderGiftWorldStore ? window.renderGiftWorldStore() : '') : tab === 'avatar' ? `
+    })() : tab === 'gifts' ? (window.AURA_STORE && typeof window.AURA_STORE.renderStoreHtml === 'function' ? window.AURA_STORE.renderStoreHtml(false) : (window.renderGiftWorldStore ? window.renderGiftWorldStore() : '')) : tab === 'avatar' ? `
       <div class="grid-2">
         ${window.VEXONA_STORE_ITEMS.map(it => {
           const owned = (me.inventory || []).includes(it.id);

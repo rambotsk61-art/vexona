@@ -485,6 +485,12 @@ window.renderActiveModal = function(modal) {
     return `<div id="room-bg-store-fs" class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Oda Tasarım Mağazası">
       <div class="room-bg-store-fs-body">${inner}</div>
     </div>`;
+  } else if (type === 'aura_gift_store') {
+    const noAnim = window.ui._renderNoAnimModal ? ' no-anim' : '';
+    const inner = (window.AURA_STORE && typeof window.AURA_STORE.renderStoreHtml === 'function')
+      ? window.AURA_STORE.renderStoreHtml(true)
+      : '';
+    return `<div id="aura-gift-store-fs" class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="AURA Hediye Mağazası">${inner}</div>`;
   } else if (type === 'send_gift') {
     const { giftId, roomId, targetUserId } = payload || {};
     const me = window.getMe();
@@ -519,6 +525,7 @@ window.renderActiveModal = function(modal) {
       </div>
       <div style="font-size:11px;color:#cbd5e1;text-align:center;">${selectedHint}</div>
       <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;">Bakiyen: <b style="color:#fde68a;">${me.orbs.toLocaleString('tr-TR')} Loby Gold</b></div>
+      <button type="button" class="btn-gold" style="width:100%;padding:9px;font-size:12px;" onclick="window.AURA_STORE&&window.AURA_STORE.openAuraStoreModal(document.getElementById('gift-target').value,'all')">AURA Özel Hediye Mağazası (82 Hediye) →</button>
     `;
   } else if (type === 'direct_chat') {
     const conv = window.state.conversations.find(c => c.userId === payload);
@@ -610,9 +617,10 @@ window.renderActiveModal = function(modal) {
         ${window.ui.dmGiftOpen ? `
           <div class="dm-fs-drawer">
             <div class="dm-fs-drawer-head">
-              <span>🎁 ${window.esc(u.name)} için Hediye Gönder</span>
+              <span>${window.esc(u.name)} için Hediye Gönder</span>
               <span style="color:#fde68a;font-size:11.5px;font-weight:700;">${window.VEXONA_ICONS.orb(12)} ${me.orbs.toLocaleString('tr-TR')}</span>
             </div>
+            <button type="button" class="btn-gold" style="width:100%;padding:6px;font-size:11px;margin-bottom:6px;" onclick="window.AURA_STORE&&window.AURA_STORE.openAuraStoreModal('${u.id}','all')">AURA Özel Hediye Mağazası (82 Hediye) →</button>
             <div id="dm-gift-grid" class="dm-fs-gift-grid">
               ${window.VEXONA_GIFTS.map(g => {
                 const ctxKey = `dm:${u.id}`;
