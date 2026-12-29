@@ -1033,7 +1033,6 @@ window.renderMktCreateModal = function() {
             Fotoğraf: <b>${quote.photoCount} adet</b> (${quote.photosMinor > 0 ? window.esc(quote.displayPhotos) : 'Ücretsiz'})<br/>
             Toplam: <b style="color:#fde68a;">${window.esc(quote.displayTotal)}</b>
           </div>
-          <div style="font-size:11px;color:#fca5a5;">⚠️ VIP üyeler de normal kullanıcılarla aynı ilan yayınlama ücretlerini öder (indirim yok).</div>
         </div>
         <div class="grid-2" style="gap:8px;">
           <button class="btn-secondary" style="padding:11px;" onclick="window.ui.mkt.draft.confirming=false;window.renderOverlays()">Vazgeç</button>
