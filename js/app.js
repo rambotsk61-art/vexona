@@ -1626,6 +1626,27 @@ window.rejectFollowRequest = function(reqId) {
   window.showToast(`❌ ${sender.name} takip isteği reddedildi.`);
 };
 
+window.deleteNotificationItem = function(kind, id) {
+  if (!id) return;
+  if (kind === 'notif') {
+    window.state.notifications = (window.state.notifications || []).filter(n => n && n.id !== id);
+  } else if (kind === 'tx') {
+    window.state.hiddenNotifTxIds = Array.isArray(window.state.hiddenNotifTxIds) ? window.state.hiddenNotifTxIds : [];
+    if (!window.state.hiddenNotifTxIds.includes(id)) window.state.hiddenNotifTxIds.push(id);
+    if (window.state.hiddenNotifTxIds.length > 200) window.state.hiddenNotifTxIds = window.state.hiddenNotifTxIds.slice(-200);
+  } else if (kind === 'audit') {
+    window.state.hiddenNotifAuditIds = Array.isArray(window.state.hiddenNotifAuditIds) ? window.state.hiddenNotifAuditIds : [];
+    if (!window.state.hiddenNotifAuditIds.includes(id)) window.state.hiddenNotifAuditIds.push(id);
+    if (window.state.hiddenNotifAuditIds.length > 200) window.state.hiddenNotifAuditIds = window.state.hiddenNotifAuditIds.slice(-200);
+  } else if (kind === 'invite') {
+    window.state.chatInvites = (window.state.chatInvites || []).filter(inv => inv && inv.id !== id);
+    window.state.notifications = (window.state.notifications || []).filter(n => !(n && n.inviteId === id));
+  }
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.renderApp();
+  window.renderOverlays();
+};
+
 window.toggleFollow = function(uid) {
   const bh = window.SENTINEL.recordBehavior('follow', 6, 15000);
   if (bh.suspicious) { window.showToast('🛡️ ' + bh.message); return; }

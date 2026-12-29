@@ -426,7 +426,21 @@ window.sendSocialChatInvite = function() {
 
   window.state.chatInvites = window.state.chatInvites || [];
   window.state.chatInvites.unshift(invite);
-  window.addTx?.(`${target.name} → ${game.name} Sohbet Daveti`, 0, 'invite');
+  window.state.notifications = Array.isArray(window.state.notifications) ? window.state.notifications : [];
+  window.state.notifications.unshift({
+    id: 'rn_' + invite.id,
+    type: 'room_invite',
+    inviteId: invite.id,
+    roomId: room.id,
+    senderId: me.id,
+    recipientId: target.id,
+    text: `🎙️ ${me.name} seni "${room.name}" odasına davet etti.`,
+    time: window.nowTime ? window.nowTime() : 'Şimdi',
+    read: false,
+  });
+  if (window.state.notifications.length > 80) {
+    window.state.notifications = window.state.notifications.slice(0, 80);
+  }
   window.saveState?.();
   window.closeModal();
   window.renderApp();

@@ -1469,19 +1469,33 @@ window.renderActiveModal = function(modal) {
     `;
   } else if (type === 'notifications') {
     if (typeof window.ensureFollowRequestState === 'function') window.ensureFollowRequestState();
+    const me = window.getMe();
     const followReqs = Array.isArray(window.state.followRequests) ? window.state.followRequests : [];
-    const socialNotifs = (window.state.notifications || []).filter(n =>
-      ['follow', 'following', 'follow_request', 'follow_request_sent', 'follow_accepted', 'profile_visit'].includes(n.type)
-    );
-    const socialToShow = socialNotifs.slice(0, 12);
-    const unreadTx = window.state.transactions.slice(0, 4);
-    const logs = window.state.auditLogs.slice(0, 4);
-    // Mark viewed social notifications as read
-    socialNotifs.forEach(n => { n.read = true; });
+    const pendingInvites = (window.state.chatInvites || []).filter(inv => inv && inv.toUserId === me.id && inv.status === 'pending');
+    const pendingInviteIds = new Set(pendingInvites.map(inv => inv.id));
+    const allNotifs = (window.state.notifications || []).filter(n => {
+      if (!n) return false;
+      if (n.recipientId && n.recipientId !== me.id) return false;
+      if (n.type === 'follow_request') return false; // shown in actionable followReqs above
+      if (n.type === 'room_invite' && n.inviteId && pendingInviteIds.has(n.inviteId)) return false; // shown in actionable pendingInvites above
+      return true;
+    });
+    const notifsToShow = allNotifs.slice(0, 20);
+    const hiddenTx = new Set(Array.isArray(window.state.hiddenNotifTxIds) ? window.state.hiddenNotifTxIds : []);
+    const earnedTx = (window.state.transactions || [])
+      .filter(tx => tx && Number(tx.amount) > 0 && !hiddenTx.has(tx.id))
+      .slice(0, 8);
+    const hiddenAudit = new Set(Array.isArray(window.state.hiddenNotifAuditIds) ? window.state.hiddenNotifAuditIds : []);
+    const logs = (window.state.auditLogs || [])
+      .filter(l => l && !hiddenAudit.has(l.id))
+      .slice(0, 6);
+    // Mark viewed notifications as read
+    allNotifs.forEach(n => { n.read = true; });
+    const delBtn = (kind, id) => `<button type="button" style="background:#ef4444;color:#fff;border:none;border-radius:8px;padding:5px 9px;font-size:10.5px;font-weight:800;cursor:pointer;flex-shrink:0;" onclick="event.stopPropagation();window.deleteNotificationItem('${kind}','${window.SENTINEL.escAttr(id)}')">Sil</button>`;
     body = `
       <div class="sheet-header"><div class="sheet-title">🔔 Bildirim Merkezi</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">👥 Takip & İstek Bildirimleri</div>
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">👥 Takip, İlişki & Oda Daveti Bildirimleri</div>
         <button type="button" class="btn-secondary" style="padding:4px 8px;font-size:10.5px;" onclick="window.closeModal();window.setTab('messages');window.setMessagesFilter('requests');">İstekler (${followReqs.length})</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:7px;">
@@ -1502,23 +1516,50 @@ window.renderActiveModal = function(modal) {
             </div>
           </div>`;
         }).join('')}
-        ${socialToShow.map(n => `
-          <div class="list-card" style="padding:9px 11px;cursor:pointer;" onclick="${n.senderId ? `window.openUserProfileModal('${window.SENTINEL.escAttr(n.senderId)}')` : ''}">
-            <div style="min-width:0;">
-              <div class="list-card-title" style="font-size:12px;">${window.esc(n.text || 'Sosyal bildirim')}</div>
+        ${pendingInvites.map(inv => {
+          const u = window.getUser(inv.fromUserId) || { id: inv.fromUserId, name: inv.fromName || 'Kullanıcı' };
+          return `
+          <div class="list-card" style="padding:9px 11px;gap:8px;">
+            <div class="list-card-left" style="flex:1;min-width:0;cursor:pointer;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')">
+              ${window.renderUserAvatar(u, 36, true)}
+              <div style="min-width:0;">
+                <div class="list-card-title" style="font-size:12px;">🎙️ ${window.esc(u.name || inv.fromName || 'Kullanıcı')}</div>
+                <div class="list-card-sub" style="font-size:10.5px;">${window.esc(inv.roomName || 'Oda')} odasına davet etti</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0;">
+              <button type="button" style="background:#10b981;color:#fff;border:none;border-radius:8px;padding:5px 8px;font-size:10.5px;font-weight:800;cursor:pointer;" onclick="window.respondChatInvite&&window.respondChatInvite('${window.SENTINEL.escAttr(inv.id)}','accept')">Katıl</button>
+              ${delBtn('invite', inv.id)}
+            </div>
+          </div>`;
+        }).join('')}
+        ${notifsToShow.map(n => {
+          const isFamily = typeof n.type === 'string' && n.type.startsWith('family_');
+          const clickAction = isFamily
+            ? `window.openModal('family_hub')`
+            : (n.type === 'room_invite' && n.roomId)
+              ? `window.joinVoiceRoom('${window.SENTINEL.escAttr(n.roomId)}')`
+              : (n.senderId ? `window.openUserProfileModal('${window.SENTINEL.escAttr(n.senderId)}')` : '');
+          const label = n.text || n.title || 'Bildirim';
+          return `
+          <div class="list-card" style="padding:9px 11px;gap:8px;align-items:center;cursor:${clickAction ? 'pointer' : 'default'};" ${clickAction ? `onclick="${clickAction}"` : ''}>
+            <div style="flex:1;min-width:0;">
+              <div class="list-card-title" style="font-size:12px;">${window.esc(label)}</div>
               <div class="list-card-sub" style="font-size:10.5px;">${window.esc(n.time || n.ts || '')}</div>
             </div>
-          </div>`).join('')}
-        ${(!followReqs.length && !socialToShow.length) ? `<div class="list-card" style="padding:9px 11px;"><span style="font-size:11.5px;color:var(--text-secondary);">Takip ettiğin, seni takip eden veya istek gönderen yeni bir bildirim yok.</span></div>` : ''}
+            ${delBtn('notif', n.id)}
+          </div>`;
+        }).join('')}
+        ${(!followReqs.length && !pendingInvites.length && !notifsToShow.length) ? `<div class="list-card" style="padding:9px 11px;"><span style="font-size:11.5px;color:var(--text-secondary);">Takip isteği, evlilik teklifi, oda daveti veya yeni bir bildirim yok.</span></div>` : ''}
       </div>
       <button class="btn-gold" style="width:100%;" onclick="window.openModal('quests')">🎯 Günlük Görevleri Aç</button>
-      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Cüzdan & Ödül Hareketleri</div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Kazanılan Loby Goldlar</div>
       <div style="display:flex;flex-direction:column;gap:7px;">
-        ${unreadTx.map(tx => `<div class="list-card" style="padding:9px 11px;"><div><div class="list-card-title" style="font-size:12px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div><span style="font-weight:700;color:${tx.amount>=0?'#6ee7b7':'#fda4af'};">${tx.amount>=0?'+':''}${tx.amount} Loby Gold</span></div>`).join('')}
+        ${earnedTx.length ? earnedTx.map(tx => `<div class="list-card" style="padding:9px 11px;gap:8px;align-items:center;"><div style="flex:1;min-width:0;"><div class="list-card-title" style="font-size:12px;">${window.esc(tx.title)}</div><div class="list-card-sub">${window.esc(tx.time)}</div></div><span style="font-weight:700;color:#6ee7b7;white-space:nowrap;font-size:11.5px;">+${tx.amount} Loby Gold</span>${delBtn('tx', tx.id)}</div>`).join('') : `<div class="list-card" style="padding:9px 11px;"><span style="font-size:11.5px;color:var(--text-secondary);">Henüz yeni kazanılan Loby Gold bildirimi yok.</span></div>`}
       </div>
       <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Topluluk & Sistem Bildirimleri</div>
       <div style="display:flex;flex-direction:column;gap:7px;">
-        ${logs.map(l => `<div class="list-card" style="padding:8px 11px;"><span style="font-size:11.5px;color:var(--text-secondary);">[${l.time}] ${window.esc(l.text)}</span></div>`).join('')}
+        ${logs.length ? logs.map(l => `<div class="list-card" style="padding:8px 11px;gap:8px;align-items:center;"><span style="flex:1;min-width:0;font-size:11.5px;color:var(--text-secondary);">[${l.time}] ${window.esc(l.text)}</span>${delBtn('audit', l.id)}</div>`).join('') : `<div class="list-card" style="padding:9px 11px;"><span style="font-size:11.5px;color:var(--text-secondary);">Sistem bildirimi yok.</span></div>`}
       </div>
     `;
   } else if (type === 'room_password') {
