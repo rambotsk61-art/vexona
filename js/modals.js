@@ -1590,7 +1590,7 @@ window.renderActiveModal = function(modal) {
           Büyük profil fotoğrafına normal kullanıcılar erişemez. Aktif VIP üyeler (<b>${window.esc(priceTxt)} / ay</b>):<br/>
           • Sınırsız büyük profil fotoğrafı görüntüleme<br/>
           • Sınırsız profil fotoğrafı değiştirme<br/>
-          • Özel VIP rozeti, tasarım ve hafif ışıldama efekti
+          • Özel VIP rozeti, tasarım ve ışıldama efekti
         </p>
         <div style="font-size:10.5px;color:#fca5a5;">Not: VIP üyelik ilan ve ilan fotoğrafı ücretlerinde indirim sağlamaz.</div>
         <button class="btn-gold" style="width:100%;padding:12px;" onclick="window.closeAllModals();window.state.activeTab='store';window.state.storeTab='vip';window.renderApp();">VIP Üyelik Sayfasına Git</button>
