@@ -161,6 +161,15 @@ window.SENTINEL = (function() {
     let risk = 0;
 
     if (!raw) return { allowed: false, risk: 0, severity: 'DÜŞÜK', reasons: ['Boş içerik'] };
+    if (/\u{1F1EE}[\u200B-\u200D\uFEFF\s]*\u{1F1F1}|:(?:flag_il|israel):/iu.test(raw)) {
+      logSecurityEvent('CONTENT_BLOCKED', 'ORTA', 'Yasaklı bayrak emojisi engellendi');
+      return {
+        allowed: false,
+        risk: 60,
+        severity: 'ORTA',
+        reasons: ['İsrail bayrağı emojisinin mesajlarda gönderilmesi yasaktır.']
+      };
+    }
     if (raw.length > 500) {
       reasons.push('İçerik uzunluk sınırı aşıldı (maks 500 karakter)');
       risk += 35;
