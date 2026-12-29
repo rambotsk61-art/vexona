@@ -44,13 +44,13 @@ window.renderOverlays = function() {
   }
   if (window.ui.giftAnim) {
     const ga = window.ui.giftAnim;
-    const fxClass = `fx-${String(ga.gift.id || 'g_spark').replace(/^g_/, '')}`;
+    const fxClass = `fx-${String(ga.gift.id || 'g_rose').replace(/^g_/, '')}`;
     html += `<div class="gift-stage-anim ${fxClass}">
       <div class="gift-ring"></div>
       <div class="gift-burst">
         <div class="gift-particles"><span>✨</span><span>⭐</span><span>💫</span><span>✦</span></div>
         <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:#f8fafc;text-align:center;"><b>${window.esc(ga.fromName)}</b> <span style="color:#fde68a;">→</span> <b>${window.esc(ga.toName)}</b></div>
-        <div class="gift-hero-icon">${ga.gift.icon}</div>
+        <div class="gift-hero-icon">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(ga.gift, 92) : ga.gift.icon}</div>
         <div style="font-family:var(--font-display);font-size:16px;font-weight:800;color:#fef3c7;">${window.esc(ga.gift.name)}!</div>
       </div>
     </div>`;
@@ -234,7 +234,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
       ${mySeat ? `<button class="icon-btn room-ctrl-hide-on-type" onclick="window.standUpSeat('${room.id}')" title="Koltuktan Kalk">⬇️</button>` : ''}
       <input id="room-chat-input" class="room-chat-input" type="text" value="${_safeDraft}" placeholder="Mesaj yaz..." onfocus="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" oninput="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" onblur="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(false)" onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
       <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(167,139,250,0.22);color:#e9d5ff;" onclick="window.rollRoomDice('${room.id}')" title="Zar At" aria-label="Zar At">🎲</button>
-      <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(245,158,11,0.2);color:#fde68a;" onclick="window.openSendGiftModal('g_spark','${room.id}')" title="Hediye Gönder">${window.VEXONA_ICONS.gift}</button>
+      <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(245,158,11,0.2);color:#fde68a;" onclick="window.openSendGiftModal('g_rose','${room.id}')" title="Hediye Gönder">${window.VEXONA_ICONS.gift}</button>
       <button class="icon-btn room-send-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendRoomMessage('${room.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
     </div>`;
     })()}
@@ -511,7 +511,7 @@ window.renderActiveModal = function(modal) {
           return `
           <button type="button" class="store-card gift-card-tier-${window.esc(g.cat || 'klasik')}${stateCls}" style="cursor:pointer;position:relative;${(!isFramed && !isConfirm && g.id === giftId) ? 'border-color:var(--accent-amber);' : ''}" onclick="window.handleGiftCardClick('${g.id}', document.getElementById('gift-target').value, '${roomId || ''}', false)">
             ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
-            <div style="font-size:28px;">${g.icon}</div>
+            <div style="font-size:28px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 42) : g.icon}</div>
             <div style="font-size:10px;font-weight:700;">${window.esc(g.name)}</div>
             <div class="store-price-tag">${window.VEXONA_ICONS.orb(11)} ${g.cost.toLocaleString('tr-TR')}</div>
           </button>`;
@@ -623,7 +623,7 @@ window.renderActiveModal = function(modal) {
                 return `
                 <button type="button" class="store-card${stateCls}" style="padding:8px 5px;cursor:pointer;position:relative;" onclick="window.handleGiftCardClick('${g.id}','${u.id}','', true)">
                   ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
-                  <div style="font-size:26px;line-height:1.1;">${g.icon}</div>
+                  <div style="font-size:26px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 38) : g.icon}</div>
                   <div style="font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${window.esc(g.name)}</div>
                   <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost}</div>
                 </button>`;
@@ -682,7 +682,7 @@ window.renderActiveModal = function(modal) {
         <div class="grid-3">
           <button class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" onclick="window.toggleFollow('${u.id}')">${typeof window.getFollowButtonLabel === 'function' ? window.getFollowButtonLabel(u.id) : (isFollowing ? 'Takipte' : 'Takip Et')}</button>
           <button class="btn-secondary" onclick="window.openDirectChat('${u.id}')">Mesaj</button>
-          <button class="btn-gold" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${u.id}')">Hediye</button>
+          <button class="btn-gold" onclick="window.openSendGiftModal('g_rose', window.ui.activeRoomId || '', '${u.id}')">Hediye</button>
         </div>
       ` : ''}
     `;
@@ -900,7 +900,7 @@ window.renderActiveModal = function(modal) {
             ${usedToday ? "✨ Bugün Auralandı (00:00'da yenilenir)" : `✨ Aurala (+${dailyAmt} Aura${auraMult > 1 ? ' • VIP 2x' : ''})`}
           </button>`;
         })()}
-        <button type="button" class="btn-primary" style="width:100%;padding:12px;font-weight:800;" onclick="window.openSendGiftModal('g_spark', '', '${safeUid}')">
+        <button type="button" class="btn-primary" style="width:100%;padding:12px;font-weight:800;" onclick="window.openSendGiftModal('g_rose', '', '${safeUid}')">
           🎁 Hediye Gönder
         </button>
       </div>
@@ -1475,7 +1475,7 @@ window.renderActiveModal = function(modal) {
       </div>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.closeModal();window.openUserProfileModal('${u.id}')">👤 Profil</button>
-        <button class="btn-gold" onclick="window.closeModal();window.openSendGiftModal('g_spark','${room.id}','${u.id}')">🎁 Hediye</button>
+        <button class="btn-gold" onclick="window.closeModal();window.openSendGiftModal('g_rose','${room.id}','${u.id}')">🎁 Hediye</button>
         <button class="btn-secondary" onclick="window.modMuteSeat('${room.id}',${seatIdx});window.closeModal()">${seat.muted ? '🔊 Sesi Aç' : '🔇 Sustur'}</button>
         <button class="btn-secondary" onclick="window.modToggleRole('${room.id}','${u.id}');window.closeModal()">${isMod ? 'Mod Al' : '🛡️ Mod Yap'}</button>
       </div>

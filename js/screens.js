@@ -141,7 +141,7 @@ window.renderDiscoverScreen = function() {
               ${sender ? window.renderUserAvatar(sender, 36, true) : `<div style="width:36px;height:36px;border-radius:50%;background:rgba(167,139,250,0.2);display:flex;align-items:center;justify-content:center;">🎁</div>`}
               <div style="min-width:0;">
                 <div class="list-card-title" style="font-size:12.5px;">${window.esc(senderName)}${sender ? window.renderGenderBadge(sender) : ''}</div>
-                <div class="list-card-sub" style="font-size:11px;">${gh.icon || '🎁'} ${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${timeLbl ? ` • ${window.esc(timeLbl)}` : ''}</div>
+                <div class="list-card-sub" style="font-size:11px;display:flex;align-items:center;gap:4px;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(gh, 18) : (gh.icon || '🎁')} <span>${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${timeLbl ? ` • ${window.esc(timeLbl)}` : ''}</span></div>
               </div>
             </div>
             <span class="badge-pill amber" style="font-size:10.5px;white-space:nowrap;">${cost.toLocaleString('tr-TR')} Loby Gold</span>
@@ -713,7 +713,7 @@ window.renderProfileScreen = function() {
             const g = (window.VEXONA_GIFTS || []).find(x => x.id === gid)
               || (window.LOBI_GIFTS_CATALOG || []).find(x => x.id === gid)
               || { icon: '🎁', name: gid };
-            return `<div class="store-card" style="padding:10px;"><div style="font-size:28px;">${g.icon}</div><div style="font-size:11px;font-weight:700;">${window.esc(g.name)}</div><span class="badge-pill amber">x${count}</span></div>`;
+            return `<div class="store-card" style="padding:10px;"><div style="font-size:28px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 40) : g.icon}</div><div style="font-size:11px;font-weight:700;">${window.esc(g.name)}</div><span class="badge-pill amber">x${count}</span></div>`;
           }).join('')}
         </div>
         <div style="margin-top:6px;">
@@ -726,7 +726,7 @@ window.renderProfileScreen = function() {
               const costVal = gh.totalCost ?? gh.cost ?? 0;
               return `
               <div class="list-card" style="padding:8px 11px;">
-                <div class="list-card-left"><span style="font-size:18px;">${gh.icon || (isAura ? '✨' : '🎁')}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(senderName)} → Sen</div><div class="list-card-sub">${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${(gh.time || gh.ts) ? ` • ${window.esc(gh.time || gh.ts)}` : ''}</div></div></div>
+                <div class="list-card-left"><span style="font-size:18px;display:inline-flex;align-items:center;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(gh, 24) : (gh.icon || (isAura ? '✨' : '🎁'))}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(senderName)} → Sen</div><div class="list-card-sub">${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${(gh.time || gh.ts) ? ` • ${window.esc(gh.time || gh.ts)}` : ''}</div></div></div>
                 ${isAura
                   ? `<span class="badge-pill amber" style="font-size:10.5px;">✨ Aura</span>`
                   : `<span style="font-size:11.5px;font-weight:700;color:#fde68a;">${costVal.toLocaleString('tr-TR')} Loby Gold</span>`}
@@ -885,7 +885,7 @@ window.renderOtherUserProfileScreen = function(uid) {
           <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
             <button type="button" class="${isFollowing ? 'btn-secondary' : 'btn-primary'}" style="padding:5px 10px;font-size:10.5px;" onclick="window.toggleFollow('${window.SENTINEL.escAttr(u.id)}');">${typeof window.getFollowButtonLabel === 'function' ? window.getFollowButtonLabel(u.id) : (isFollowing ? 'Takipte' : 'Takip Et')}</button>
             <button type="button" class="btn-secondary" style="padding:5px 10px;font-size:10.5px;" onclick="window.openDirectChat('${window.SENTINEL.escAttr(u.id)}')">Mesaj</button>
-            <button type="button" class="btn-gold" style="padding:5px 10px;font-size:10.5px;" onclick="window.openSendGiftModal('g_spark', window.ui.activeRoomId || '', '${window.SENTINEL.escAttr(u.id)}')">Hediye</button>
+            <button type="button" class="btn-gold" style="padding:5px 10px;font-size:10.5px;" onclick="window.openSendGiftModal('g_rose', window.ui.activeRoomId || '', '${window.SENTINEL.escAttr(u.id)}')">Hediye</button>
           </div>` : ''}
         </div>
         <div class="avatar-showcase">
@@ -946,7 +946,7 @@ window.renderOtherUserProfileScreen = function(uid) {
           const g = (window.VEXONA_GIFTS || []).find(x => x.id === gid)
             || (window.LOBI_GIFTS_CATALOG || []).find(x => x.id === gid)
             || { icon: '🎁', name: gid };
-          return `<div class="store-card" style="padding:10px;"><div style="font-size:28px;">${g.icon}</div><div style="font-size:11px;font-weight:700;">${window.esc(g.name)}</div><span class="badge-pill amber">x${count}</span></div>`;
+          return `<div class="store-card" style="padding:10px;"><div style="font-size:28px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 40) : g.icon}</div><div style="font-size:11px;font-weight:700;">${window.esc(g.name)}</div><span class="badge-pill amber">x${count}</span></div>`;
         }).join('') : ''}
       </div>
       <div style="margin-top:6px;">
@@ -959,7 +959,7 @@ window.renderOtherUserProfileScreen = function(uid) {
             const costVal = gh.totalCost ?? gh.cost ?? 0;
             return `
             <div class="list-card" style="padding:8px 11px;">
-              <div class="list-card-left"><span style="font-size:18px;">${gh.icon || (isAura ? '✨' : '🎁')}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(senderName)} → ${window.esc(u.name)}</div><div class="list-card-sub">${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${(gh.time || gh.ts) ? ` • ${window.esc(gh.time || gh.ts)}` : ''}</div></div></div>
+              <div class="list-card-left"><span style="font-size:18px;display:inline-flex;align-items:center;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(gh, 24) : (gh.icon || (isAura ? '✨' : '🎁'))}</span><div><div class="list-card-title" style="font-size:12px;">${window.esc(senderName)} → ${window.esc(u.name)}</div><div class="list-card-sub">${window.esc(gh.name || 'Hediye')}${(gh.qty || 1) > 1 ? ` ×${gh.qty}` : ''}${(gh.time || gh.ts) ? ` • ${window.esc(gh.time || gh.ts)}` : ''}</div></div></div>
               ${isAura
                 ? `<span class="badge-pill amber" style="font-size:10.5px;">✨ Aura</span>`
                 : `<span style="font-size:11.5px;font-weight:700;color:#fde68a;">${costVal.toLocaleString('tr-TR')} Loby Gold</span>`}

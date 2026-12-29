@@ -1337,7 +1337,7 @@ window.sendDailyDmAura = function(peerUid) {
   }
 };
 
-window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁', name = 'Hediye', qty = 1, cost = 0, auraAmount = 0, dmText = '', skipHistory = false, skipDm = false, skipBond = false } = {}) {
+window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁', img = '', name = 'Hediye', qty = 1, cost = 0, auraAmount = 0, dmText = '', skipHistory = false, skipDm = false, skipBond = false } = {}) {
   const me = window.getMe();
   const target = window.getUser(targetId);
   if (!me || !target) return;
@@ -1353,6 +1353,7 @@ window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁'
       kind,
       name,
       icon,
+      img: img || '',
       qty,
       cost,
       totalCost: cost * qty,
@@ -1421,6 +1422,7 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
     targetId: target.id,
     kind: 'gift',
     icon: gift.icon,
+    img: gift.img || '',
     name: gift.name,
     qty: 1,
     cost: gift.cost,

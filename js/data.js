@@ -28,40 +28,63 @@ window.VEXONA_GIFT_CATS = [
   { id: 'efsanevi', name: 'Efsanevi', icon: '🪐' }
 ];
 
+window.renderGiftIcon = function(gift, size = 36) {
+  if (!gift) return '🎁';
+  const sz = Math.max(16, Math.min(120, Number(size) || 36));
+  const safeAlt = typeof window.esc === 'function' ? window.esc(gift.name || 'Hediye') : String(gift.name || 'Hediye').replace(/[<>"'&]/g, '');
+  if (gift.img && /^assets\/gifts\/[a-z0-9_]+\.webp$/.test(gift.img)) {
+    return `<img src="${gift.img}" alt="${safeAlt}" class="gift-sprite-img" style="width:${sz}px;height:${sz}px;object-fit:contain;display:inline-block;vertical-align:middle;" loading="eager" />`;
+  }
+  return gift.icon || '🎁';
+};
+
 window.VEXONA_GIFTS = [
-  /* Klasik & Hızlı (10 - 120 Loby Gold) */
-  { id: 'g_rose', cat: 'klasik', tier: 'Klasik', name: 'Neon Gül', icon: '🌹', cost: 10, popularity: 25, protection: 6, desc: 'Zarif neon gül gönderir' },
-  { id: 'g_coffee', cat: 'klasik', tier: 'Klasik', name: 'Gece Kahvesi', icon: '☕', cost: 20, popularity: 50, protection: 12, desc: 'Sohbete sıcak bir mola' },
-  { id: 'g_heart', cat: 'klasik', tier: 'Klasik', name: 'Kalp Yağmuru', icon: '💖', cost: 35, popularity: 85, protection: 20, desc: 'Ekrana pembe kalpler yayar' },
-  { id: 'g_spark', cat: 'klasik', tier: 'Klasik', name: 'Neon Kıvılcım', icon: '✨', cost: 50, popularity: 120, protection: 30, desc: 'Odaya mavi-mor ışık saçar' },
-  { id: 'g_star', cat: 'klasik', tier: 'Klasik', name: 'Parlak Yıldız', icon: '⭐', cost: 80, popularity: 200, protection: 50, desc: 'Altın yıldız parıltısı' },
-  { id: 'g_applause', cat: 'klasik', tier: 'Klasik', name: 'Altın Alkış', icon: '👏', cost: 120, popularity: 300, protection: 75, desc: 'Güçlü destek alkışı' },
+  /* Klasik (10 - 120 Loby Gold) */
+  { id: 'g_rose', cat: 'klasik', tier: 'Klasik', name: 'Kırmızı Gül', icon: '🌹', img: 'assets/gifts/rose.webp', cost: 10, popularity: 25, protection: 6, desc: 'Zarif kırmızı gül gönderir' },
+  { id: 'g_clover', cat: 'klasik', tier: 'Klasik', name: 'Şans Yoncası', icon: '🍀', img: 'assets/gifts/clover.webp', cost: 15, popularity: 38, protection: 10, desc: 'Şans getiren dört yapraklı yonca' },
+  { id: 'g_paw', cat: 'klasik', tier: 'Klasik', name: 'Tatlı Pati', icon: '🐾', img: 'assets/gifts/paw.webp', cost: 20, popularity: 50, protection: 12, desc: 'Sevimli mor pati izi' },
+  { id: 'g_drink', cat: 'klasik', tier: 'Klasik', name: 'Soğuk İçecek', icon: '🥤', img: 'assets/gifts/drink.webp', cost: 25, popularity: 62, protection: 15, desc: 'Sohbete ferah bir mola' },
+  { id: 'g_popcorn', cat: 'klasik', tier: 'Klasik', name: 'Patlamış Mısır', icon: '🍿', img: 'assets/gifts/popcorn.webp', cost: 30, popularity: 75, protection: 18, desc: 'Keyifli sohbet atıştırmalığı' },
+  { id: 'g_broken_heart', cat: 'klasik', tier: 'Klasik', name: 'Kırık Kalp', icon: '💔', img: 'assets/gifts/broken_heart.webp', cost: 35, popularity: 85, protection: 20, desc: 'Duygusal kırık kalp gönderir' },
+  { id: 'g_crystal_heart', cat: 'klasik', tier: 'Klasik', name: 'Kristal Kalp', icon: '💖', img: 'assets/gifts/crystal_heart.webp', cost: 50, popularity: 120, protection: 30, desc: 'Parlak pembe kristal kalp' },
+  { id: 'g_star', cat: 'klasik', tier: 'Klasik', name: 'Altın Yıldız', icon: '⭐', img: 'assets/gifts/star.webp', cost: 80, popularity: 200, protection: 50, desc: 'Parlak altın yıldız enerjisi' },
+  { id: 'g_love_letter', cat: 'klasik', tier: 'Klasik', name: 'Aşk Mektubu', icon: '💌', img: 'assets/gifts/love_letter.webp', cost: 100, popularity: 250, protection: 62, desc: 'Kanatlı romantik mektup' },
+  { id: 'g_moon_star', cat: 'klasik', tier: 'Klasik', name: 'Ay & Yıldız', icon: '🌙', img: 'assets/gifts/moon_star.webp', cost: 120, popularity: 300, protection: 75, desc: 'Gece parlayan altın hilal' },
 
-  /* Eğlence & Parti (150 - 350 Loby Gold) */
-  { id: 'g_comet', cat: 'eglence', tier: 'Eğlence', name: 'Yıldız Kuyruğu', icon: '☄️', cost: 150, popularity: 380, protection: 90, desc: 'Kayan yıldız efekti başlatır' },
-  { id: 'g_balloon', cat: 'eglence', tier: 'Eğlence', name: 'Parti Balonu', icon: '🎈', cost: 180, popularity: 450, protection: 110, desc: 'Renkli balon kutlaması' },
-  { id: 'g_headphones', cat: 'eglence', tier: 'Eğlence', name: 'Lo-Fi Kulaklık', icon: '🎧', cost: 220, popularity: 560, protection: 140, desc: 'Ritim & müzik enerjisi' },
-  { id: 'g_aurora', cat: 'eglence', tier: 'Eğlence', name: 'Kutup Işıkları', icon: '🌌', cost: 250, popularity: 620, protection: 180, desc: 'Sezonluk aurora dalgası' },
-  { id: 'g_cake', cat: 'eglence', tier: 'Eğlence', name: 'Kutlama Pastası', icon: '🎂', cost: 300, popularity: 780, protection: 210, desc: 'Özel gün kutlama pastası' },
-  { id: 'g_fireworks', cat: 'eglence', tier: 'Eğlence', name: 'Havai Fişek', icon: '🎆', cost: 350, popularity: 920, protection: 250, desc: 'Geceyi aydınlatan patlama' },
+  /* Eğlence (140 - 380 Loby Gold) */
+  { id: 'g_clapper', cat: 'eglence', tier: 'Eğlence', name: 'Klaket', icon: '🎬', img: 'assets/gifts/clapper.webp', cost: 140, popularity: 350, protection: 85, desc: 'Sahne senin, ışıklar açık!' },
+  { id: 'g_megaphone', cat: 'eglence', tier: 'Eğlence', name: 'Megafon', icon: '📣', img: 'assets/gifts/megaphone.webp', cost: 160, popularity: 400, protection: 95, desc: 'Sesini tüm odaya duyur' },
+  { id: 'g_headphones', cat: 'eglence', tier: 'Eğlence', name: 'Neon Kulaklık', icon: '🎧', img: 'assets/gifts/headphones.webp', cost: 180, popularity: 450, protection: 110, desc: 'Ritim & müzik enerjisi' },
+  { id: 'g_panda', cat: 'eglence', tier: 'Eğlence', name: 'Kalpli Panda', icon: '🐼', img: 'assets/gifts/panda.webp', cost: 200, popularity: 520, protection: 130, desc: 'Sevimli mor kalpli panda' },
+  { id: 'g_cute_cat', cat: 'eglence', tier: 'Eğlence', name: 'Tatlı Kedi', icon: '🐱', img: 'assets/gifts/cute_cat.webp', cost: 220, popularity: 560, protection: 140, desc: 'Kalp tutan şirin kedi' },
+  { id: 'g_penguin', cat: 'eglence', tier: 'Eğlence', name: 'Yıldızlı Penguen', icon: '🐧', img: 'assets/gifts/penguin.webp', cost: 250, popularity: 620, protection: 160, desc: 'Altın yıldız tutan penguen' },
+  { id: 'g_gift_box', cat: 'eglence', tier: 'Eğlence', name: 'Sürpriz Kutu', icon: '🎁', img: 'assets/gifts/gift_box.webp', cost: 280, popularity: 700, protection: 185, desc: 'Işıltılı mor hediye kutusu' },
+  { id: 'g_cake', cat: 'eglence', tier: 'Eğlence', name: 'Kutlama Pastası', icon: '🎂', img: 'assets/gifts/cake.webp', cost: 300, popularity: 780, protection: 210, desc: 'Özel gün kutlama pastası' },
+  { id: 'g_champagne', cat: 'eglence', tier: 'Eğlence', name: 'Kutlama Kadehi', icon: '🥂', img: 'assets/gifts/champagne.webp', cost: 350, popularity: 920, protection: 250, desc: 'Şerefe! Kutlama zamanı' },
+  { id: 'g_bouquet', cat: 'eglence', tier: 'Eğlence', name: 'Gül Buketi', icon: '💐', img: 'assets/gifts/bouquet.webp', cost: 380, popularity: 980, protection: 265, desc: 'Kırmızı güllerden zarif buket' },
 
-  /* Oyun & Rekabet (200 - 700 Loby Gold) */
-  { id: 'g_gamepad', cat: 'oyun', tier: 'Oyun', name: 'Pro Kontrolcü', icon: '🎮', cost: 200, popularity: 520, protection: 130, desc: 'Oyuncu ruhuna selam' },
-  { id: 'g_shield', cat: 'oyun', tier: 'Oyun', name: 'Aether Kalkanı', icon: '🛡️', cost: 280, popularity: 640, protection: 420, desc: 'Ekstra koruma puanı bonusu' },
-  { id: 'g_sword', cat: 'oyun', tier: 'Oyun', name: 'Kristal Kılıç', icon: '⚔️', cost: 450, popularity: 1200, protection: 320, desc: 'Turnuva savaşçı hediyesi' },
-  { id: 'g_trophy', cat: 'oyun', tier: 'Oyun', name: 'Şampiyon Kupası', icon: '🏆', cost: 700, popularity: 2050, protection: 540, desc: 'Birincilik zafer kupası' },
+  /* Oyun (200 - 700 Loby Gold) */
+  { id: 'g_gamepad', cat: 'oyun', tier: 'Oyun', name: 'Pro Kontrolcü', icon: '🎮', img: 'assets/gifts/gamepad.webp', cost: 200, popularity: 520, protection: 130, desc: 'Oyuncu ruhuna selam' },
+  { id: 'g_lightning', cat: 'oyun', tier: 'Oyun', name: 'Altın Şimşek', icon: '⚡', img: 'assets/gifts/lightning.webp', cost: 260, popularity: 640, protection: 180, desc: 'Yüksek enerji yıldırım gücü' },
+  { id: 'g_shield', cat: 'oyun', tier: 'Oyun', name: 'Yıldız Kalkanı', icon: '🛡️', img: 'assets/gifts/shield.webp', cost: 320, popularity: 720, protection: 420, desc: 'Ekstra koruma puanı bonusu' },
+  { id: 'g_fire', cat: 'oyun', tier: 'Oyun', name: 'Ateş Alevi', icon: '🔥', img: 'assets/gifts/fire.webp', cost: 400, popularity: 1100, protection: 300, desc: 'Ortamı ısıtan güçlü alev' },
+  { id: 'g_cool_cat', cat: 'oyun', tier: 'Oyun', name: 'Havalı Kedi', icon: '😎', img: 'assets/gifts/cool_cat.webp', cost: 500, popularity: 1350, protection: 360, desc: 'Gözlüklü patron kedi' },
+  { id: 'g_hourglass', cat: 'oyun', tier: 'Oyun', name: 'Zaman Kum Saati', icon: '⏳', img: 'assets/gifts/hourglass.webp', cost: 600, popularity: 1680, protection: 450, desc: 'Değerli altın kum saati' },
+  { id: 'g_coin_bag', cat: 'oyun', tier: 'Oyun', name: 'Altın Kesesi', icon: '💰', img: 'assets/gifts/coin_bag.webp', cost: 700, popularity: 2050, protection: 540, desc: 'Büyük ödül altın kesesi' },
 
-  /* Lüks & VIP (400 - 1200 Loby Gold) */
-  { id: 'g_phoenix', cat: 'luks', tier: 'Lüks', name: 'Aether Anka', icon: '🔥', cost: 400, popularity: 1100, protection: 300, desc: 'Altın alev patlaması' },
-  { id: 'g_ring', cat: 'luks', tier: 'Lüks', name: 'Elmas Yüzük', icon: '💍', cost: 550, popularity: 1580, protection: 410, desc: 'Özel kristal parıltısı' },
-  { id: 'g_crown', cat: 'luks', tier: 'Lüks', name: 'Kristal Taç', icon: '👑', cost: 800, popularity: 2400, protection: 650, desc: 'Kraliyet kutlama animasyonu' },
-  { id: 'g_sportscar', cat: 'luks', tier: 'Lüks', name: 'Neon Süper Araba', icon: '🏎️', cost: 1200, popularity: 3800, protection: 1050, desc: 'Turbo hız şovu efekti' },
+  /* Lüks (800 - 1500 Loby Gold) */
+  { id: 'g_mic', cat: 'luks', tier: 'Lüks', name: 'Taçlı Mikrofon', icon: '🎤', img: 'assets/gifts/mic.webp', cost: 800, popularity: 2300, protection: 600, desc: 'Sahnelerin yıldız mikrofonu' },
+  { id: 'g_winged_heart', cat: 'luks', tier: 'Lüks', name: 'Kanatlı Kalp', icon: '💘', img: 'assets/gifts/winged_heart.webp', cost: 900, popularity: 2600, protection: 700, desc: 'Uçan parlak aşk kalbi' },
+  { id: 'g_lock_heart', cat: 'luks', tier: 'Lüks', name: 'Kilitli Kalp', icon: '🔐', img: 'assets/gifts/lock_heart.webp', cost: 1000, popularity: 3000, protection: 800, desc: 'Taçlı kilitli aşk kalbi' },
+  { id: 'g_wand', cat: 'luks', tier: 'Lüks', name: 'Sihirli Asa', icon: '🪄', img: 'assets/gifts/wand.webp', cost: 1100, popularity: 3400, protection: 900, desc: 'Işıltılı dilek asası' },
+  { id: 'g_tiara', cat: 'luks', tier: 'Lüks', name: 'Prenses Tacı', icon: '👸', img: 'assets/gifts/tiara.webp', cost: 1200, popularity: 3800, protection: 1050, desc: 'Zarif mücevherli tiara' },
+  { id: 'g_crown', cat: 'luks', tier: 'Lüks', name: 'Kraliyet Tacı', icon: '👑', img: 'assets/gifts/crown.webp', cost: 1500, popularity: 4800, protection: 1400, desc: 'Altın kraliyet kutlama tacı' },
 
-  /* Efsanevi (1500 - 5000 Loby Gold) */
-  { id: 'g_galaxy', cat: 'efsanevi', tier: 'Efsanevi', name: 'Lobiyogo Galaksisi', icon: '🪐', cost: 1500, popularity: 5000, protection: 1500, desc: 'Efsanevi galaksi geçişi' },
-  { id: 'g_yacht', cat: 'efsanevi', tier: 'Efsanevi', name: 'Yıldız Yatı', icon: '🛥️', cost: 2200, popularity: 7400, protection: 2200, desc: 'VIP okyanus kutlaması' },
-  { id: 'g_rocket', cat: 'efsanevi', tier: 'Efsanevi', name: 'Kuantum Roket', icon: '🚀', cost: 3500, popularity: 12000, protection: 3600, desc: 'Uzaya fırlatma efekti' },
-  { id: 'g_castle', cat: 'efsanevi', tier: 'Efsanevi', name: 'Astral Şato', icon: '🏰', cost: 5000, popularity: 18000, protection: 5500, desc: 'En nadir kraliyet şatosu' }
+  /* Efsanevi (1800 - 5000 Loby Gold) */
+  { id: 'g_potion', cat: 'efsanevi', tier: 'Efsanevi', name: 'Yıldız İksiri', icon: '🧪', img: 'assets/gifts/potion.webp', cost: 1800, popularity: 5800, protection: 1750, desc: 'Büyülü galaksi yıldız iksiri' },
+  { id: 'g_unicorn', cat: 'efsanevi', tier: 'Efsanevi', name: 'Tek Boynuzlu At', icon: '🦄', img: 'assets/gifts/unicorn.webp', cost: 2500, popularity: 8200, protection: 2500, desc: 'Nadir gökkuşağı unicorn' },
+  { id: 'g_diamond', cat: 'efsanevi', tier: 'Efsanevi', name: 'Mor Elmas', icon: '💎', img: 'assets/gifts/diamond.webp', cost: 3500, popularity: 12000, protection: 3600, desc: 'Saf parıltılı efsane elmas' },
+  { id: 'g_rocket', cat: 'efsanevi', tier: 'Efsanevi', name: 'Kuantum Roket', icon: '🚀', img: 'assets/gifts/rocket.webp', cost: 5000, popularity: 18000, protection: 5500, desc: 'Uzaya fırlatma efekti' }
 ];
 
 window.VEXONA_STORE_ITEMS = [
@@ -175,7 +198,7 @@ window.VEXONA_INITIAL_STATE = {
       },
       inventory: ['it_acc_headset', 'it_aura_neon', 'it_hat_cap'],
       badges: ['🏆 Kurucu Üye', '🎙️ Ses Yıldızı', '⚡ 7 Gün Seri'],
-      giftCollection: { g_spark: 18, g_comet: 9, g_aurora: 4, g_phoenix: 2 },
+      giftCollection: { g_rose: 18, g_crystal_heart: 9, g_star: 4, g_crown: 2 },
       followingIds: ['u_zeynep', 'u_emir']
     },
     {
