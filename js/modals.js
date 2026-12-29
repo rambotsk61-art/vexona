@@ -770,26 +770,61 @@ window.renderActiveModal = function(modal) {
       if (m) return Number(m[1].replace(/[.,]/g, '')) || 0;
       return 0;
     };
+    const bySender = new Map();
+    auraEvents.forEach(gh => {
+      const sender = gh.senderId ? window.getUser(gh.senderId) : null;
+      const senderName = sender?.name || gh.from || 'Kullanıcı';
+      const key = sender?.id || gh.senderId || senderName;
+      const amt = parseAuraAmount(gh);
+      const prev = bySender.get(key) || { key, sender, senderName, total: 0 };
+      prev.total += amt;
+      bySender.set(key, prev);
+    });
+    const ranked = Array.from(bySender.values()).sort((a, b) => b.total - a.total);
+    const top3 = ranked.slice(0, 3);
+    const rest = ranked.slice(3);
+    const podiumStyles = [
+      { medal: '🥇', color: '#fde047', border: 'rgba(251,191,36,0.78)', bg: 'linear-gradient(180deg, rgba(245,158,11,0.24), rgba(15,23,42,0.92))', shadow: '0 0 18px rgba(245,158,11,0.34)' },
+      { medal: '🥈', color: '#e2e8f0', border: 'rgba(203,213,225,0.72)', bg: 'linear-gradient(180deg, rgba(148,163,184,0.22), rgba(15,23,42,0.92))', shadow: '0 0 14px rgba(203,213,225,0.24)' },
+      { medal: '🥉', color: '#fdba74', border: 'rgba(217,119,6,0.72)', bg: 'linear-gradient(180deg, rgba(180,83,9,0.24), rgba(15,23,42,0.92))', shadow: '0 0 14px rgba(217,119,6,0.24)' },
+    ];
     body = `
       <div class="sheet-header">
-        <div class="sheet-title" style="color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.5);">✨ Aura</div>
+        <div class="sheet-title" style="color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.5);">✨ Aura Sıralaması</div>
         <button type="button" class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;">
-        ${auraEvents.length ? auraEvents.map(gh => {
-          const sender = gh.senderId ? window.getUser(gh.senderId) : null;
-          const senderName = sender?.name || gh.from || 'Kullanıcı';
-          const amt = parseAuraAmount(gh);
-          return `
-          <div class="list-card" style="padding:10px 12px;gap:8px;border:1px solid rgba(251,191,36,0.38);background:rgba(245,158,11,0.08);">
-            <div class="list-card-left" style="flex:1;min-width:0;cursor:pointer;" onclick="${sender ? `window.openUserProfileModal('${window.SENTINEL.escAttr(sender.id)}')` : ''}">
-              ${sender ? window.renderUserAvatar(sender, 38, true) : `<span style="font-size:20px;">✨</span>`}
-              <div class="list-card-title" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(senderName)}</div>
-            </div>
-            <span style="font-size:13.5px;font-weight:800;color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.65);white-space:nowrap;flex-shrink:0;">✨ ${amt > 0 ? amt.toLocaleString('tr-TR') : ''}</span>
-          </div>`;
-        }).join('') : `<div class="list-card" style="padding:14px;justify-content:center;"><span style="font-size:12px;color:var(--text-secondary);">Henüz sana Aura gönderen olmadı.</span></div>`}
-      </div>
+      ${ranked.length ? `
+        <div style="display:grid;grid-template-columns:repeat(${top3.length}, minmax(0, 1fr));gap:8px;">
+          ${top3.map((entry, idx) => {
+            const st = podiumStyles[idx];
+            const clickAttr = entry.sender ? `onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(entry.sender.id)}')"` : '';
+            return `
+            <div ${clickAttr} style="cursor:${entry.sender ? 'pointer' : 'default'};display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px;border-radius:16px;border:1.5px solid ${st.border};background:${st.bg};box-shadow:${st.shadow};min-width:0;text-align:center;">
+              <div style="font-size:18px;line-height:1;">${st.medal}</div>
+              ${entry.sender ? window.renderUserAvatar(entry.sender, 42, true) : `<span style="font-size:24px;">✨</span>`}
+              <div style="font-size:11.5px;font-weight:800;color:${st.color};width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(entry.senderName)}</div>
+              <div style="font-size:12px;font-weight:800;color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.6);white-space:nowrap;">✨ ${entry.total.toLocaleString('tr-TR')}</div>
+            </div>`;
+          }).join('')}
+        </div>
+        ${rest.length ? `
+          <div style="display:flex;flex-direction:column;gap:7px;max-height:42vh;overflow-y:auto;">
+            ${rest.map((entry, idx) => {
+              const rank = idx + 4;
+              const clickAttr = entry.sender ? `onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(entry.sender.id)}')"` : '';
+              return `
+              <div class="list-card" style="padding:10px 12px;gap:8px;border:1px solid rgba(251,191,36,0.32);background:rgba(245,158,11,0.07);">
+                <div class="list-card-left" style="flex:1;min-width:0;cursor:${entry.sender ? 'pointer' : 'default'};" ${clickAttr}>
+                  <span style="font-size:12px;font-weight:800;color:#fde68a;min-width:24px;">#${rank}</span>
+                  ${entry.sender ? window.renderUserAvatar(entry.sender, 36, true) : `<span style="font-size:18px;">✨</span>`}
+                  <div class="list-card-title" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(entry.senderName)}</div>
+                </div>
+                <span style="font-size:13px;font-weight:800;color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.6);white-space:nowrap;flex-shrink:0;">✨ ${entry.total.toLocaleString('tr-TR')}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        ` : ''}
+      ` : `<div class="list-card" style="padding:14px;justify-content:center;"><span style="font-size:12px;color:var(--text-secondary);">Henüz sana Aura gönderen olmadı.</span></div>`}
     `;
   } else if (type === 'dm_aura_panel') {
     const me = window.getMe();
