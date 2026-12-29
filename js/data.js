@@ -8,7 +8,7 @@ window.VEXONA_CATEGORIES = [
   { id: 'brawl_5v5', name: '5vs5 Arena', sub: 'Takım Savaşı & Eğlence', emoji: '💥', img: 'assets/cat_brawl_5v5.jpg', activeRooms: 58, layout: '', color: '#3b82f6', empty: false },
   { id: 'okey', name: 'Okey', sub: 'Masa Kur, Çay & Sohbet', emoji: '🀄', img: 'assets/cat_okey.jpg', activeRooms: 84, layout: '', color: '#f59e0b', empty: false },
   { id: 'fan_club', name: 'Fan Club', sub: 'Fan Grupları & Fan Odaları', emoji: '💜', img: 'assets/cat_fan_club.jpg', activeRooms: 0, layout: '', color: '#a855f7', empty: false },
-  { id: 'kitap_kurdu', name: 'Kitap Kurdu', sub: 'Kitap, Kurgu & Sohbet', emoji: '📚', img: 'assets/cat_kitap_kurdu.jpg', activeRooms: 0, layout: '', color: '#f59e0b', empty: false }
+  { id: 'kitap_kurdu', name: 'Kitap ve Kitaplar', sub: 'Kurgusal Karakterler & Unutulmaz Hikayeler', emoji: '📚', img: 'assets/cat_kitap_kurdu.jpg', activeRooms: 0, layout: '', color: '#f59e0b', empty: false }
 ];
 
 window.VEXONA_ORB_PACKS = [
