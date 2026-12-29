@@ -1005,13 +1005,96 @@ window.sendDmGiftNotification = function(targetId, { icon = '🎁', name = 'Hedi
   }
 };
 
-window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁', name = 'Hediye', qty = 1, cost = 0, dmText = '', skipHistory = false, skipDm = false } = {}) {
+window.getLocalDayKey = function() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+window.ensureDmAuraBondState = function() {
+  if (!window.state) return;
+  if (!window.state.dmAuraBonds || typeof window.state.dmAuraBonds !== 'object') {
+    window.state.dmAuraBonds = {};
+  }
+  if (!window.state.dmDailyAuraLog || typeof window.state.dmDailyAuraLog !== 'object') {
+    window.state.dmDailyAuraLog = {};
+  }
+};
+
+window.getDmAuraBondScore = function(peerUid) {
+  window.ensureDmAuraBondState();
+  return Math.max(0, Math.round(Number(window.state.dmAuraBonds[peerUid]) || 0));
+};
+
+window.hasSentDailyAuraToday = function(peerUid) {
+  window.ensureDmAuraBondState();
+  return window.state.dmDailyAuraLog[peerUid] === window.getLocalDayKey();
+};
+
+window.addDmAuraBond = function(peerUid, delta) {
+  window.ensureDmAuraBondState();
+  const amt = Math.max(0, Math.round(Number(delta) || 0));
+  if (!peerUid || amt <= 0) return 0;
+  const prev = window.getDmAuraBondScore(peerUid);
+  const next = prev + amt;
+  window.state.dmAuraBonds[peerUid] = next;
+  if (prev < 1000 && next >= 1000) {
+    if (typeof window.ensureSocialPrivacyState === 'function') window.ensureSocialPrivacyState();
+    window.state.closeFriends = Array.isArray(window.state.closeFriends) ? window.state.closeFriends : [];
+    if (!window.state.closeFriends.includes(peerUid)) {
+      window.state.closeFriends.push(peerUid);
+    }
+  }
+  return next;
+};
+
+window.sendDailyDmAura = function(peerUid) {
+  window.ensureDmAuraBondState();
+  const me = window.getMe();
+  const target = window.getUser(peerUid);
+  if (!me || !target || target.id === me.id) return;
+  if (typeof window.isDmBlockedBetween === 'function' && window.isDmBlockedBetween(peerUid)) {
+    window.showToast('⛔ Engellenen kullanıcıya Aura gönderilemez.');
+    return;
+  }
+  if (window.hasSentDailyAuraToday(peerUid)) {
+    window.showToast('✨ Bugünkü +20 Aura hakkını kullandın. 00:00\'da yenilenir.');
+    return;
+  }
+  window.state.dmDailyAuraLog[peerUid] = window.getLocalDayKey();
+  target.protection = (target.protection || 0) + 20;
+  window.recordSocialGiftEvent({
+    targetId: target.id,
+    kind: 'aura',
+    icon: '✨',
+    name: '+20 Aura',
+    auraAmount: 20,
+    qty: 1,
+    cost: 0,
+    skipDm: true,
+    skipBond: true,
+  });
+  const nextScore = window.addDmAuraBond(peerUid, 20);
+  if (typeof window.vibrateTap === 'function') window.vibrateTap(16);
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.renderApp();
+  window.renderOverlays();
+  if (nextScore >= 1000 && nextScore - 20 < 1000) {
+    window.showToast(`💚 Tebrikler! ${target.name} ile yakın arkadaş oldunuz (1000/1000)!`);
+  } else {
+    window.showToast(`✨ ${target.name} kişisine +20 Aura gönderildi!`);
+  }
+};
+
+window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁', name = 'Hediye', qty = 1, cost = 0, auraAmount = 0, dmText = '', skipHistory = false, skipDm = false, skipBond = false } = {}) {
   const me = window.getMe();
   const target = window.getUser(targetId);
   if (!me || !target) return;
   if (!skipHistory) {
     window.state.giftHistory = Array.isArray(window.state.giftHistory) ? window.state.giftHistory : [];
-    window.state.giftHistory.unshift({
+    const entry = {
       id: 'gh_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
       senderId: me.id,
       recipientId: target.id,
@@ -1026,7 +1109,15 @@ window.recordSocialGiftEvent = function({ targetId, kind = 'gift', icon = '🎁'
       totalCost: cost * qty,
       ts: window.nowTime(),
       time: 'Şimdi ' + window.nowTime()
-    });
+    };
+    if (Number(auraAmount) > 0) entry.auraAmount = Number(auraAmount);
+    window.state.giftHistory.unshift(entry);
+  }
+  if (!skipBond && target.id !== me.id) {
+    const bondDelta = kind === 'aura'
+      ? (Number(auraAmount) > 0 ? Number(auraAmount) : 20)
+      : Math.max(10, Math.round((Number(cost) || 0) * (Number(qty) || 1)));
+    window.addDmAuraBond(target.id, bondDelta);
   }
   if (!skipDm) {
     window.sendDmGiftNotification(target.id, { icon, name, qty, cost: cost * qty, text: dmText, kind });

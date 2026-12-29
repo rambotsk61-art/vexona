@@ -2407,6 +2407,98 @@
   margin-top: 1px;
 }
 
+/* DM Floating Gold Aura Button & Half-Screen Bond Sheet */
+.dm-aura-fab {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #fef08a;
+  background: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b 70%, #b45309 100%);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.78), 0 4px 10px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  z-index: 6;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.dm-aura-fab:active { transform: translateX(-50%) scale(0.92); }
+.dm-aura-fab.used {
+  opacity: 0.72;
+  filter: saturate(0.75);
+}
+.aura-bond-pair {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 6px 6px;
+}
+.aura-bond-user {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 82px;
+  flex-shrink: 0;
+}
+.aura-bond-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fef3c7;
+  max-width: 82px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.aura-bond-curve {
+  flex: 1;
+  max-width: 120px;
+  min-width: 56px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.aura-thermo-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 2px;
+}
+.aura-thermo-track {
+  position: relative;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(251, 191, 36, 0.52);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.aura-thermo-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #b45309 0%, #f59e0b 45%, #fde047 100%);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.7);
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.aura-thermo-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
 
 /* Voice Room Effects, Music Bar & Locked Seats */
 .room-fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }

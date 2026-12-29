@@ -624,7 +624,10 @@ window.renderActiveModal = function(modal) {
         ${typeof window.renderVoiceRecorderBar === 'function' ? window.renderVoiceRecorderBar('dm', u.id) : ''}
 
         <div class="dm-fs-composer">
-          <button class="icon-btn" onclick="window.startVoiceRecording ? window.startVoiceRecording('dm','${u.id}') : window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Kaydet" aria-label="Sesli Mesaj Kaydet">🎙️</button>
+          <div style="position:relative;display:inline-flex;flex-shrink:0;">
+            <button type="button" class="dm-aura-fab${(typeof window.hasSentDailyAuraToday === 'function' && window.hasSentDailyAuraToday(u.id)) ? ' used' : ''}" onclick="window.openModal('dm_aura_panel','${window.SENTINEL ? window.SENTINEL.escAttr(u.id) : window.esc(u.id)}')" title="Aura (${typeof window.getDmAuraBondScore === 'function' ? window.getDmAuraBondScore(u.id) : 0}/1000)" aria-label="Aura">✨</button>
+            <button class="icon-btn" onclick="window.startVoiceRecording ? window.startVoiceRecording('dm','${u.id}') : window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Kaydet" aria-label="Sesli Mesaj Kaydet">🎙️</button>
+          </div>
           <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
           <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
           <input id="dm-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
@@ -786,6 +789,58 @@ window.renderActiveModal = function(modal) {
             <span style="font-size:13.5px;font-weight:800;color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.65);white-space:nowrap;flex-shrink:0;">✨ ${amt > 0 ? amt.toLocaleString('tr-TR') : ''}</span>
           </div>`;
         }).join('') : `<div class="list-card" style="padding:14px;justify-content:center;"><span style="font-size:12px;color:var(--text-secondary);">Henüz sana Aura gönderen olmadı.</span></div>`}
+      </div>
+    `;
+  } else if (type === 'dm_aura_panel') {
+    const me = window.getMe();
+    const u = window.getUser(payload);
+    if (!u) return '';
+    const safeUid = window.SENTINEL ? window.SENTINEL.escAttr(u.id) : window.esc(u.id);
+    const rawScore = typeof window.getDmAuraBondScore === 'function' ? window.getDmAuraBondScore(u.id) : 0;
+    const clampedScore = Math.min(1000, rawScore);
+    const pct = Math.min(100, Math.round((clampedScore / 1000) * 100));
+    const usedToday = typeof window.hasSentDailyAuraToday === 'function' ? window.hasSentDailyAuraToday(u.id) : false;
+    const isClose = rawScore >= 1000;
+    body = `
+      <div class="sheet-header">
+        <div class="sheet-title" style="color:#fbbf24;text-shadow:0 0 10px rgba(245,158,11,0.55);">✨ Aura</div>
+        <button type="button" class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
+      </div>
+      <div class="aura-bond-pair">
+        <div class="aura-bond-user">
+          ${window.renderUserAvatar(me, 56, true)}
+          <div class="aura-bond-name">${window.esc(me.name || 'Sen')}</div>
+        </div>
+        <div class="aura-bond-curve" aria-hidden="true">
+          <svg viewBox="0 0 100 32" width="100%" height="32" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 2 16 Q 26 2, 50 16 T 98 16" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round" style="filter:drop-shadow(0 0 6px rgba(251,191,36,0.85));" />
+          </svg>
+        </div>
+        <div class="aura-bond-user">
+          ${window.renderUserAvatar(u, 56, true)}
+          <div class="aura-bond-name">${window.esc(u.name || 'Kullanıcı')}</div>
+        </div>
+      </div>
+      <div class="aura-thermo-wrap">
+        <div class="aura-thermo-track" role="progressbar" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${clampedScore}">
+          <div class="aura-thermo-fill" style="width:${pct}%;"></div>
+        </div>
+        <div class="aura-thermo-scale">
+          <span>0</span>
+          <span>${clampedScore} / 1000</span>
+          <span>1000</span>
+        </div>
+      </div>
+      <div style="text-align:center;font-size:12.5px;font-weight:700;color:${isClose ? '#6ee7b7' : '#fef3c7'};">
+        ${isClose ? '💚 Yakın arkadaş oldunuz!' : "Yakın arkadaş olmak için 1000'e ulaş"}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+        <button type="button" class="${usedToday ? 'btn-secondary' : 'btn-gold'}" ${usedToday ? 'disabled style="width:100%;padding:12px;font-weight:800;opacity:0.65;cursor:not-allowed;"' : 'style="width:100%;padding:12px;font-weight:800;"'} onclick="window.sendDailyDmAura('${safeUid}')">
+          ${usedToday ? "✨ Bugün Auralandı (00:00'da yenilenir)" : '✨ Aurala (+20 Aura)'}
+        </button>
+        <button type="button" class="btn-primary" style="width:100%;padding:12px;font-weight:800;" onclick="window.openSendGiftModal('g_spark', '', '${safeUid}')">
+          🎁 Hediye Gönder
+        </button>
       </div>
     `;
   } else if (type === 'new_post') {
