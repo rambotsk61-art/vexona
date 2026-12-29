@@ -1050,6 +1050,15 @@ window.addDmAuraBond = function(peerUid, delta) {
   return next;
 };
 
+window.getVipAuraMultiplier = function(sender, recipient) {
+  const isVip = u => {
+    if (!u) return false;
+    if (typeof window.flappyIsUserVipActive === 'function') return window.flappyIsUserVipActive(u);
+    return Boolean(u.vip && (!u.vipUntilMs || Number(u.vipUntilMs) > Date.now()));
+  };
+  return (isVip(sender) || isVip(recipient)) ? 2 : 1;
+};
+
 window.sendDailyDmAura = function(peerUid) {
   window.ensureDmAuraBondState();
   const me = window.getMe();
@@ -1060,31 +1069,33 @@ window.sendDailyDmAura = function(peerUid) {
     return;
   }
   if (window.hasSentDailyAuraToday(peerUid)) {
-    window.showToast('✨ Bugünkü +20 Aura hakkını kullandın. 00:00\'da yenilenir.');
+    window.showToast('✨ Bugünkü günlük Aura hakkını kullandın. 00:00\'da yenilenir.');
     return;
   }
+  const mult = window.getVipAuraMultiplier(me, target);
+  const auraGain = 20 * mult;
   window.state.dmDailyAuraLog[peerUid] = window.getLocalDayKey();
-  target.protection = (target.protection || 0) + 20;
+  target.protection = (target.protection || 0) + auraGain;
   window.recordSocialGiftEvent({
     targetId: target.id,
     kind: 'aura',
     icon: '✨',
-    name: '+20 Aura',
-    auraAmount: 20,
+    name: `+${auraGain} Aura`,
+    auraAmount: auraGain,
     qty: 1,
     cost: 0,
     skipDm: true,
     skipBond: true,
   });
-  const nextScore = window.addDmAuraBond(peerUid, 20);
+  const nextScore = window.addDmAuraBond(peerUid, auraGain);
   if (typeof window.vibrateTap === 'function') window.vibrateTap(16);
   if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
   window.renderApp();
   window.renderOverlays();
-  if (nextScore >= 1000 && nextScore - 20 < 1000) {
+  if (nextScore >= 1000 && nextScore - auraGain < 1000) {
     window.showToast(`💚 Tebrikler! ${target.name} ile yakın arkadaş oldunuz (1000/1000)!`);
   } else {
-    window.showToast(`✨ ${target.name} kişisine +20 Aura gönderildi!`);
+    window.showToast(`✨ ${target.name} kişisine +${auraGain} Aura${mult > 1 ? ' (VIP 2x)' : ''} gönderildi!`);
   }
 };
 
@@ -1154,9 +1165,13 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
     window.showToast('Yetersiz Loby Gold! Mağazadan yükleyebilirsin.');
     return;
   }
+  const auraMult = typeof window.getVipAuraMultiplier === 'function' ? window.getVipAuraMultiplier(me, target) : 1;
+  const popGain = (Number(gift.popularity) || 0) * auraMult;
+  const protGain = (Number(gift.protection) || 0) * auraMult;
+  const totalAuraGain = popGain + protGain;
   me.orbs -= gift.cost;
-  target.popularity = (target.popularity || 0) + gift.popularity;
-  target.protection = (target.protection || 0) + gift.protection;
+  target.popularity = (target.popularity || 0) + popGain;
+  target.protection = (target.protection || 0) + protGain;
   target.giftsReceived = (target.giftsReceived || 0) + 1;
   target.giftCollection = target.giftCollection || {};
   target.giftCollection[gift.id] = (target.giftCollection[gift.id] || 0) + 1;
@@ -1168,8 +1183,9 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
     name: gift.name,
     qty: 1,
     cost: gift.cost,
+    auraAmount: totalAuraGain,
     skipDm: Boolean(effectiveRoomId),
-    dmText: `${gift.icon} ${gift.name} gönderildi (${gift.cost} Loby Gold)`
+    dmText: `${gift.icon} ${gift.name} gönderildi (${gift.cost} Loby Gold${auraMult > 1 ? ' • VIP 2x Aura' : ''})`
   });
   window.addTx(`${target.name} ← ${gift.name}`, -gift.cost, 'spend');
   window.progressQuest('q3');
@@ -1319,20 +1335,23 @@ window.supportUserProtection = function(targetId) {
   const target = window.getUser(targetId);
   if (!target) return;
   if (me.orbs < 50) { window.showToast('Yetersiz Loby Gold!'); return; }
+  const auraMult = typeof window.getVipAuraMultiplier === 'function' ? window.getVipAuraMultiplier(me, target) : 1;
+  const auraGain = 250 * auraMult;
   me.orbs -= 50;
-  target.protection = (target.protection || 0) + 250;
+  target.protection = (target.protection || 0) + auraGain;
   window.recordSocialGiftEvent({
     targetId: target.id,
     kind: 'aura',
     icon: '✨',
-    name: '+250 Aura Puanı',
+    name: `+${auraGain} Aura Puanı`,
+    auraAmount: auraGain,
     qty: 1,
     cost: 50,
-    dmText: `✨ ${target.name} kişisine +250 Aura Puanı gönderildi (50 Loby Gold)`
+    dmText: `✨ ${target.name} kişisine +${auraGain} Aura Puanı gönderildi (50 Loby Gold${auraMult > 1 ? ' • VIP 2x' : ''})`
   });
   window.addTx(`${target.name} Aura Desteği`, -50, 'spend');
   window.renderApp();
-  window.showToast(`✨ ${target.name} kişisine +250 Aura Puanı eklendi!`);
+  window.showToast(`✨ ${target.name} kişisine +${auraGain} Aura Puanı${auraMult > 1 ? ' (VIP 2x)' : ''} eklendi!`);
 };
 
 window.applyFollowListSearch = function() {

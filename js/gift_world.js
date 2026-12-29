@@ -176,9 +176,14 @@ window.confirmGiftWorldSend = function() {
     return;
   }
   const target = window.getUser(cfg.recipientId);
+  const auraMult = typeof window.getVipAuraMultiplier === 'function' ? window.getVipAuraMultiplier(me, target) : 1;
+  const auraGain = Math.min(50000, Math.round(total * 0.5)) * auraMult;
   me.orbs -= total;
   target.giftsReceived = (target.giftsReceived || 0) + qty;
-  target.popularity = (target.popularity || 0) + Math.min(50000, Math.round(total * 0.5));
+  target.popularity = (target.popularity || 0) + auraGain;
+  if (typeof window.addDmAuraBond === 'function') {
+    window.addDmAuraBond(target.id, Math.max(10, Math.round(total * auraMult)));
+  }
   window.state.giftHistory = Array.isArray(window.state.giftHistory) ? window.state.giftHistory : [];
   window.state.giftHistory.unshift({
     id: 'gh_' + Date.now(),
@@ -187,6 +192,7 @@ window.confirmGiftWorldSend = function() {
     icon: gift.icon,
     qty,
     totalCost: total,
+    auraAmount: auraGain,
     senderId: me.id,
     recipientId: target.id,
     recipientName: target.name,

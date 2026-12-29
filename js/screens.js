@@ -532,7 +532,8 @@ window.renderStoreScreen = function() {
           • Sınırsız kendi profil fotoğrafını değiştirme<br/>
           • Özel VIP rozeti<br/>
           • VIP profillerinde özel görsel tasarım<br/>
-          • Profil üzerinde ışıldama efekti
+          • Profil üzerinde ışıldama efekti<br/>
+          • Gönderdiğin ve aldığın hediyeler ile günlük Aura 2 katı Aura olarak işlenir
         </div>
         <div style="font-size:11.5px;color:#cbd5f5;line-height:1.45;">
           1 aylık (30 gün) tek dönemlik üyelik olarak alınır. Süre bitince otomatik yenilenmez; isterseniz 1 ay sonunda tekrar satın alabilirsiniz.

@@ -875,9 +875,13 @@ window.renderActiveModal = function(modal) {
         ${isClose ? '💚 Yakın arkadaş oldunuz!' : "Yakın arkadaş olmak için 1000'e ulaş"}
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-        <button type="button" class="${usedToday ? 'btn-secondary' : 'btn-gold'}" ${usedToday ? 'disabled style="width:100%;padding:12px;font-weight:800;opacity:0.65;cursor:not-allowed;"' : 'style="width:100%;padding:12px;font-weight:800;"'} onclick="window.sendDailyDmAura('${safeUid}')">
-          ${usedToday ? "✨ Bugün Auralandı (00:00'da yenilenir)" : '✨ Aurala (+20 Aura)'}
-        </button>
+        ${(() => {
+          const auraMult = typeof window.getVipAuraMultiplier === 'function' ? window.getVipAuraMultiplier(me, u) : 1;
+          const dailyAmt = 20 * auraMult;
+          return `<button type="button" class="${usedToday ? 'btn-secondary' : 'btn-gold'}" ${usedToday ? 'disabled style="width:100%;padding:12px;font-weight:800;opacity:0.65;cursor:not-allowed;"' : 'style="width:100%;padding:12px;font-weight:800;"'} onclick="window.sendDailyDmAura('${safeUid}')">
+            ${usedToday ? "✨ Bugün Auralandı (00:00'da yenilenir)" : `✨ Aurala (+${dailyAmt} Aura${auraMult > 1 ? ' • VIP 2x' : ''})`}
+          </button>`;
+        })()}
         <button type="button" class="btn-primary" style="width:100%;padding:12px;font-weight:800;" onclick="window.openSendGiftModal('g_spark', '', '${safeUid}')">
           🎁 Hediye Gönder
         </button>
@@ -1590,7 +1594,8 @@ window.renderActiveModal = function(modal) {
           Büyük profil fotoğrafına normal kullanıcılar erişemez. Aktif VIP üyeler (<b>${window.esc(priceTxt)} / ay</b>):<br/>
           • Sınırsız büyük profil fotoğrafı görüntüleme<br/>
           • Sınırsız profil fotoğrafı değiştirme<br/>
-          • Özel VIP rozeti, tasarım ve ışıldama efekti
+          • Özel VIP rozeti, tasarım ve ışıldama efekti<br/>
+          • Gönderdiğin ve aldığın hediyeler ile günlük Aura 2 katı Aura olarak işlenir
         </p>
         <div style="font-size:10.5px;color:#fca5a5;">Not: VIP üyelik ilan ve ilan fotoğrafı ücretlerinde indirim sağlamaz.</div>
         <button class="btn-gold" style="width:100%;padding:12px;" onclick="window.closeAllModals();window.state.activeTab='store';window.state.storeTab='vip';window.renderApp();">VIP Üyelik Sayfasına Git</button>
