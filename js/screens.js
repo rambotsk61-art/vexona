@@ -469,6 +469,14 @@ window.renderStoreScreen = function() {
       </div>
       <span style="font-weight:700;color:var(--accent-cyan);">Aç →</span>
     </button>
+    <button class="daily-banner" style="width:100%;cursor:pointer;margin-top:8px;background:linear-gradient(135deg,rgba(124,58,237,0.34),rgba(245,158,11,0.22));border-color:rgba(251,191,36,0.45);" onclick="window.openModal('loby_pass')">
+      <span style="font-size:28px;">🎟️</span>
+      <div style="text-align:left;flex:1;min-width:0;">
+        <div class="daily-banner-title" style="font-size:14px;">Aylık Loby Pass <span class="badge-pill amber" style="margin-left:4px;">149 ₺</span></div>
+        <div style="font-size:11.5px;color:#fef3c7;">Görevlerle seviye atla, özel çerçeve, giriş efekti ve bonus Gold kazan!</div>
+      </div>
+      <span style="font-weight:700;color:#fde047;">Aç →</span>
+    </button>
 
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${tab === 'exchange' ? 'active' : ''}" onclick="window.setStoreTab('exchange')">Oyun Hesabı Alım Satım</button>
@@ -483,6 +491,7 @@ window.renderStoreScreen = function() {
       const cObj = (window.LOBI_COUNTRIES || []).find(c => c.code === gp.country) || { flag: '🌍', name: gp.country };
       return `
       <div style="display:flex;flex-direction:column;gap:9px;">
+        ${window.GROWTH && typeof window.GROWTH.renderWelcomePackBanner === 'function' ? window.GROWTH.renderWelcomePackBanner() : ''}
         <div class="list-card" style="padding:9px 12px;background:rgba(34,230,255,0.08);border-color:rgba(34,230,255,0.28);">
           <div style="font-size:12px;font-weight:700;color:#cffafe;">${cObj.flag} ${window.esc(cObj.name)} • <span>${window.esc(gp.currency)}</span></div>
           <button class="btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="window.openModal('global_settings')">🌐 Para Birimi / Ülke</button>
@@ -520,31 +529,8 @@ window.renderStoreScreen = function() {
             </div>`;
         }).join('')}
       </div>
-    ` : `
-      <div class="daily-banner" style="flex-direction:column;align-items:flex-start;gap:10px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
-          <div class="daily-banner-title" style="font-size:18px;">👑 LOBIYOGO VIP PASS</div>
-          <span class="badge-pill amber">${(typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(me) : false) ? 'AKTİF' : 'Aylık'}</span>
-        </div>
-        <div style="font-size:12.5px;color:#e2e8f0;line-height:1.6;">
-          • Sınırsız büyük profil fotoğrafı görüntüleme<br/>
-          • Sınırsız kendi profil fotoğrafını değiştirme<br/>
-          • VIP üyelere özel VIP rozeti<br/>
-          • VIP profillerinde özel görsel tasarım<br/>
-          • Profil üzerinde ışıldama efekti<br/>
-          • Gönderdiğin ve aldığın hediyeler ile günlük Aura 2 katı Aura olarak işlenir<br/>
-          • Boşanma yüzüklerini hediyeler kısmından kaldırma ve boşanma izlerini kalıcı olarak gizleme
-        </div>
-        <div style="font-size:11.5px;color:#cbd5f5;line-height:1.45;">
-          1 aylık (30 gün) tek dönemlik üyelik olarak alınır. Süre bitince otomatik yenilenmez; isterseniz 1 ay sonunda tekrar satın alabilirsiniz.
-        </div>
-        ${(() => {
-          const isVipActive = typeof window.flappyIsUserVipActive === 'function' ? window.flappyIsUserVipActive(me) : false;
-          const vq = typeof window.quoteVipPlan === 'function' ? window.quoteVipPlan() : { displayPrice: '999,00 ₺' };
-          return `<button class="btn-gold" style="width:100%;" onclick="window.flappyStartVipCheckout ? window.flappyStartVipCheckout() : window.activateVIP()">${isVipActive ? 'VIP Üyeliğin Aktif ✓' : `VIP Ol — ${window.esc(vq.displayPrice)} / Ay`}</button>`;
-        })()}
-      </div>
-    `}
+      ${window.GROWTH && typeof window.GROWTH.renderCosmeticsSection === 'function' ? window.GROWTH.renderCosmeticsSection() : ''}
+    ` : (window.GROWTH && typeof window.GROWTH.renderVipTiersHtml === 'function' ? window.GROWTH.renderVipTiersHtml() : '')}
   </div>`;
 };
 

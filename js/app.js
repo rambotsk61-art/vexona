@@ -723,6 +723,10 @@ window.joinVoiceRoom = function(roomId, bypassed = false) {
   }
   if (!isAlreadyHere) {
     room.messages.push({ id: 'join_' + Date.now(), type: 'system', text: `${me.name} odaya girdi.` });
+    if (window.GROWTH && typeof window.GROWTH.showRoomEntryBanner === 'function') {
+      window.GROWTH.showRoomEntryBanner(room.id, me);
+    }
+    if (typeof window.addLobyPassXp === 'function') window.addLobyPassXp(15);
   }
   window.progressQuest('q2');
   window.renderOverlays();
@@ -1289,12 +1293,20 @@ window.addDmAuraBond = function(peerUid, delta) {
 };
 
 window.getVipAuraMultiplier = function(sender, recipient) {
-  const isVip = u => {
-    if (!u) return false;
-    if (typeof window.flappyIsUserVipActive === 'function') return window.flappyIsUserVipActive(u);
-    return Boolean(u.vip && (!u.vipUntilMs || Number(u.vipUntilMs) > Date.now()));
+  const multFor = u => {
+    if (!u) return 1;
+    if (window.GROWTH && typeof window.GROWTH.getUserVipTier === 'function') {
+      const t = window.GROWTH.getUserVipTier(u);
+      if (t === 'royal') return 2;
+      if (t === 'gold') return 1.2;
+      return 1;
+    }
+    const act = (typeof window.flappyIsUserVipActive === 'function')
+      ? window.flappyIsUserVipActive(u)
+      : Boolean(u.vip && (!u.vipUntilMs || Number(u.vipUntilMs) > Date.now()));
+    return act ? 2 : 1;
   };
-  return (isVip(sender) || isVip(recipient)) ? 2 : 1;
+  return Math.max(multFor(sender), multFor(recipient));
 };
 
 window.sendDailyDmAura = function(peerUid) {

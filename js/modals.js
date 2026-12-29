@@ -131,6 +131,8 @@ window.renderVoiceRoomOverlay = function(roomId) {
         ${isOwner ? `<button class="icon-btn" onclick="window.openModal('room_admin','${room.id}')" title="Oda Sahibi Paneli">⚙️</button>` : ''}
       </div>
     </header>
+    ${window.GROWTH && typeof window.GROWTH.renderRoomEntryBannerHtml === 'function' ? window.GROWTH.renderRoomEntryBannerHtml(room.id) : ''}
+    ${window.GROWTH && typeof window.GROWTH.renderRoomPkBarHtml === 'function' ? window.GROWTH.renderRoomPkBarHtml(room.id) : ''}
 
     <div style="position:relative;z-index:2;padding:6px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5f5;">
       <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📜 ${window.esc(room.rules)}</span>
@@ -311,6 +313,7 @@ window.renderActiveModal = function(modal) {
           <div class="sheet-title">🎙️ Oda Yönetimi (${myRooms.length}/4)</div>
           <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
         </div>
+        ${window.GROWTH && typeof window.GROWTH.renderCreatorEconomyCard === 'function' ? window.GROWTH.renderCreatorEconomyCard() : ''}
         <div class="exchange-disclaimer" style="font-size:11px;">
           Her kullanıcı en fazla 4 oda açabilir. Odanı kapattığında yeni oda açabilirsin. Boş kalan odalar 24 saat sonra otomatik kapanıp silinir.
         </div>
@@ -405,6 +408,7 @@ window.renderActiveModal = function(modal) {
         </div>
       </div>
       <button class="btn-gold" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Oda Tasarım Mağazası & Arka Planlarım (${(window.state.ownedRoomBgs || []).length})</button>
+      <button class="btn-primary" style="width:100%;padding:9px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;" onclick="window.GROWTH&&window.GROWTH.startRoomPkDuel('${room.id}')">⚔️ PK Düellosu Başlat (5 dk)</button>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${(room.locked || room.passwordHash || room.password) ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>Şifreyi Kaldır' : '🔒 Odayı Kilitle'}</button>
         <button class="btn-secondary" onclick="window.toggleRoomMatch('${room.id}')">${room.autoMatch ? '⏸ Eşleşmeyi Durdur' : '⚡ Eşleşmeyi Başlat'}</button>
@@ -491,6 +495,10 @@ window.renderActiveModal = function(modal) {
       ? window.AURA_STORE.renderStoreHtml(true)
       : '';
     return `<div id="aura-gift-store-fs" class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="AURA Hediye Mağazası">${inner}</div>`;
+  } else if (type === 'loby_pass') {
+    body = window.GROWTH && typeof window.GROWTH.renderLobyPassModalHtml === 'function'
+      ? window.GROWTH.renderLobyPassModalHtml()
+      : '';
   } else if (type === 'send_gift') {
     const { giftId, roomId, targetUserId } = payload || {};
     const me = window.getMe();
@@ -1850,6 +1858,7 @@ window.renderAuthOverlay = function() {
       </label>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.completeAuth()">Giriş Yap & Keşfet</button>
       <button class="btn-secondary" style="width:100%;padding:11px;margin-top:4px;" onclick="window.LOBI_FIREBASE && window.LOBI_FIREBASE.signInWithGoogle()">🔐 Google ile Giriş Yap (Firebase)</button>
+      <button type="button" class="btn-secondary" style="width:100%;padding:10px;margin-top:6px;border-color:rgba(34,211,238,0.45);color:#67e8f9;font-weight:700;" onclick="window.GROWTH && window.GROWTH.enterGuestPreview()">👀 Önce Göz At (Misafir Önizleme)</button>
     </div>
   </div>`;
 };

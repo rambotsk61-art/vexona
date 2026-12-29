@@ -996,6 +996,7 @@
 
         <div style="flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px 28px;display:flex;flex-direction:column;gap:12px;">
           ${tab === 'overview' ? `
+            ${window.GROWTH && typeof window.GROWTH.renderWeeklyCouplesRankingHtml === 'function' ? window.GROWTH.renderWeeklyCouplesRankingHtml() : ''}
             ${rel ? `
               <div class="fam-hero-card fam-stage-${rel.status}">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">

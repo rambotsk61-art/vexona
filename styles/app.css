@@ -3870,3 +3870,128 @@
 .aura-gift-stage.anim-flame .aura-stage-hero,
 .aura-gift-stage.anim-rainbow .aura-stage-hero { animation: auraRingMerge 1.6s ease-in-out infinite; }
 
+/* ─── Growth & Monetization Suite ─── */
+.growth-welcome-card {
+  position: relative;
+  border-radius: 16px;
+  padding: 14px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(168, 85, 247, 0.26));
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.growth-welcome-badge {
+  align-self: flex-start;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #f59e0b;
+  color: #111827;
+}
+.growth-welcome-title { font-size: 14.5px; font-weight: 800; color: #fff; }
+.growth-welcome-sub { font-size: 12px; color: #fef3c7; line-height: 1.4; }
+
+.vip-tiers-stack { display: flex; flex-direction: column; gap: 10px; }
+.vip-tier-card {
+  border-radius: 16px;
+  padding: 14px;
+  background: linear-gradient(160deg, rgba(20, 26, 52, 0.96), rgba(10, 14, 30, 0.96));
+  border: 1.5px solid color-mix(in srgb, var(--tier-color, #f59e0b) 45%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.vip-tier-card.is-active {
+  border-color: var(--tier-color, #f59e0b);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--tier-color, #f59e0b) 30%, transparent);
+}
+.vip-tier-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.vip-tier-tag { font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px; display: inline-block; margin-bottom: 3px; }
+.vip-tier-name { font-size: 16px; font-weight: 800; color: #fff; }
+.vip-tier-price { font-size: 16px; font-weight: 900; color: var(--tier-color, #fde047); white-space: nowrap; }
+.vip-tier-price span { font-size: 10.5px; color: #cbd5e1; font-weight: 600; }
+.vip-tier-perks { margin: 0; padding-left: 16px; font-size: 11.5px; color: #e2e8f0; line-height: 1.55; }
+
+.pk-duel-bar {
+  margin: 4px 10px 0;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  position: relative;
+  z-index: 3;
+}
+.pk-duel-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10.5px; color: #fff; }
+.pk-side-lbl { max-width: 34%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-side-lbl.left b { color: #38bdf8; }
+.pk-side-lbl.right b { color: #fb7185; }
+.pk-timer { font-weight: 900; color: #fde047; font-size: 11px; white-space: nowrap; }
+.pk-progress { height: 7px; border-radius: 99px; background: #e11d48; overflow: hidden; }
+.pk-fill-left { height: 100%; background: linear-gradient(90deg, #06b6d4, #3b82f6); transition: width 0.25s ease; }
+.pk-actions { display: flex; gap: 6px; }
+.pk-actions button {
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fff;
+  cursor: pointer;
+  background: rgba(56, 189, 248, 0.28);
+}
+.pk-actions button:last-child { background: rgba(244, 63, 94, 0.32); }
+
+.room-entry-lux-banner {
+  margin: 4px 10px 0;
+  padding: 6px 10px;
+  border-radius: 99px;
+  background: rgba(12, 16, 36, 0.92);
+  border: 1.5px solid #fde047;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
+  position: relative;
+  z-index: 4;
+  animation: auraSlide 0.45s ease-out both;
+}
+
+.loby-pass-hero {
+  border-radius: 14px;
+  padding: 12px;
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(245, 158, 11, 0.2));
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lp-progress { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.lp-fill { height: 100%; background: linear-gradient(90deg, #a855f7, #fbbf24); }
+.lp-track-list { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.lp-row { display: grid; grid-template-columns: 58px 1fr 1fr; gap: 6px; align-items: center; }
+.lp-lvl { font-size: 11px; font-weight: 800; color: #fff; text-align: center; }
+.lp-lvl small { color: #94a3b8; font-weight: 600; font-size: 9px; }
+.lp-cell {
+  border-radius: 10px;
+  padding: 7px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  cursor: pointer;
+}
+.lp-cell span { font-size: 8.5px; color: #94a3b8; }
+.lp-cell.is-pass { border-color: rgba(251, 191, 36, 0.45); background: rgba(66, 32, 6, 0.42); }
+.lp-cell.is-claimed { opacity: 0.55; }
+.lp-cell:disabled { cursor: default; opacity: 0.55; }
+
+
