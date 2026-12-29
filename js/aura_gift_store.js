@@ -274,7 +274,7 @@
     { id: 'ag_cupcake', cat: 'food', name: 'Cupcake', cost: 25, img: 'assets/gifts/cupcake.webp', anim: 'sparkle', fx: 'Üzerindeki krema parlar.' },
     { id: 'ag_heart_cake', cat: 'food', name: 'Kalpli Pasta', cost: 50, img: 'assets/gifts/cake.webp', anim: 'hearts', fx: 'Kalp parçacıkları çıkarır.' },
     { id: 'ag_gold_cake', cat: 'food', name: 'Altın Pasta', cost: 250, img: 'assets/gifts/strawberry_cake.webp', anim: 'sparkle', fx: 'Mumları yanar.' },
-    { id: 'ag_giant_cake', cat: 'food', name: 'Dev Doğum Günü Pastası', cost: 500, img: 'assets/gifts/cake_slice.webp', anim: 'confetti', fx: 'Pastanın üstünden konfeti çıkar.' },
+    { id: 'ag_giant_cake', cat: 'food', name: 'Dev Doğum Günü Pastası', cost: 500, img: 'assets/gifts/aura_giant_cake.webp', anim: 'confetti', fx: 'Pastanın üstünden konfeti çıkar.' },
 
     // I. Özel ve Lüks Hediyeler (13)
     { id: 'ag_gift_box', cat: 'luxury', name: 'Hediye Kutusu', cost: 10, img: 'assets/gifts/gift_box.webp', anim: 'bloom', fx: 'Kurdele açılır.' },
