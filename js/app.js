@@ -1244,6 +1244,12 @@ window.supportUserProtection = function(targetId) {
   window.showToast(`✨ ${target.name} kişisine +250 Aura Puanı eklendi!`);
 };
 
+window.applyFollowListSearch = function() {
+  const inp = document.getElementById('follow-list-search');
+  window.ui.followListQuery = String(inp?.value || '');
+  window.renderOverlays();
+};
+
 window.giftVipMembership = function(targetId) {
   const me = window.getMe();
   const target = window.getUser(targetId);

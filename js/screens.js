@@ -591,8 +591,8 @@ window.renderProfileScreen = function() {
       </div>
 
       <div class="stat-grid">
-        <div class="stat-box" role="button" tabindex="0" style="cursor:pointer;" title="Takipçileri görüntüle" onclick="window.openModal('follow_list',{mode:'followers',userId:'${window.SENTINEL.escAttr(me.id)}'})"><div class="stat-val">${window.formatNum(me.followers)}</div><div class="stat-lbl">Takipçi</div></div>
-        <div class="stat-box" role="button" tabindex="0" style="cursor:pointer;" title="Takip edilenleri görüntüle" onclick="window.openModal('follow_list',{mode:'following',userId:'${window.SENTINEL.escAttr(me.id)}'})"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
+        <div class="stat-box" role="button" tabindex="0" style="cursor:pointer;" title="Takipçileri görüntüle" onclick="window.ui.followListQuery='';window.openModal('follow_list',{mode:'followers',userId:'${window.SENTINEL.escAttr(me.id)}'})"><div class="stat-val">${window.formatNum(me.followers)}</div><div class="stat-lbl">Takipçi</div></div>
+        <div class="stat-box" role="button" tabindex="0" style="cursor:pointer;" title="Takip edilenleri görüntüle" onclick="window.ui.followListQuery='';window.openModal('follow_list',{mode:'following',userId:'${window.SENTINEL.escAttr(me.id)}'})"><div class="stat-val">${(me.followingIds || []).length}</div><div class="stat-lbl">Takip</div></div>
         <div class="stat-box"><div class="stat-val" style="color:#fde68a;">${window.VEXONA_ICONS.orb(13)} ${window.formatNum(typeof window.getGoldBalance === 'function' ? window.getGoldBalance() : (me.orbs || 0))}</div><div class="stat-lbl">Loby Gold</div></div>
         <div class="stat-box"><div class="stat-val">${window.formatNum(me.giftsReceived || 0)}</div><div class="stat-lbl">Hediye</div></div>
       </div>
@@ -608,7 +608,7 @@ window.renderProfileScreen = function() {
         }).join('');
         return `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch;">
-          <div class="score-meter" style="background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.48);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(245,158,11,0.22);display:flex;align-items:center;">
+          <div class="score-meter" role="button" tabindex="0" onclick="window.openModal('aura_history')" title="Aura gönderenleri görüntüle" style="background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.48);border-radius:12px;padding:10px 11px;box-shadow:0 0 14px rgba(245,158,11,0.22);display:flex;align-items:center;cursor:pointer;">
             <div style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:800;min-width:0;white-space:nowrap;">
               <span style="color:#fbbf24;text-shadow:0 0 8px rgba(245,158,11,0.65);">✨ Aura</span>
               <span style="color:#fde68a;">${auraVal.toLocaleString('tr-TR')}</span>
