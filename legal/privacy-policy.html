@@ -3,26 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LOBIYOGO — Gizlilik Politikası</title>
+  <title>LOBIYOGO — Gizlilik Politikası ve KVKK Aydınlatma Metni</title>
   <style>
-    body{font-family:Inter,system-ui,sans-serif;background:#060812;color:#f3f5ff;line-height:1.65;max-width:760px;margin:0 auto;padding:28px 20px;}
-    h1,h2{color:#22d3ee;} h1{font-size:26px;} h2{font-size:18px;margin-top:26px;}
-    .card{background:#12172e;border:1px solid rgba(148,163,255,.2);border-radius:16px;padding:18px 20px;margin-top:16px;}
-    a{color:#8b5cf6;}
+    body{font-family:Inter,system-ui,sans-serif;background:#060812;color:#f3f5ff;line-height:1.65;max-width:780px;margin:0 auto;padding:28px 20px;}
+    h1,h2{color:#22d3ee;} h1{font-size:24px;} h2{font-size:17px;margin-top:22px;}
+    .card{background:#12172e;border:1px solid rgba(148,163,255,.22);border-radius:16px;padding:18px 20px;margin-top:16px;}
+    a{color:#67e8f9;} code{background:#0b0e1e;padding:2px 6px;border-radius:6px;}
   </style>
 </head>
 <body>
-  <h1>LOBIYOGO — Gizlilik Politikası</h1>
-  <p>Son güncelleme: 2026-12-26 • KVKK (6698 sayılı Kanun) ve GDPR uyumlu taslak.</p>
+  <h1>LOBIYOGO — Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
+  <p>Son güncelleme: 2026-12-31 • <strong>6698 sayılı KVKK</strong> ve <strong>AB GDPR</strong> uyumlu aydınlatma metni.</p>
   <div class="card">
-    <h2>1. Toplanan Veriler ve Minimizasyon</h2>
-    <p>Hesap oluşturma için görünen ad, kullanıcı adı ve e-posta (üretimde AES-256-GCM ile şifrelenmiş), sesli sohbet için geçici mikrofon akışı (sunucuda kaydedilmez), kullanıcı tarafından paylaşılan medya ve güvenlik amaçlı hash-zincirli olay özetleri işlenir. Parolalar, erişim token'ları ve özel mesaj içerikleri uygulama günlüklerine <strong>asla</strong> yazılmaz.</p>
-    <h2>2. Şifreleme ve Saklama</h2>
-    <p>Ağ trafiği TLS 1.3 / HTTPS ile korunur. Üretim mesajlaşmasında Signal Protocol (X3DH + Double Ratchet) tabanlı uçtan uca şifreleme hedeflenir; özel anahtarlar yetkili cihazlarda tutulur. Fotoğraf/video dosyaları özel (private) depolamada kısa ömürlü imzalı bağlantılarla sunulur.</p>
-    <h2>3. Haklarınız ve Veri Silme</h2>
-    <p>Uygulama içi <strong>SENTINEL X — Güvenlik Merkezi</strong> üzerinden verilerinizi indirebilir veya hesabınızı kalıcı olarak silebilirsiniz. Ayrıca harici silme sayfasını kullanabilirsiniz: <a href="account-deletion.html">Hesap ve Veri Silme</a>.</p>
-    <h2>4. İletişim</h2>
-    <p>Gizlilik ve KVKK başvuruları: <code>privacy@vexona.app</code> (yayın öncesi aktif e-posta ile güncelleyin).</p>
+    <h2>1. Toplanan Veriler ve İşleme Amaçları (Veri Minimizasyonu)</h2>
+    <p>Hesap oluşturma ve kimlik doğrulama için görünen ad, kullanıcı adı, e-posta adresi, parola özeti ve tek kullanımlık doğrulama (OTP) kayıtları; sohbet ve sosyal akış için metin, izin verilen görsel ve DM sesli mesaj verileri (video yükleme desteklenmez); güvenlik için hash-zincirli olay özetleri işlenir. Parolalar, erişim token’ları ve kart bilgileri günlüklerde <strong>asla</strong> tutulmaz.</p>
+
+    <h2>2. Hukuki Sebep ve Yurt Dışı Veri Aktarımı (KVKK m.5, m.6, m.9)</h2>
+    <p>Veriler sözleşmenin ifası, hukuki yükümlülüklerin yerine getirilmesi, meşru menfaat (güvenlik/dolandırıcılık önleme) ve gerekli hallerde açık rıza kapsamında işlenir. Altyapı sağlayıcısı (Firebase / Google Cloud) kullanıldığında veriler şifreli biçimde yurt dışındaki sunucularda barındırılabilir; aktarımlar KVKK m.9 ve GDPR standart sözleşme hükümlerine uygun yürütülür.</p>
+
+    <h2>3. Saklama Süreleri ve Otomatik Silme</h2>
+    <p>Bildirimler 24 saat, profil ziyaretçileri 7 gün, boş odalar 24 saat, geçici doğrulama kodları 180 saniye sonra otomatik temizlenir. Ödeme/muhasebe kayıtları yalnızca yasal saklama süresi boyunca anonimleştirilmiş şekilde tutulur.</p>
+
+    <h2>4. KVKK m.11 ve GDPR Kapsamındaki Haklarınız</h2>
+    <p>Kişisel verilerinizin işlenip işlenmediğini öğrenme, düzeltme, silme, itiraz etme ve veri taşınabilirliği haklarına sahipsiniz. Uygulama içinden <strong>Profilim → Güvenlik → Hesabı &amp; Verileri Sil</strong> yolunu veya <a href="account-deletion.html">Hesap ve Veri Silme</a> sayfasını kullanabilirsiniz.</p>
+
+    <h2>5. Güvenlik ve İletişim</h2>
+    <p>Ağ iletişimi TLS/HTTPS ile korunur. KVKK/GDPR başvuruları için: <code>privacy@lobiyogo.app</code> (yayın öncesi aktif e-posta ile güncelleyin).</p>
+    <p><a href="terms.html">Kullanım Koşulları</a> • <a href="copyright.html">Telif &amp; Marka (FSEK/DMCA)</a> • <a href="distance-sales.html">Mesafeli Satış &amp; Dijital Ürün</a> • <a href="child-safety.html">Çocuk Güvenliği</a></p>
   </div>
 </body>
 </html>

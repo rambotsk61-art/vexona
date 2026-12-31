@@ -1,18 +1,18 @@
 /* LOBIYOGO — Kullanıcıları Keşfet, Sosyal Uyum, Sohbete Davet Et & Arkadaşınla Buluş */
 
 window.SOCIAL_GAMES = [
-  { id: 'pubg', name: 'PUBG', icon: '🪂', categoryId: 'battle_royale', color: '#f59e0b' },
-  { id: 'minecraft', name: 'Minecraft', icon: '🧱', categoryId: 'strategy_arena', color: '#10b981' },
-  { id: 'mlbb', name: 'Mobile Legends', icon: '⚔️', categoryId: 'moba', color: '#8b5cf6' },
-  { id: 'lol', name: 'League of Legends', icon: '🛡️', categoryId: 'moba', color: '#06b6d4' },
-  { id: 'valorant', name: 'Valorant', icon: '🎯', categoryId: 'battle_royale', color: '#f43f5e' },
+  { id: 'pubg', name: 'Battle Royale', icon: '🪂', categoryId: 'battle_royale', color: '#f59e0b' },
+  { id: 'minecraft', name: 'Blok Dünyası', icon: '🧱', categoryId: 'strategy_arena', color: '#10b981' },
+  { id: 'mlbb', name: 'Mobil 5v5 Arena', icon: '⚔️', categoryId: 'moba', color: '#8b5cf6' },
+  { id: 'lol', name: 'Strateji 5v5', icon: '🛡️', categoryId: 'moba', color: '#06b6d4' },
+  { id: 'valorant', name: 'Taktik FPS', icon: '🎯', categoryId: 'battle_royale', color: '#f43f5e' },
   { id: 'chess', name: 'Futbol', icon: '⚽', categoryId: 'chess', color: '#22c55e' },
   { id: 'okey', name: 'Okey', icon: '🀄', categoryId: 'okey', color: '#ec4899' },
   { id: 'koylu_vampir', name: 'Köylü Vampir', icon: '🐺', categoryId: 'social_deduction', color: '#a855f7' },
-  { id: 'gta', name: 'GTA V', icon: '🚗', categoryId: 'battle_royale', color: '#22c55e' },
-  { id: 'fc', name: 'EA FC', icon: '⚽', categoryId: 'strategy_arena', color: '#38bdf8' },
-  { id: 'genshin', name: 'Genshin Impact', icon: '✨', categoryId: 'moba', color: '#f472b6' },
-  { id: 'among_us', name: 'Among Us', icon: '🚀', categoryId: 'social_deduction', color: '#ef4444' },
+  { id: 'gta', name: 'Açık Dünya RP', icon: '🚗', categoryId: 'battle_royale', color: '#22c55e' },
+  { id: 'fc', name: 'Futbol Ligi', icon: '⚽', categoryId: 'strategy_arena', color: '#38bdf8' },
+  { id: 'genshin', name: 'Fantastik RPG', icon: '✨', categoryId: 'moba', color: '#f472b6' },
+  { id: 'among_us', name: 'Sosyal İhanet', icon: '🚀', categoryId: 'social_deduction', color: '#ef4444' },
 ];
 
 window.SOCIAL_INTERESTS = [
@@ -92,13 +92,13 @@ window.ensureDiscoverSocialState = function() {
           fromName: 'ZeynepK',
           toUserId: me.id,
           gameId: 'pubg',
-          gameName: 'PUBG',
+          gameName: 'Battle Royale',
           gameIcon: '🪂',
           roomId: sampleRoom.id,
           roomCode: sampleRoom.roomCode || 'BR-8K29X5',
           roomName: sampleRoom.name,
           categoryId: sampleRoom.categoryId,
-          message: 'ZeynepK seninle PUBG sohbet odasında buluşmak istiyor!',
+          message: 'ZeynepK seninle Battle Royale sohbet odasında buluşmak istiyor!',
           status: 'pending',
           createdAt: new Date().toISOString(),
         }

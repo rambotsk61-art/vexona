@@ -423,7 +423,7 @@
     const p = window.flappyGetPricing();
     window.flappyOpenPaymentRequiredModal({
       type: 'vip_monthly',
-      title: 'Flappy Say VIP Üyelik (1 Ay)',
+      title: 'LOBIYOGO VIP Üyelik (1 Ay)',
       amountMinor: p.vipMonthlyMinor,
       autoRenewRequested: false,
       description: '1 aylık (30 gün) tek dönemlik VIP üyelik. Süre bitince otomatik yenilenmez; dilerseniz tekrar 1 aylık satın alabilirsiniz.',

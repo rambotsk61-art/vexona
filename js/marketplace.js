@@ -1094,7 +1094,7 @@ window.renderMktCreateModal = function() {
       <div style="display:flex;flex-direction:column;gap:9px;">
         <div class="field">
           <label>İlan Başlığı <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.title || '').length}/80</span></label>
-          <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: PUBG Mobile Sezon 4 Koleksiyonluk Hesap" onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.title=this.value;window.mktScheduleDraftSave()" />
+          <input id="mkt-title" type="text" maxlength="80" value="${window.esc(d.title)}" placeholder="Örn: Battle Royale Sezon 4 Koleksiyonluk Hesap" onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.title=this.value;window.mktScheduleDraftSave()" />
         </div>
         <div class="field">
           <label>Kategori</label>
@@ -1104,7 +1104,7 @@ window.renderMktCreateModal = function() {
         </div>
         <div class="field">
           <label>Hashtag'ler (boşlukla ayır)</label>
-          <input id="mkt-hashtags" type="text" value="${window.esc(d.hashtagsText)}" placeholder="#PUBGMobile #NadirSkinler #TH16" onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.hashtagsText=this.value;window.mktScheduleDraftSave()" />
+          <input id="mkt-hashtags" type="text" value="${window.esc(d.hashtagsText)}" placeholder="#BattleRoyale #NadirSkinler #Koleksiyon" onfocus="if(window.ui.mkt)window.ui.mkt.keyboardOpen=true" onblur="if(window.ui.mkt)window.ui.mkt.keyboardOpen=false" oninput="window.ui.mkt.draft.hashtagsText=this.value;window.mktScheduleDraftSave()" />
         </div>
         <div class="field">
           <label>Açıklama (Satış fiyatı alanı yoktur) <span style="float:right;color:var(--text-muted);font-size:10px;">${(d.desc || '').length}/5000</span></label>

@@ -1472,6 +1472,7 @@ window.renderActiveModal = function(modal) {
       <button class="btn-gold" style="width:100%;padding:13px;font-size:14px;" ${(!wheelReady || window.ui.wheelSpinning) ? 'disabled' : ''} onclick="window.spinLuckyWheel()">
         ${window.ui.wheelSpinning ? 'Dönüyor...' : wheelReady ? '🎲 Çarkı Çevir!' : 'Bugün Kullanıldı — Yarın Gel'}
       </button>
+      <div style="font-size:10px;color:#94a3b8;text-align:center;line-height:1.35;margin-top:8px;">Bu çark kumar veya bahis değildir; kazanılan Loby Gold yalnızca uygulama içi eğlence amaçlıdır ve gerçek paraya çevrilemez.</div>
     `;
   } else if (type === 'avatar_choice') {
     body = typeof window.renderAvatarChoiceModal === 'function' ? window.renderAvatarChoiceModal() : '';
@@ -1854,7 +1855,7 @@ window.renderAuthOverlay = function() {
       <div id="auth-pw-hint" style="font-size:11px;color:var(--text-secondary);">Her girişte ve kayıtta e-postana <b>3 dakika geçerli 6 haneli doğrulama kodu (OTP)</b> gönderilir.</div>
       <label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--text-secondary);line-height:1.4;cursor:pointer;">
         <input id="auth-consent" type="checkbox" style="margin-top:2px;accent-color:var(--accent-cyan);" />
-        <span>18 yaşında veya büyüğüm; KVKK Aydınlatma Metni, <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; UGC</a>, <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">Gizlilik Politikası</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> standartlarını kabul ediyorum.</span>
+        <span>18 yaşında veya büyüğüm; KVKK Aydınlatma Metni, <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; UGC</a>, <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">Gizlilik Politikası</a>, <a href="legal/copyright.html" style="color:var(--accent-cyan);">Telif &amp; Marka (FSEK/DMCA)</a>, <a href="legal/distance-sales.html" style="color:var(--accent-cyan);">Mesafeli Satış &amp; İade</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> standartlarını kabul ediyorum.</span>
       </label>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.completeAuth()">Giriş Yap & Keşfet</button>
       <button class="btn-secondary" style="width:100%;padding:11px;margin-top:4px;" onclick="window.LOBI_FIREBASE && window.LOBI_FIREBASE.signInWithGoogle()">🔐 Google ile Giriş Yap (Firebase)</button>
