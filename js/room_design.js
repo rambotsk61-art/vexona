@@ -679,6 +679,11 @@ window.buildRoomBgCardsHtml = function(roomId, room, filter) {
   return visible.map(bg => renderFixedCardHtml(roomId, room, 'bg', bg)).join('');
 };
 
+window.setRdsMineTab = function(tab, roomId) {
+  window.ui.rdsMineTab = (tab === 'seat' || tab === 'minichat') ? tab : 'bg';
+  window.refreshRoomDesignStore(roomId, false);
+};
+
 function buildMineSectionHtml(roomId, room) {
   const ownedBgIds = window.state.ownedRoomBgs || [];
   const ownedBgs = ownedBgIds.map(id => window.findAnyRoomBackground(id)).filter(Boolean);
@@ -687,25 +692,47 @@ function buildMineSectionHtml(roomId, room) {
   const activeBg = room && room.customBg ? window.findAnyRoomBackground(room.backgroundId) : null;
   const activeSeat = (window.ROOM_SEAT_THEMES || []).find(x => x.id === (room?.seatThemeId || 'classic'));
   const activeMc = (window.ROOM_MINICHAT_THEMES || []).find(x => x.id === (room?.miniChatThemeId || 'default'));
+  const mineTab = (window.ui.rdsMineTab === 'seat' || window.ui.rdsMineTab === 'minichat') ? window.ui.rdsMineTab : 'bg';
+
+  const tabBtnStyle = (isAct, accent) => `display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 9px;border-radius:10px;border:1.5px solid ${isAct ? accent : 'rgba(148,163,184,0.28)'};background:${isAct ? 'rgba(30,41,59,0.98)' : 'rgba(15,23,42,0.75)'};color:#cbd5e1;font-size:10.5px;text-align:left;cursor:pointer;min-width:0;${isAct ? `box-shadow:0 0 0 1px ${accent}55;` : ''}`;
+
+  let listHtml = '';
+  if (mineTab === 'bg') {
+    listHtml = `
+      <div style="font-size:12px;font-weight:800;color:#fde68a;margin-bottom:8px;">Satın Aldığım Arka Planlar (${ownedBgs.length})</div>
+      ${ownedBgs.length ? `<div class="rds-grid">${ownedBgs.map(bg => renderFixedCardHtml(roomId, room, 'bg', bg)).join('')}</div>` : `<div style="font-size:11.5px;color:#94a3b8;padding:14px 0;text-align:center;">Henüz arka plan satın almadın.</div>`}`;
+  } else if (mineTab === 'seat') {
+    listHtml = `
+      <div style="font-size:12px;font-weight:800;color:#67e8f9;margin-bottom:8px;">Koltuk Tasarımlarım (${ownedSeats.length})</div>
+      <div class="rds-grid">${ownedSeats.map(s => renderFixedCardHtml(roomId, room, 'seat', s)).join('')}</div>`;
+  } else {
+    listHtml = `
+      <div style="font-size:12px;font-weight:800;color:#c084fc;margin-bottom:8px;">Mini Chat Tasarımlarım (${ownedMcs.length})</div>
+      <div class="rds-grid">${ownedMcs.map(m => renderFixedCardHtml(roomId, room, 'minichat', m)).join('')}</div>`;
+  }
 
   return `
     <div style="background:rgba(15,23,42,0.9);border:1px solid rgba(34,211,238,0.35);border-radius:14px;padding:12px;margin-bottom:12px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
         <div style="font-size:12.5px;font-weight:800;color:#fff;">Aktif Oda Tasarımı</div>
-        <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.resetAllRoomDesigns('${roomId}')">↺ Varsayılana Dön</button>
+        <button type="button" class="btn-secondary" style="padding:5px 9px;font-size:10.5px;" onclick="window.openResetRoomDesignsConfirm('${roomId}')">↺ Varsayılana Dön</button>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;font-size:11px;color:#cbd5e1;">
-        <div>🖼️ Arka Plan: <b style="color:#fff;">${window.esc(activeBg ? activeBg.name : 'Varsayılan')}</b></div>
-        <div>💺 Koltuk: <b style="color:#fff;">${window.esc(activeSeat ? activeSeat.name : 'Klasik')}</b></div>
-        <div style="grid-column:1/-1;">💬 Mini Chat: <b style="color:#fff;">${window.esc(activeMc ? activeMc.name : 'Varsayılan')}</b></div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;">
+        <button type="button" style="${tabBtnStyle(mineTab === 'bg', '#fde68a')}" onclick="window.setRdsMineTab('bg','${roomId}')">
+          <span style="font-weight:800;color:${mineTab === 'bg' ? '#fde68a' : '#cbd5e1'};">🖼️ Arka Plan</span>
+          <b style="color:#fff;font-size:10px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(activeBg ? activeBg.name : 'Varsayılan')}</b>
+        </button>
+        <button type="button" style="${tabBtnStyle(mineTab === 'seat', '#67e8f9')}" onclick="window.setRdsMineTab('seat','${roomId}')">
+          <span style="font-weight:800;color:${mineTab === 'seat' ? '#67e8f9' : '#cbd5e1'};">💺 Koltuk</span>
+          <b style="color:#fff;font-size:10px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(activeSeat ? activeSeat.name : 'Klasik')}</b>
+        </button>
+        <button type="button" style="${tabBtnStyle(mineTab === 'minichat', '#c084fc')}" onclick="window.setRdsMineTab('minichat','${roomId}')">
+          <span style="font-weight:800;color:${mineTab === 'minichat' ? '#c084fc' : '#cbd5e1'};">💬 Mini Chat</span>
+          <b style="color:#fff;font-size:10px;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(activeMc ? activeMc.name : 'Varsayılan')}</b>
+        </button>
       </div>
     </div>
-    <div style="font-size:12px;font-weight:800;color:#fde68a;margin-bottom:8px;">Satın Aldığım Arka Planlar (${ownedBgs.length})</div>
-    ${ownedBgs.length ? `<div class="rds-grid">${ownedBgs.map(bg => renderFixedCardHtml(roomId, room, 'bg', bg)).join('')}</div>` : `<div style="font-size:11.5px;color:#94a3b8;padding:10px 0 14px;">Henüz arka plan satın almadın.</div>`}
-    <div style="font-size:12px;font-weight:800;color:#67e8f9;margin:6px 0 8px;">Koltuk Tasarımlarım (${ownedSeats.length})</div>
-    <div class="rds-grid">${ownedSeats.map(s => renderFixedCardHtml(roomId, room, 'seat', s)).join('')}</div>
-    <div style="font-size:12px;font-weight:800;color:#c084fc;margin:6px 0 8px;">Mini Chat Tasarımlarım (${ownedMcs.length})</div>
-    <div class="rds-grid">${ownedMcs.map(m => renderFixedCardHtml(roomId, room, 'minichat', m)).join('')}</div>
+    ${listHtml}
   `;
 }
 
@@ -927,6 +954,23 @@ window.openDesignConfirmOverlay = function(kind, itemId, roomId) {
       <div style="display:flex;gap:10px;">
         <button type="button" class="rds-btn-yes" onclick="window.executeBuyRoomDesign('${kind}','${window.esc(item.id)}','${roomId}')">EVET</button>
         <button type="button" class="rds-btn-no" onclick="window.closeRdsSubOverlay('rds-confirm-overlay')">HAYIR</button>
+      </div>
+    </div>`;
+  document.body.appendChild(div);
+};
+
+window.openResetRoomDesignsConfirm = function(roomId) {
+  window.closeRdsSubOverlay('rds-reset-confirm-overlay');
+  const div = document.createElement('div');
+  div.id = 'rds-reset-confirm-overlay';
+  div.className = 'rds-sub-overlay';
+  div.onclick = (e) => { if (e.target === div) window.closeRdsSubOverlay('rds-reset-confirm-overlay'); };
+  div.innerHTML = `
+    <div class="rds-confirm-card">
+      <div style="font-size:15px;font-weight:800;color:#fff;line-height:1.4;">Varsayılana dönmek istediğine emin misin?</div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="btn-secondary" style="flex:1;padding:11px;font-size:12.5px;font-weight:800;" onclick="window.closeRdsSubOverlay('rds-reset-confirm-overlay')">Vazgeçtim</button>
+        <button type="button" class="rds-btn-no" style="flex:1;padding:11px;font-size:12.5px;" onclick="window.closeRdsSubOverlay('rds-reset-confirm-overlay');window.resetAllRoomDesigns('${roomId}');">Varsayılana Dön</button>
       </div>
     </div>`;
   document.body.appendChild(div);
