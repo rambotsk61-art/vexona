@@ -185,7 +185,7 @@ window.VEXONA_STORE_ITEMS = [
 window.VEXONA_BADGES = [
   { id: 'b_vip', label: 'VIP Rozeti', customIcon: 'vip', desc: 'VIP üyelere özel VIP rozeti' },
   { id: 'b_founder', label: '🏆 Kurucu Üye', desc: 'İlk nesil LOBIYOGO üyesi' },
-  { id: 'b_voice', label: '🎙️ Ses Yıldızı', desc: 'Sesli odalarda aktif konuşmacı' },
+  { id: 'b_voice', label: '💬 Oda Yıldızı', desc: 'Toplu sohbet odalarında aktif üye' },
   { id: 'b_streak7', label: '⚡ 7 Gün Seri', desc: '7 gün üst üste giriş serisi' },
   { id: 'b_wheel', label: '🎡 Şanslı Oyuncu', desc: 'Günlük şans çarkını çevir' },
   { id: 'b_social', label: '💬 Sosyal Kelebek', desc: 'Gönderilere tepki veya anket oyu ver' },
@@ -250,7 +250,7 @@ window.VEXONA_INITIAL_STATE = {
   users: [
     {
       id: 'u_me', profileId: 'VX-100101', name: 'KuzeyNova', username: '@kuzeynova', role: 'user', gender: 'male',
-      bio: 'Strateji, gece sohbetleri ve sesli turnuvalar 🚀',
+      bio: 'Strateji, gece sohbetleri ve toplu turnuvalar 🚀',
       profileTrack: 'lofi_night',
       level: 14, popularity: 12450, protection: 3200, giftsReceived: 48,
       orbs: 2450, vip: false, followers: 1280, following: 194,
@@ -270,7 +270,7 @@ window.VEXONA_INITIAL_STATE = {
         shoeColor: '#22d3ee', accessory: 'headset', hat: 'none', wings: 'none', aura: 'neon', pose: 'wave', outfitStyle: 'cyber'
       },
       inventory: ['it_acc_headset', 'it_aura_neon', 'it_hat_cap'],
-      badges: ['🏆 Kurucu Üye', '🎙️ Ses Yıldızı', '⚡ 7 Gün Seri'],
+      badges: ['🏆 Kurucu Üye', '💬 Oda Yıldızı', '⚡ 7 Gün Seri'],
       giftCollection: { g_rose: 18, g_crystal_heart: 9, g_star: 4, g_crown: 2 },
       followingIds: ['u_zeynep', 'u_emir']
     },
@@ -340,12 +340,12 @@ window.VEXONA_INITIAL_STATE = {
       ownerId: 'u_emir', modIds: ['u_selin'], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: false,
       lockedSeats: [9], effect: 'neon', audienceIds: ['u_zeynep', 'u_mira'],
-      rules: 'Saygılı iletişim, spam yasak, mikrofona sıra ile katıl.',
+      rules: 'Saygılı iletişim, spam yasak, sohbete keyifle katıl.',
       seats: [
-        { userId: 'u_emir', micOn: true, speaking: true, muted: false },
-        { userId: 'u_selin', micOn: true, speaking: false, muted: false },
+        { userId: 'u_emir', micOn: false, speaking: false, muted: false },
+        { userId: 'u_selin', micOn: false, speaking: false, muted: false },
         { userId: 'u_arden', micOn: false, speaking: false, muted: false },
-        null, null, null, null, null, null, null
+        null, null, null, null, null, null, null,
       ],
       messages: [
         { id: 'm1', type: 'system', text: 'Odaya hoş geldin! Boş bir koltuğa tıklayarak katılabilirsin.' },
@@ -358,11 +358,11 @@ window.VEXONA_INITIAL_STATE = {
       categoryId: 'moba_arena', cover: 'assets/cat_moba_arena.jpg',
       ownerId: 'u_mira', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
-      rules: 'Yalnızca +18 takım oyunu, mikrofon zorunlu değil.',
+      rules: 'Yalnızca +18 takım oyunu, saygılı iletişim.',
       seats: [
-        { userId: 'u_mira', micOn: true, speaking: true, muted: false },
-        { userId: 'u_zeynep', micOn: true, speaking: false, muted: false },
-        null, null, null, null, null, null, null, null
+        { userId: 'u_mira', micOn: false, speaking: false, muted: false },
+        { userId: 'u_zeynep', micOn: false, speaking: false, muted: false },
+        null, null, null, null, null, null, null, null,
       ],
       messages: [
         { id: 'm4', type: 'system', text: 'Otomatik eşleşme açık — 8 boş koltuk var.' },
@@ -370,13 +370,13 @@ window.VEXONA_INITIAL_STATE = {
       ]
     },
     {
-      id: 'rm_3', roomCode: 'IH-6R31M4', name: 'Köylü Vampir Gecesi', desc: 'Kim hain, kim masum? Sesli tartışma ve oylama!',
+      id: 'rm_3', roomCode: 'IH-6R31M4', name: 'Köylü Vampir Gecesi', desc: 'Kim hain, kim masum? Toplu tartışma ve oylama!',
       categoryId: 'goose_deduction', cover: 'assets/cat_goose_deduction.jpg',
       ownerId: 'u_zeynep', modIds: [], maxUsers: 10, isPrivate: false,
       password: '', autoMatch: true, locked: false, isNew: true,
-      rules: 'Tartışma sırasında söz kesmeyin, eğlence amaçlı oynayın.',
+      rules: 'Tartışma sırasında saygılı olun, eğlence amaçlı oynayın.',
       seats: [
-        { userId: 'u_zeynep', micOn: true, speaking: true, muted: false },
+        { userId: 'u_zeynep', micOn: false, speaking: false, muted: false },
         null, null, null, null, null, null, null, null, null
       ],
       messages: [
@@ -482,9 +482,8 @@ window.VEXONA_INITIAL_STATE = {
     {
       id: 'c_zeynep', userId: 'u_zeynep', unread: 2, request: false,
       messages: [
-        { id: 'dm1', from: 'them', text: 'Selam! Bu akşamki Music & Chill odasına bekleriz 🎧', time: '21:10' },
+        { id: 'dm1', from: 'them', text: 'Selam! Bu akşamki Music & Chill odasına bekleriz 🎵', time: '21:10' },
         { id: 'dm2', from: 'me', text: 'Kesinlikle uğrayacağım, harika görünüyor!', time: '21:12' },
-        { id: 'dm3', from: 'them', type: 'voice', duration: '0:07', text: 'Sesli mesaj (0:07)', time: '21:13' },
         { id: 'dm4', from: 'them', text: 'Moderatör yetkisi de verebilirim istersen ✨', time: '21:14', read: true }
       ]
     },
@@ -503,7 +502,7 @@ window.VEXONA_INITIAL_STATE = {
   ],
   quests: [
     { id: 'q1', title: 'Günlük Giriş Yap', reward: 150, progress: 1, target: 1, claimed: false, icon: '📅' },
-    { id: 'q2', title: 'Bir Sesli Odaya Katıl', reward: 200, progress: 0, target: 1, claimed: false, icon: '🎙️' },
+    { id: 'q2', title: 'Bir Toplu Sohbet Odasına Katıl', reward: 200, progress: 0, target: 1, claimed: false, icon: '💬' },
     { id: 'q3', title: 'Arkadaşına Hediye Gönder', reward: 250, progress: 0, target: 1, claimed: false, icon: '🎁' },
     { id: 'q4', title: 'Avatarını Kişiselleştir', reward: 180, progress: 0, target: 1, claimed: false, icon: '🧑‍🎤' },
     { id: 'q5', title: 'Sosyal Akışta Gönderi Paylaş', reward: 220, progress: 0, target: 1, claimed: false, icon: '✍️' }

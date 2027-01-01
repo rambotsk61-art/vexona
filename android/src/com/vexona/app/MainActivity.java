@@ -117,34 +117,7 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
-                runOnUiThread(() -> {
-                    Uri origin = request.getOrigin();
-                    String originStr = origin != null ? origin.toString() : "";
-                    boolean isLocalApp = originStr.startsWith("file://");
-                    if (!isLocalApp) {
-                        request.deny();
-                        return;
-                    }
-
-                    List<String> audioOnly = new ArrayList<>();
-                    for (String res : request.getResources()) {
-                        if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
-                            audioOnly.add(res);
-                        }
-                    }
-                    if (audioOnly.isEmpty()) {
-                        request.deny();
-                        return;
-                    }
-
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-                            checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        pendingWebPermission = request;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
-                    } else {
-                        request.grant(audioOnly.toArray(new String[0]));
-                    }
-                });
+                runOnUiThread(() -> request.deny());
             }
 
             @Override
@@ -259,15 +232,6 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_RECORD_AUDIO && pendingWebPermission != null) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
-            if (granted) {
-                pendingWebPermission.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-            } else {
-                pendingWebPermission.deny();
-            }
-            pendingWebPermission = null;
-        }
     }
 
     @Override

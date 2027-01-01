@@ -445,14 +445,6 @@
           msgs.forEach((m) => {
             if (!seen.has(m.id)) {
               const entry = { id: m.id, author: m.senderName || 'Oyuncu', text: m.text, type: m.type || 'text', remote: true };
-              if (m.type === 'voice') {
-                entry.audioUrl = m.audioUrl || '';
-                entry.audioPath = m.audioPath || '';
-                entry.durationSec = Number(m.durationSec) || 0;
-                entry.duration = m.duration || '';
-                entry.mimeType = m.mimeType || '';
-                entry.fileSize = Number(m.fileSize) || 0;
-              }
               room.messages.push(entry);
               added = true;
             }
@@ -475,19 +467,11 @@
         id: msgId,
         roomId: String(roomId),
         senderId: uid,
-        senderName: String(msg.author || 'Oyuncu').slice(0, 40),
+        senderName: String(msg.senderName || msg.author || 'Oyuncu').slice(0, 40),
         text: String(msg.text).slice(0, 1000),
         type: String(msg.type || 'text').slice(0, 24),
         createdAtMs: Date.now(),
       };
-      if (msg.type === 'voice') {
-        if (msg.audioUrl) docData.audioUrl = String(msg.audioUrl).slice(0, 1024);
-        if (msg.audioPath) docData.audioPath = String(msg.audioPath).slice(0, 256);
-        if (msg.duration) docData.duration = String(msg.duration).slice(0, 16);
-        if (Number(msg.durationSec) > 0) docData.durationSec = Math.min(60, Math.round(Number(msg.durationSec)));
-        if (msg.mimeType && /^audio\//i.test(String(msg.mimeType))) docData.mimeType = String(msg.mimeType).slice(0, 64);
-        if (Number(msg.fileSize) > 0 && Number(msg.fileSize) <= 2097152) docData.fileSize = Math.round(Number(msg.fileSize));
-      }
       await state.sdk.fsMod.setDoc(ref, docData);
       return { ok: true, id: msgId };
     } catch (err) {
@@ -543,14 +527,6 @@
         type: String(msg.type || 'text').slice(0, 24),
         createdAtMs: Date.now(),
       };
-      if (msg.type === 'voice') {
-        if (msg.audioUrl) docData.audioUrl = String(msg.audioUrl).slice(0, 1024);
-        if (msg.audioPath) docData.audioPath = String(msg.audioPath).slice(0, 256);
-        if (msg.duration) docData.duration = String(msg.duration).slice(0, 16);
-        if (Number(msg.durationSec) > 0) docData.durationSec = Math.min(60, Math.round(Number(msg.durationSec)));
-        if (msg.mimeType && /^audio\//i.test(String(msg.mimeType))) docData.mimeType = String(msg.mimeType).slice(0, 64);
-        if (Number(msg.fileSize) > 0 && Number(msg.fileSize) <= 2097152) docData.fileSize = Math.round(Number(msg.fileSize));
-      }
       await state.sdk.fsMod.setDoc(ref, docData);
       return { ok: true, id: msgId };
     } catch (err) {

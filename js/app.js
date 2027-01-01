@@ -217,9 +217,6 @@ window.openModal = (type, payload = null) => {
   window.renderOverlays();
 };
 window.closeModal = () => {
-  if (window.ui.modal?.type === 'direct_chat' && typeof window.cleanupVoiceResources === 'function') {
-    window.cleanupVoiceResources();
-  }
   window.ui.dmEmojiOpen = false;
   window.ui.dmGiftOpen = false;
   if (window.ui.modal?.type === 'exit_confirm') {
@@ -573,7 +570,7 @@ window.autoMatchRoom = function(catId = null) {
 };
 
 window.submitCreateRoom = async function() {
-  const name = (document.getElementById('cr-name')?.value || '').trim() || 'LOBIYOGO Sesli Oda';
+  const name = (document.getElementById('cr-name')?.value || '').trim() || 'LOBIYOGO Toplu Sohbet Odası';
   const desc = (document.getElementById('cr-desc')?.value || '').trim() || 'Keyifli sohbet ve oyun odası';
   const catId = document.getElementById('cr-cat')?.value || 'battle_royale';
   const maxUsers = Math.min(10, Math.max(2, parseInt(document.getElementById('cr-max')?.value || '10', 10) || 10));
@@ -636,7 +633,7 @@ window.submitCreateRoom = async function() {
   window.progressQuest('q2');
   window.renderApp();
   window.renderOverlays();
-  window.showToast('🎙️ Odan açıldı!');
+  window.showToast('💬 Toplu sohbet odan açıldı!');
 };
 
 window.crSyncDraft = function() {
@@ -844,9 +841,6 @@ window.leaveVoiceRoom = function(confirmed = false) {
     }
     return;
   }
-  if (typeof window.cleanupVoiceResources === 'function') {
-    window.cleanupVoiceResources();
-  }
   window.closeAllModals();
   const leavingId = window.ui.activeRoomId;
   if (leavingId) {
@@ -894,12 +888,12 @@ window.clickSeat = function(roomId, idx) {
     // Move from previous seat if seated
     const prev = room.seats.findIndex(s => s && s.userId === me.id);
     if (prev >= 0) room.seats[prev] = null;
-    room.seats[idx] = { userId: me.id, micOn: true, speaking: true, muted: false };
+    room.seats[idx] = { userId: me.id, micOn: false, speaking: false, muted: false };
     room.audienceIds = (room.audienceIds || []).filter(uid => uid !== me.id);
     window.renderOverlays();
     window.saveVexonaState();
   } else if (seat.userId === me.id) {
-    window.toggleMyMic(roomId);
+    window.openFullUserProfile(seat.userId);
   } else if (isModOrOwner) {
     window.openModal('seat_actions', { roomId, seatIdx: idx });
   } else {
@@ -921,35 +915,7 @@ window.standUpSeat = function(roomId) {
   }
 };
 
-window.toggleMyMic = async function(roomId) {
-  const room = window.state.rooms.find(r => r.id === roomId);
-  if (!room) return;
-  const me = window.getMe();
-  const seat = room.seats.find(s => s && s.userId === me.id);
-  if (!seat) {
-    window.showToast('Konuşmak için önce boş bir koltuğa otur!');
-    return;
-  }
-  if (seat.muted) { window.showToast('Oda yöneticisi mikrofonunu susturdu'); return; }
-  seat.micOn = !seat.micOn;
-  seat.speaking = seat.micOn;
-
-  // Attempt real microphone stream when turning mic on (fallback silently if unavailable)
-  if (seat.micOn && navigator.mediaDevices?.getUserMedia && !window.ui.realMicStream) {
-    try {
-      window.ui.realMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      window.showToast('🎤 Gerçek mikrofon aktif');
-    } catch {
-      window.showToast('🎤 Mikrofon simülasyonu aktif');
-    }
-  } else if (!seat.micOn && window.ui.realMicStream) {
-    window.ui.realMicStream.getTracks().forEach(t => t.stop());
-    window.ui.realMicStream = null;
-  }
-
-  window.renderOverlays();
-  window.saveVexonaState();
-};
+window.toggleMyMic = function() {};
 
 window.sendRoomMessage = function(roomId) {
   const input = document.getElementById('room-chat-input');
@@ -1544,15 +1510,7 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   }
 };
 
-window.toggleRoomSpeaker = function() {
-  window.ui.roomSpeakerMuted = !window.ui.roomSpeakerMuted;
-  try {
-    document.querySelectorAll('audio').forEach(a => { a.muted = !!window.ui.roomSpeakerMuted; });
-  } catch {}
-  window.vibrateTap?.(10);
-  window.renderOverlays();
-  window.showToast(window.ui.roomSpeakerMuted ? '🎧 Oda sesleri kapatıldı (duymuyorsun)' : '🎧 Oda sesleri açıldı');
-};
+window.toggleRoomSpeaker = function() {};
 
 window.rollRoomDice = function(roomId) {
   const room = (window.state.rooms || []).find(r => r.id === roomId);
@@ -2483,17 +2441,7 @@ window.togglePostReaction = function(postId, emoji) {
   window.vibrateTap(8);
   window.renderApp();
 };
-window.sendVoiceNote = function(targetId) {
-  if (typeof window.isDmBlockedBetween === 'function' && window.isDmBlockedBetween(targetId)) {
-    window.showToast('⛔ Bu kullanıcıyla mesajlaşma engellendi.');
-    return;
-  }
-  if (typeof window.startVoiceRecording === 'function') {
-    window.startVoiceRecording('dm', targetId);
-    return;
-  }
-  window.showToast('⚠️ Ses kayıt modülü yüklenemedi.');
-};
+window.sendVoiceNote = function() {};
 window.reactDirectMessage = function(targetId, idx, emoji) {
   const conv = window.state.conversations.find(c => c.userId === targetId);
   if (!conv || !conv.messages[idx]) return;

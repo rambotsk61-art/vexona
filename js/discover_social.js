@@ -434,7 +434,7 @@ window.sendSocialChatInvite = function() {
     roomId: room.id,
     senderId: me.id,
     recipientId: target.id,
-    text: `🎙️ ${me.name} seni "${room.name}" odasına davet etti.`,
+    text: `💬 ${me.name} seni "${room.name}" odasına davet etti.`,
     time: window.nowTime ? window.nowTime() : 'Şimdi',
     createdAtMs: Date.now(),
     read: false,

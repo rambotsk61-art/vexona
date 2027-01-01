@@ -552,7 +552,7 @@
     return `
       <div class="list-card" style="flex-direction:column;align-items:stretch;gap:6px;padding:12px;background:rgba(168,85,247,0.12);border-color:rgba(192,132,252,0.4);">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <b style="font-size:12.5px;color:#fff;">🎙️ Oda Sahibi & Yayıncı Özeti</b>
+          <b style="font-size:12.5px;color:#fff;">💬 Oda Sahibi Özeti</b>
           <span class="badge-pill amber" style="font-size:10px;">${tier}</span>
         </div>
         <div style="font-size:11.5px;color:#e2e8f0;display:flex;justify-content:space-between;">

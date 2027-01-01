@@ -1,7 +1,7 @@
 {
-  "name": "LOBIYOGO — Sosyal Sesli Sohbet & Oyun Topluluğu",
+  "name": "LOBIYOGO — Sosyal Toplu Sohbet & Oyun Topluluğu",
   "short_name": "LOBIYOGO",
-  "description": "Yeni nesil sesli sohbet odaları, oyun toplulukları, kişiselleştirilebilir avatarlar, dijital hediyeler ve Oyun Hesabı Alım Satım platformu.",
+  "description": "Yeni nesil toplu sohbet odaları, oyun toplulukları, kişiselleştirilebilir avatarlar, dijital hediyeler ve Oyun Hesabı Alım Satım platformu.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#070913",

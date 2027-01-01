@@ -18,7 +18,6 @@ window.MOD_APP_ISSUES = [
   { id: 'freeze', label: 'Uygulama donuyor' },
   { id: 'crash', label: 'Uygulama çöküyor' },
   { id: 'chat_broken', label: 'Sohbet çalışmıyor' },
-  { id: 'audio_mic', label: 'Mikrofon veya ses sorunu' },
   { id: 'room_create', label: 'Oda oluşturma sorunu' },
   { id: 'room_join', label: 'Odaya katılma sorunu' },
   { id: 'gold_balance', label: 'Altın bakiyesi sorunu' },

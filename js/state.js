@@ -169,11 +169,8 @@ window.ui = {
   exchangeFilter: 'Tümü',
   messagesFilter: 'chats', // chats | requests | friends
   selectedCatId: null,
-  realMicStream: null,
   wheelSpinning: false,
-  wheelAngle: 0,
-  playingVoiceId: null,
-  playingProfileTrack: false
+  wheelAngle: 0
 };
 
 window.getMe = function() {
@@ -256,42 +253,3 @@ window.esc = function(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 };
 
-/* Speaking visualizer pulse simulation inside active voice room (in-place DOM update, no re-render/flicker) */
-setInterval(() => {
-  if (!window.ui.activeRoomId) return;
-  const room = window.state.rooms.find(r => r.id === window.ui.activeRoomId);
-  if (!room) return;
-  room.seats.forEach((seat, idx) => {
-    if (!seat || !seat.micOn || seat.muted) return;
-    if (seat.userId === window.state.currentUserId) return;
-    const next = Math.random() > 0.45;
-    if (seat.speaking === next) return;
-    seat.speaking = next;
-    const slot = document.querySelector(`.seat-slot[data-seat-idx="${idx}"]`);
-    if (!slot) return;
-    const circle = slot.querySelector('.seat-circle');
-    if (circle) {
-      circle.classList.toggle('speaking', next);
-      const waves = circle.querySelector('.seat-speaking-waves');
-      const micTop = circle.querySelector('.seat-speaking-mic');
-      if (next && !waves) {
-        const w = document.createElement('span');
-        w.className = 'seat-speaking-waves';
-        w.setAttribute('aria-hidden', 'true');
-        w.innerHTML = '<span></span><span></span>';
-        circle.prepend(w);
-      } else if (!next && waves) {
-        waves.remove();
-      }
-      if (next && !micTop) {
-        const m = document.createElement('span');
-        m.className = 'seat-speaking-mic';
-        m.setAttribute('aria-label', 'Konuşuyor');
-        m.textContent = '🎤';
-        circle.appendChild(m);
-      } else if (!next && micTop) {
-        micTop.remove();
-      }
-    }
-  });
-}, 2400);

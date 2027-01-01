@@ -146,19 +146,12 @@ window.renderVoiceRoomOverlay = function(roomId) {
           </div>`;
         }
         const u = window.getUser(seat.userId);
-        const isSpeaking = Boolean(seat.speaking && seat.micOn && !seat.muted);
         const ownerTag = room.ownerId === u.id ? '<span class="seat-role-dot">SAHİP</span>' : (room.modIds || []).includes(u.id) ? '<span class="seat-role-dot mod">MOD</span>' : '';
-        const micClass = seat.muted ? 'locked' : seat.micOn ? 'on' : 'off';
-        const micIcon = seat.muted ? '🚫' : seat.micOn ? '🎤' : '🔇';
         return `
         <div class="seat-slot" data-seat-idx="${idx}" onclick="window.clickSeat('${room.id}', ${idx})">
-          <div class="seat-circle occupied ${isSpeaking ? 'speaking' : ''} ${seat.muted ? 'is-muted' : ''}">
-            ${isSpeaking ? '<span class="seat-speaking-waves" aria-hidden="true"><span></span><span></span></span>' : ''}
+          <div class="seat-circle occupied">
             ${window.renderUserAvatar(u, pkVisible ? 32 : 38, false)}
             ${ownerTag}
-            ${isSpeaking ? '<span class="seat-speaking-mic" aria-label="Konuşuyor">🎤</span>' : ''}
-            ${seat.muted ? '<span class="seat-muted-pill">Susturuldu</span>' : ''}
-            <span class="seat-mic-badge ${micClass}">${micIcon}</span>
           </div>
           <div class="seat-label">${window.esc(u.name)}</div>
         </div>`;
@@ -195,7 +188,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
       const uniqueAud = [...new Set(audience)];
       if (!uniqueAud.length) return '';
       return `
-      <div class="room-audience-bar" aria-label="Dinleyiciler">
+      <div class="room-audience-bar" aria-label="İzleyiciler">
         <span class="audience-count">👀 ${uniqueAud.length}</span>
         <div class="audience-list">
           ${uniqueAud.map(uid => {
@@ -216,12 +209,9 @@ window.renderVoiceRoomOverlay = function(roomId) {
     <!-- Framed Compact Mini Text Chat -->
     <div class="room-chat-frame">
       <div class="room-chat-area" id="room-chat-scroll">
-        ${room.messages.map(m => {
+        ${room.messages.filter(m => m && m.type !== 'voice').map(m => {
           if (m.type === 'system') return `<div class="chat-bubble system">${window.esc(m.text)}</div>`;
           if (m.type === 'gift') return `<div class="chat-bubble system">🎁 <b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
-          if (m.type === 'voice') {
-            return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author || 'Oyuncu')}</span>${typeof window.renderVoiceMessagePlayer === 'function' ? window.renderVoiceMessagePlayer(m) : window.esc(m.text || 'Sesli mesaj')}</div>`;
-          }
           return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author)}</span>${window.esc(m.text)}</div>`;
         }).join('')}
       </div>
@@ -229,29 +219,17 @@ window.renderVoiceRoomOverlay = function(roomId) {
 
     ${window.ui.emojiPickerOpen ? `
       <div style="position:relative;z-index:3;display:flex;align-items:center;justify-content:space-around;padding:7px 10px;background:rgba(14,18,38,0.96);border-top:1px solid var(--border-subtle);">
-        ${['🔥','🎉','👏','💜','⚡','🎧','😂','👑','🚀','💎'].map(em => `<button style="font-size:20px;padding:3px 6px;" onclick="window.sendRoomEmoji('${room.id}','${em}')">${em}</button>`).join('')}
+        ${['🔥','🎉','👏','💜','⚡','😂','👑','🚀','💎'].map(em => `<button style="font-size:20px;padding:3px 6px;" onclick="window.sendRoomEmoji('${room.id}','${em}')">${em}</button>`).join('')}
       </div>
     ` : ''}
 
-    <!-- Fixed Bottom Message & Voice Controls Bar -->
+    <!-- Fixed Bottom Message Controls Bar -->
     ${(() => {
       const _roomDraft = (window.ui._roomChatDraftByRoom && window.ui._roomChatDraftByRoom[room.id]) || '';
       const _safeDraft = window.SENTINEL ? window.SENTINEL.escAttr(_roomDraft) : window.esc(_roomDraft);
       const _hasDraft = _roomDraft.trim().length > 0;
       return `
     <div id="room-controls-bar" class="room-controls-bar${_hasDraft ? ' typing-active' : ''}">
-      <button class="icon-btn" style="background:${mySeat && mySeat.micOn ? 'rgba(16,185,129,0.22)' : 'rgba(244,63,94,0.2)'};color:${mySeat && mySeat.micOn ? '#6ee7b7' : '#fda4af'};" onclick="window.toggleMyMic('${room.id}')" title="Mikrofon">
-        ${mySeat && mySeat.micOn ? window.VEXONA_ICONS.micOn : window.VEXONA_ICONS.micOff}
-      </button>
-      <button class="icon-btn" style="background:${window.ui.roomSpeakerMuted ? 'rgba(244,63,94,0.2)' : 'rgba(34,211,238,0.22)'};color:${window.ui.roomSpeakerMuted ? '#fda4af' : '#67e8f9'};" onclick="window.toggleRoomSpeaker()" title="${window.ui.roomSpeakerMuted ? 'Oda Seslerini Aç' : 'Oda Seslerini Kapat'}" aria-label="${window.ui.roomSpeakerMuted ? 'Hoparlörü Aç' : 'Hoparlörü Kapat'}">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 14v-2a8 8 0 0 1 16 0v2"/>
-          <rect x="2" y="13" width="4" height="6" rx="1.5"/>
-          <rect x="18" y="13" width="4" height="6" rx="1.5"/>
-          <path d="M18 19a3 3 0 0 1-3 3h-2"/>
-          ${window.ui.roomSpeakerMuted ? '<line x1="3" y1="3" x2="21" y2="21"/>' : ''}
-        </svg>
-      </button>
       ${mySeat ? `<button class="icon-btn room-ctrl-hide-on-type" onclick="window.standUpSeat('${room.id}')" title="Koltuktan Kalk">⬇️</button>` : ''}
       <input id="room-chat-input" class="room-chat-input" type="text" value="${_safeDraft}" placeholder="Mesaj yaz..." onfocus="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" oninput="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" onblur="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(false)" onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
       <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(167,139,250,0.22);color:#e9d5ff;" onclick="window.rollRoomDice('${room.id}')" title="Zar At" aria-label="Zar At">🎲</button>
@@ -329,7 +307,7 @@ window.renderActiveModal = function(modal) {
     <div class="lb-fullscreen${noAnim}" role="dialog" aria-modal="true" aria-label="Odalarımı Yönet">
       <div class="lb-fs-body">
         <div class="sheet-header">
-          <div class="sheet-title">🎙️ Oda Yönetimi (${myRooms.length}/4)</div>
+          <div class="sheet-title">💬 Oda Yönetimi (${myRooms.length}/4)</div>
           <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
         </div>
         ${window.GROWTH && typeof window.GROWTH.renderCreatorEconomyCard === 'function' ? window.GROWTH.renderCreatorEconomyCard() : ''}
@@ -368,7 +346,7 @@ window.renderActiveModal = function(modal) {
     const isMatch = dr.autoMatch !== undefined ? Boolean(dr.autoMatch) : true;
     const kbOn = `onfocus="window.ui.crKeyboardOpen=true" onblur="window.ui.crKeyboardOpen=false" oninput="window.crSyncDraft&&window.crSyncDraft()"`;
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎙️ Yeni Sesli Oda Aç (${myCount}/4)</div><button class="icon-btn" aria-label="Kapat" onclick="window.crHandleBackNavigation ? window.crHandleBackNavigation() : window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="sheet-header"><div class="sheet-title">💬 Yeni Toplu Sohbet Odası Aç (${myCount}/4)</div><button class="icon-btn" aria-label="Kapat" onclick="window.crHandleBackNavigation ? window.crHandleBackNavigation() : window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       ${window.ui.crExitConfirm ? `
         <div style="background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.55);border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;">
           <div style="font-size:13.5px;font-weight:800;color:#fecdd3;">⚠️ İlerlemen kaybolacak</div>
@@ -470,7 +448,6 @@ window.renderActiveModal = function(modal) {
             </div>
             ${u.id !== window.state.currentUserId ? `
               <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${s.muted ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','voice_toggle')">${s.muted ? '🎤 Konuşmasını Aç' : '🔇 Konuşmasını Engelle'}</button>
                 <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isTM ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','text_toggle')">${isTM ? '💬 Yazmasını Aç' : '🚫 Yazmasını Engelle'}</button>
                 <button class="btn-danger" style="padding:4px 7px;font-size:10.5px;" onclick="window.ownerModAction('${room.id}','${u.id}','kick')">🚪 Odadan At</button>
               </div>` : ''}
@@ -582,16 +559,10 @@ window.renderActiveModal = function(modal) {
       </header>
 
       <div class="dm-fs-thread" id="dm-scroll">
-        ${(conv?.messages || []).length ? (conv.messages).map((m, idx) => {
-          const mid = m.id || ('dm_' + idx);
-          const isPlaying = window.ui.playingVoiceId === mid;
+        ${(conv?.messages || []).filter(m => m && m.type !== 'voice').length ? (conv.messages).filter(m => m && m.type !== 'voice').map((m, idx) => {
           let content = '';
           let extraCls = '';
-          if (m.type === 'voice') {
-            content = typeof window.renderVoiceMessagePlayer === 'function'
-              ? window.renderVoiceMessagePlayer(m)
-              : `<span style="font-size:12px;">🎙️ ${window.esc(m.text || 'Sesli mesaj')}</span>`;
-          } else if (m.type === 'gift') {
+          if (m.type === 'gift') {
             extraCls = ' gift';
             content = `<div class="dm-gift-bubble">
                 <span class="dm-gift-ico">${m.giftIcon || '🎁'}</span>
@@ -616,7 +587,7 @@ window.renderActiveModal = function(modal) {
               ${['❤️','😂','🔥','👍'].map(em => `<button onclick="window.reactDirectMessage('${u.id}', ${idx}, '${em}')" title="Tepki ver">${em}</button>`).join('')}
             </div>
           </div>`;
-        }).join('') : `<div style="text-align:center;color:var(--text-muted);font-size:12.5px;margin:auto 0;">İlk mesajı, sesli notu veya hediyeyi sen gönder ✨</div>`}
+        }).join('') : `<div style="text-align:center;color:var(--text-muted);font-size:12.5px;margin:auto 0;">İlk mesajı veya hediyeyi sen gönder ✨</div>`}
       </div>
 
       ${(() => {
@@ -668,10 +639,7 @@ window.renderActiveModal = function(modal) {
           </div>
         ` : ''}
 
-        ${typeof window.renderVoiceRecorderBar === 'function' ? window.renderVoiceRecorderBar('dm', u.id) : ''}
-
         <div class="dm-fs-composer">
-          <button class="icon-btn" onclick="window.startVoiceRecording ? window.startVoiceRecording('dm','${u.id}') : window.sendVoiceNote('${u.id}')" title="Sesli Mesaj Kaydet" aria-label="Sesli Mesaj Kaydet">🎙️</button>
           <button class="icon-btn ${window.ui.dmEmojiOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmEmoji()" title="Emoji">😊</button>
           <button class="icon-btn dm-gift-btn ${window.ui.dmGiftOpen ? 'dm-btn-active' : ''}" onclick="window.toggleDmGift()" title="Hediye Gönder">🎁</button>
           <input id="dm-input" class="room-chat-input" type="text" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')window.sendDirectMessage('${u.id}')" />
@@ -1089,7 +1057,7 @@ window.renderActiveModal = function(modal) {
               <span class="badge-pill" style="font-size:9px;">Sv.${u.level}</span>
               ${u.online ? `<span class="badge-pill emerald" style="font-size:8.5px;padding:1px 5px;">Çevrimiçi</span>` : ''}
             </div>
-            <div class="list-card-sub" style="font-size:10.5px;">${rm ? `🎙️ ${window.esc(rm.name)}${rm.roomCode ? ` (${window.esc(rm.roomCode)})` : ''}` : window.esc(u.bio || 'Yeni arkadaş önerisi')}</div>
+            <div class="list-card-sub" style="font-size:10.5px;">${rm ? `💬 ${window.esc(rm.name)}${rm.roomCode ? ` (${window.esc(rm.roomCode)})` : ''}` : window.esc(u.bio || 'Yeni arkadaş önerisi')}</div>
           </div>
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0;">
@@ -1168,7 +1136,7 @@ window.renderActiveModal = function(modal) {
           <div style="font-size:10px;color:var(--text-secondary);margin-top:4px;">Üretimde sunucuda yalnızca SHA-256 özetleri saklanır.</div>
         </div>
       ` : ''}
-      <div class="list-card"><div><div class="list-card-title">E2EE Mesaj & Sesli Oda Güvenliği</div><div class="list-card-sub">Zarf: <code>signal-x3dh-dr-v1</code> • Bildirimler içerik gizler • Ses: <code>DTLS-SRTP</code></div></div><button class="btn-secondary" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="window.runE2EEDemoTest()">E2EE Test</button></div>
+      <div class="list-card"><div><div class="list-card-title">E2EE Mesaj & Oda Güvenliği</div><div class="list-card-sub">Zarf: <code>signal-x3dh-dr-v1</code> • Bildirimler içerik gizler</div></div><button class="btn-secondary" style="padding:5px 9px;font-size:11px;white-space:nowrap;" onclick="window.runE2EEDemoTest()">E2EE Test</button></div>
       <div class="list-card"><div><div class="list-card-title">Ödeme & Para Hareketi Güvenliği</div><div class="list-card-sub">Double-Entry Ledger • <code>Idempotency-Key</code> • Webhook HMAC • Çekim limiti & 2. Admin Onayı (Maker-Checker)</div></div><span class="badge-pill emerald">Aktif</span></div>
       <div class="list-card"><div><div class="list-card-title">Play Store & Gizlilik Uyumu</div><div class="list-card-sub">API 36 (Android 16) • HTTPS Network Config • <code>debuggable=false</code> • Play Integrity / Billing / RTDN API hazır</div></div><span class="badge-pill emerald">API 36</span></div>
       <div class="grid-2" style="gap:6px;">
@@ -1241,7 +1209,7 @@ window.renderActiveModal = function(modal) {
       ${at === 'flappy_revenue' ? (window.renderFlappyAdminRevenueTab ? window.renderFlappyAdminRevenueTab() : '<div class="list-card">Gelir modülü yüklenemedi.</div>') : at === 'overview' ? `
         <div class="kpi-grid">
           <div class="kpi-card"><div class="kpi-num">${window.state.users.length}</div><div class="kpi-lbl">Aktif Kullanıcı</div></div>
-          <div class="kpi-card"><div class="kpi-num">${window.state.rooms.length}</div><div class="kpi-lbl">Sesli Oda</div></div>
+          <div class="kpi-card"><div class="kpi-num">${window.state.rooms.length}</div><div class="kpi-lbl">Toplu Oda</div></div>
           <div class="kpi-card"><div class="kpi-num">${window.state.reports.length}</div><div class="kpi-lbl">Açık Şikâyet</div></div>
           <div class="kpi-card"><div class="kpi-num">${window.state.exchangeListings.filter(x => x.status !== 'Onaylı').length}</div><div class="kpi-lbl">Bekleyen İlan</div></div>
         </div>
@@ -1508,15 +1476,14 @@ window.renderActiveModal = function(modal) {
     body = `
       <div class="sheet-header"><div class="sheet-title">💺 Koltuk ${seatIdx + 1} — ${window.esc(u.name)}</div><button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
       <div class="list-card">
-        <div class="list-card-left">${window.renderUserAvatar(u, 42, true)}<div><div class="list-card-title">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • ${seat.muted ? 'Susturuldu' : seat.micOn ? 'Mikrofon Açık' : 'Mikrofon Kapalı'}</div></div></div>
+        <div class="list-card-left">${window.renderUserAvatar(u, 42, true)}<div><div class="list-card-title">${window.esc(u.name)}</div><div class="list-card-sub">Sv.${u.level} • Koltuk ${seatIdx + 1}</div></div></div>
       </div>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.closeModal();window.openUserProfileModal('${u.id}')">👤 Profil</button>
         <button class="btn-gold" onclick="window.closeModal();window.openSendGiftModal('g_rose','${room.id}','${u.id}')">🎁 Hediye</button>
-        <button class="btn-secondary" onclick="window.modMuteSeat('${room.id}',${seatIdx});window.closeModal()">${seat.muted ? '🔊 Sesi Aç' : '🔇 Sustur'}</button>
         <button class="btn-secondary" onclick="window.modToggleRole('${room.id}','${u.id}');window.closeModal()">${isMod ? 'Mod Al' : '🛡️ Mod Yap'}</button>
+        <button class="btn-danger" onclick="window.modKickSeat('${room.id}',${seatIdx});window.closeModal()">🚪 Odadan At</button>
       </div>
-      <button class="btn-danger" style="width:100%;" onclick="window.modKickSeat('${room.id}',${seatIdx});window.closeModal()">🚪 Koltuktan Çıkar</button>
     `;
   } else if (type === 'notifications') {
     if (typeof window.pruneExpiredNotifications === 'function') window.pruneExpiredNotifications();
@@ -1575,7 +1542,7 @@ window.renderActiveModal = function(modal) {
             <div class="list-card-left" style="flex:1;min-width:0;cursor:pointer;" onclick="window.openUserProfileModal('${window.SENTINEL.escAttr(u.id)}')">
               ${window.renderUserAvatar(u, 36, true)}
               <div style="min-width:0;">
-                <div class="list-card-title" style="font-size:12px;">🎙️ ${window.esc(u.name || inv.fromName || 'Kullanıcı')}</div>
+                <div class="list-card-title" style="font-size:12px;">💬 ${window.esc(u.name || inv.fromName || 'Kullanıcı')}</div>
                 <div class="list-card-sub" style="font-size:10.5px;">${window.esc(inv.roomName || 'Oda')} odasına davet etti</div>
               </div>
             </div>
@@ -1827,7 +1794,7 @@ window.renderActiveModal = function(modal) {
   } else if (type === 'room_exit_confirm') {
     return `<div class="modal-backdrop exit-confirm-backdrop" onclick="if(event.target===this)window.closeModal()">
       <div class="modal-sheet exit-confirm-sheet" role="alertdialog" aria-modal="true" aria-label="Odadan Çıkış">
-        <div style="font-size:28px;">🎙️</div>
+        <div style="font-size:28px;">💬</div>
         <div style="font-family:var(--font-display);font-size:17px;font-weight:800;color:#fff;">Odadan çıkmak istediğine emin misin?</div>
         <div class="grid-2" style="gap:10px;width:100%;">
           <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.leaveVoiceRoom(true)">Çık</button>
@@ -1855,7 +1822,7 @@ window.renderAuthOverlay = function() {
     <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px;">
       ${window.VEXONA_ICONS.logo(52)}
       <div style="font-family:var(--font-display);font-size:28px;font-weight:700;letter-spacing:0.06em;color:#fff;">LOBIYOGO</div>
-      <p style="font-size:13px;color:var(--text-secondary);">Yeni Nesil Sesli Sohbet, Oyun & Dijital Topluluk</p>
+      <p style="font-size:13px;color:var(--text-secondary);">Yeni Nesil Toplu Sohbet, Oyun & Dijital Topluluk</p>
     </div>
     <div class="auth-card">
       <div style="font-family:var(--font-display);font-size:17px;font-weight:700;">LOBIYOGO'ya Giriş Yap / Kayıt Ol</div>

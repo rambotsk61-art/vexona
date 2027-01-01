@@ -432,12 +432,6 @@ window.ownerModAction = function(roomId, targetUserId, action) {
     }
     room.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} oda sahibi tarafından odadan atıldı.` });
     window.showToast(`🚪 ${u.name} odadan atıldı (9 dk boyunca giremez).`);
-  } else if (action === 'voice_toggle') {
-    if (seatIdx >= 0 && room.seats[seatIdx]) {
-      room.seats[seatIdx].muted = !room.seats[seatIdx].muted;
-      room.seats[seatIdx].speaking = false;
-      window.showToast(room.seats[seatIdx].muted ? `🔇 ${u.name} kullanıcısının konuşması engellendi.` : `🎤 ${u.name} kullanıcısının konuşması açıldı.`);
-    }
   } else if (action === 'text_toggle') {
     const i = room.textMutedUsers.indexOf(targetUserId);
     if (i >= 0) {

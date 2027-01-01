@@ -58,7 +58,7 @@ window.renderDiscoverScreen = function() {
         const emptyCount = Math.max(0, (window.state.rooms || []).length - activeCount);
         return `
       <div class="section-header" style="flex-direction:column;align-items:stretch;gap:7px;">
-        <h2 class="section-title" style="font-size:18.5px;font-weight:800;letter-spacing:-0.01em;">🎙️ Sohbet Odaları</h2>
+        <h2 class="section-title" style="font-size:18.5px;font-weight:800;letter-spacing:-0.01em;">💬 Toplu Sohbet Odaları</h2>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
           <button class="badge-pill cyan" style="cursor:pointer;border:1px solid rgba(34,211,238,0.45);padding:4px 9px;" onclick="window.openModal('my_rooms')" title="Oda Yönetimi">Oda Yönetimi</button>
           <button class="section-link" style="white-space:nowrap;" onclick="window.openModal('create_room')">+ Oda Aç (${myOpenCount}/4)</button>
@@ -791,7 +791,7 @@ window.renderProfileScreen = function() {
         <div style="display:flex;flex-direction:column;gap:9px;">
           <div class="kpi-grid">
             <div class="kpi-card"><div class="kpi-num">${(window.state.users || []).length}</div><div class="kpi-lbl">Kullanıcı</div></div>
-            <div class="kpi-card"><div class="kpi-num">${(window.state.rooms || []).length}</div><div class="kpi-lbl">Sesli Oda</div></div>
+            <div class="kpi-card"><div class="kpi-num">${(window.state.rooms || []).length}</div><div class="kpi-lbl">Toplu Oda</div></div>
             <div class="kpi-card"><div class="kpi-num">${openReports}</div><div class="kpi-lbl">Açık Şikâyet</div></div>
             <div class="kpi-card"><div class="kpi-num">${activeListings}</div><div class="kpi-lbl">Aktif İlan</div></div>
           </div>
@@ -819,7 +819,7 @@ window.renderProfileScreen = function() {
         <div style="display:flex;flex-direction:column;gap:9px;">
           <button class="list-card" style="cursor:pointer;" onclick="window.openModal('quests')"><div class="list-card-left"><span>🎯</span><div><div class="list-card-title">Günlük Görevler & Etkinlikler</div><div class="list-card-sub">${window.state.quests.filter(q => q.claimed).length}/${window.state.quests.length} tamamlandı</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openExchangeBoard()"><div class="list-card-left"><span>📋</span><div><div class="list-card-title">Oyun Hesabı Alım Satım Panosu</div><div class="list-card-sub">Mağaza → İlan Panosu (${(window.state.exchangeListings || []).filter(l => l.sellerId === me.id).length} ilan)</div></div></div><span>→</span></button>
-          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('my_rooms')"><div class="list-card-left"><span>🎙️</span><div><div class="list-card-title">Aktif Odalarım</div><div class="list-card-sub">Açtığın aktif odaları yönet (${(window.state.rooms || []).filter(r => r && r.ownerId === me.id).length} oda)</div></div></div><span>→</span></button>
+          <button class="list-card" style="cursor:pointer;" onclick="window.openModal('my_rooms')"><div class="list-card-left"><span>💬</span><div><div class="list-card-title">Aktif Odalarım</div><div class="list-card-sub">Açtığın aktif odaları yönet (${(window.state.rooms || []).filter(r => r && r.ownerId === me.id).length} oda)</div></div></div><span>→</span></button>
           <button class="list-card" style="cursor:pointer;" onclick="window.openAuthScreen()"><div class="list-card-left"><span>🔐</span><div><div class="list-card-title">Hesap & Giriş Değiştir</div><div class="list-card-sub">E-posta ve telefon doğrulama</div></div></div><span>→</span></button>
         </div>
       `
