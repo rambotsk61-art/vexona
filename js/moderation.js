@@ -11,6 +11,7 @@ window.MOD_USER_REASONS = [
   { id: 'spam', label: 'Spam ve rahatsız etme', priority: false },
   { id: 'hate_speech', label: 'Irkçı veya ayrımcı söylem', priority: false },
   { id: 'impersonation', label: 'Sahte hesap veya kimliğe bürünme', priority: false },
+  { id: 'copyright_ip', label: 'Telif veya marka hakkı ihlali', priority: true },
   { id: 'other', label: 'Diğer', priority: false },
 ];
 

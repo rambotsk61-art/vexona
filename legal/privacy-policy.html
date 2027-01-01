@@ -13,23 +13,41 @@
 </head>
 <body>
   <h1>LOBIYOGO — Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
-  <p>Son güncelleme: 2026-12-31 • <strong>6698 sayılı KVKK</strong> ve <strong>AB GDPR</strong> uyumlu aydınlatma metni.</p>
+  <p>Son güncelleme: 2027-01-01 • <strong>6698 sayılı KVKK (m.10, m.9, m.12)</strong>, <strong>5651 sayılı Kanun</strong> ve <strong>AB GDPR</strong> uyumlu aydınlatma metni.</p>
   <div class="card">
-    <h2>1. Toplanan Veriler ve İşleme Amaçları (Veri Minimizasyonu)</h2>
-    <p>Hesap oluşturma ve kimlik doğrulama için görünen ad, kullanıcı adı, e-posta adresi, parola özeti ve tek kullanımlık doğrulama (OTP) kayıtları; sohbet ve sosyal akış için metin ve izin verilen görsel verileri (video ve ses yükleme desteklenmez); güvenlik için hash-zincirli olay özetleri işlenir. Parolalar, erişim token’ları ve kart bilgileri günlüklerde <strong>asla</strong> tutulmaz.</p>
+    <h2>1. Veri Sorumlusu ve İletişim Bilgileri</h2>
+    <p>Veri Sorumlusu: <code>[YAYIN ÖNCESİ ŞİRKET / İŞLETME UNVANI GİRİNİZ]</code><br />
+    Açık Adres: <code>[YAYIN ÖNCESİ AÇIK TEBLİGAT ADRESİ GİRİNİZ]</code><br />
+    MERSİS / Vergi No: <code>[YAYIN ÖNCESİ MERSİS / VERGİ NO GİRİNİZ]</code><br />
+    KVKK Başvuru E-postası: <code>privacy@lobiyogo.app</code> (yayın öncesi aktif e-posta ile güncelleyiniz).</p>
 
-    <h2>2. Hukuki Sebep ve Yurt Dışı Veri Aktarımı (KVKK m.5, m.6, m.9)</h2>
-    <p>Veriler sözleşmenin ifası, hukuki yükümlülüklerin yerine getirilmesi, meşru menfaat (güvenlik/dolandırıcılık önleme) ve gerekli hallerde açık rıza kapsamında işlenir. Altyapı sağlayıcısı (Firebase / Google Cloud) kullanıldığında veriler şifreli biçimde yurt dışındaki sunucularda barındırılabilir; aktarımlar KVKK m.9 ve GDPR standart sözleşme hükümlerine uygun yürütülür.</p>
+    <h2>2. Toplanan Kişisel Veriler ve İşleme Amaçları</h2>
+    <p>Veri minimizasyonu ilkesi gereği yalnızca aşağıdaki veriler işlenir:</p>
+    <ul>
+      <li><strong>Kimlik ve Hesap Verileri:</strong> Görünen ad, kullanıcı adı, <strong>cinsiyet</strong> seçimi, e-posta adresi, parola özeti (SHA-256) ve tek kullanımlık doğrulama (OTP) kayıtları (hesap oluşturma, kimlik doğrulama ve güvenlik).</li>
+      <li><strong>Kullanıcı İçerikleri:</strong> Yazılı mesajlar, gönderiler, ilan metinleri, profil ve ilan <strong>görselleri</strong> (sesli sohbet, sesli mesaj ve video yükleme desteklenmez).</li>
+      <li><strong>İşlem ve Güvenlik Verileri:</strong> Uygulama içi sanal Loby Gold / hediye / VIP kayıtları, şikâyet ve engelleme kayıtları ile hash-zincirli güvenlik olay özetleri. Parolalar, erişim token’ları ve kart bilgileri günlüklerde <strong>asla</strong> tutulmaz.</li>
+      <li><strong>İzleme / Reklam SDK'sı Yok:</strong> Uygulamada üçüncü taraf analitik, reklam, parmak izi (fingerprinting), çerez tabanlı takip veya oturum/ekran kaydı aracı <strong>kullanılmaz</strong>.</li>
+    </ul>
 
-    <h2>3. Saklama Süreleri ve Otomatik Silme</h2>
-    <p>Bildirimler 24 saat, profil ziyaretçileri 7 gün, boş odalar 24 saat, geçici doğrulama kodları 180 saniye sonra otomatik temizlenir. Ödeme/muhasebe kayıtları yalnızca yasal saklama süresi boyunca anonimleştirilmiş şekilde tutulur.</p>
+    <h2>3. Hukuki Sebep ve Yurt Dışına Veri Aktarımı (KVKK m.5, m.6, m.9)</h2>
+    <p>Veriler; sözleşmenin kurulması/ifası, hukuki yükümlülüğün yerine getirilmesi, meşru menfaat (güvenlik/suistimal önleme) ve gerekli hâllerde açık rıza kapsamında işlenir. Canlı bulut altyapısı etkinleştirildiğinde aşağıdaki yurt dışı hizmet sağlayıcılara şifreli aktarım yapılabilir:</p>
+    <ul>
+      <li><strong>Google Firebase / Google Cloud</strong> (Kimlik doğrulama, Firestore <code>lobiyogo-db</code>, Cloud Run <code>europe-west2</code> ve Firebase JS SDK <code>gstatic.com</code>): Hesap, profil, mesaj, içerik verileri ile bağlantı kaynaklı IP/cihaz bilgileri.</li>
+      <li><strong>Resend API</strong> (<code>api.resend.com</code>): Yalnızca tek kullanımlık giriş/kayıt doğrulama (OTP) kodu göndermek amacıyla e-posta adresi ve doğrulama kodu.</li>
+    </ul>
+    <p>Harici Google Fonts CDN bağlantıları <strong>kaldırılmıştır</strong>; yazı tipi için yurt dışına otomatik IP çıkışı yapılmaz. Tüm yurt dışı aktarımlar KVKK m.9 uyarınca standart sözleşme hükümleri / yeterli koruma veya açık rıza kapsamında yürütülür.</p>
 
-    <h2>4. KVKK m.11 ve GDPR Kapsamındaki Haklarınız</h2>
-    <p>Kişisel verilerinizin işlenip işlenmediğini öğrenme, düzeltme, silme, itiraz etme ve veri taşınabilirliği haklarına sahipsiniz. Uygulama içinden <strong>Profilim → Güvenlik → Hesabı &amp; Verileri Sil</strong> yolunu veya <a href="account-deletion.html">Hesap ve Veri Silme</a> sayfasını kullanabilirsiniz.</p>
+    <h2>4. Ticari Elektronik İleti Politikası (6563 ETK)</h2>
+    <p>LOBIYOGO şu an tanıtım, kampanya veya toplu reklam e-postası <strong>göndermez</strong>; yalnızca zorunlu işlemsel doğrulama (OTP) e-postası iletilir. İleride ticari ileti özelliği eklenirse ayrı açık onay (İYS) ve tek tıkla ret/çıkış bağlantısı sunulacaktır. <em>(Not: OTP gönderen adresi <code>no-reply@lobiyogo.com</code> ile iletişim alan adı yayın öncesi aynı kurumsal alan adında birleştirilecektir.)</em></p>
 
-    <h2>5. Güvenlik ve İletişim</h2>
-    <p>Ağ iletişimi TLS/HTTPS ile korunur. KVKK/GDPR başvuruları için: <code>privacy@lobiyogo.app</code> (yayın öncesi aktif e-posta ile güncelleyin).</p>
-    <p><a href="terms.html">Kullanım Koşulları</a> • <a href="copyright.html">Telif &amp; Marka (FSEK/DMCA)</a> • <a href="distance-sales.html">Mesafeli Satış &amp; Dijital Ürün</a> • <a href="child-safety.html">Çocuk Güvenliği</a></p>
+    <h2>5. Saklama Süreleri ve Otomatik Silme</h2>
+    <p>Bildirimler <strong>24 saat</strong>, profil ziyaretçileri <strong>7 gün</strong>, boş odalar <strong>24 saat</strong>, geçici OTP doğrulama kodları <strong>180 saniye</strong> sonra otomatik temizlenir. <strong>5651 sayılı Kanun</strong> kapsamında sunucu tarafı trafik bilgileri (IP, zaman damgası, bağlantı bilgisi) canlı yayında yasal süre (<strong>1–2 yıl</strong>) boyunca güvenli şekilde saklanır. Ödeme/muhasebe kayıtları yalnızca yasal saklama süresi boyunca anonimleştirilmiş/kısıtlı biçimde tutulur.</p>
+
+    <h2>6. KVKK m.11 ve GDPR Kapsamındaki Haklarınız</h2>
+    <p>Kişisel verilerinizin işlenip işlenmediğini öğrenme, düzeltme, silme, itiraz etme, yurt dışı aktarımı sorgulama ve veri taşınabilirliği haklarına sahipsiniz. Uygulama içinden <strong>Profilim → Güvenlik → Hesabı &amp; Verileri Sil</strong> yolunu, <a href="account-deletion.html">Hesap ve Veri Silme</a> sayfasını veya yukarıdaki başvuru e-postasını kullanabilirsiniz.</p>
+
+    <p><a href="terms.html">Kullanım Koşulları &amp; 5651 Künye</a> • <a href="copyright.html">Telif &amp; Marka (FSEK/DMCA)</a> • <a href="distance-sales.html">Mesafeli Satış &amp; İade</a> • <a href="child-safety.html">Çocuk Güvenliği</a></p>
   </div>
 </body>
 </html>

@@ -138,13 +138,53 @@
     window.ui = window.ui || {};
   }
 
+  /* ── Legal Pre-Purchase Disclosure Modal (6502 TKHK) ───────────────────── */
+  function openLegalPurchaseConfirm({ title, priceText, periodText, onConfirm }) {
+    const old = document.getElementById('legal-purchase-confirm');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'legal-purchase-confirm';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:18px;';
+    wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+    wrap.innerHTML = `
+      <div role="alertdialog" aria-modal="true" style="width:100%;max-width:360px;background:#0f172a;border:1px solid rgba(251,191,36,0.45);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+        <div style="font-size:15px;font-weight:800;color:#fde68a;">💳 Ön Bilgilendirme &amp; Onay</div>
+        <div style="background:rgba(30,41,59,0.85);border-radius:11px;padding:10px 12px;font-size:12px;line-height:1.5;display:flex;flex-direction:column;gap:3px;">
+          <div><b>Ürün:</b> ${esc(title)}</div>
+          <div><b>Toplam Fiyat (KDV Dâhil):</b> <span style="color:#fde047;font-weight:800;">${esc(priceText)}</span></div>
+          <div><b>Süre / Yenileme:</b> ${esc(periodText)} • <b>Otomatik yenileme yapılmaz</b></div>
+        </div>
+        <div style="font-size:10.5px;color:#cbd5f5;line-height:1.45;">
+          Mesafeli Sözleşmeler Yön. m.15/ğ uyarınca anında ifa edilen dijital içeriklerde cayma hakkı kullanılamaz. Süre bitiminde ücret çekilmez. Hatalı işlem/iade ve satıcı künyesi için <a href="legal/distance-sales.html" style="color:#67e8f9;">Mesafeli Satış &amp; İade Politikası</a>'nı inceleyin. <em>(Demo modda gerçek ödeme alınmaz.)</em>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;">
+          <button type="button" id="lpc-cancel" class="btn-secondary" style="padding:10px;font-weight:700;">Vazgeç</button>
+          <button type="button" id="lpc-ok" class="btn-gold" style="padding:10px;font-weight:800;">Onaylıyorum</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    const cancelBtn = wrap.querySelector('#lpc-cancel');
+    const okBtn = wrap.querySelector('#lpc-ok');
+    if (cancelBtn) cancelBtn.onclick = () => wrap.remove();
+    if (okBtn) okBtn.onclick = () => { wrap.remove(); if (typeof onConfirm === 'function') onConfirm(); };
+  }
+
   /* ── 1. Welcome Pack (19 TL -> 2x Bonus Gold + 3-Day Mini VIP) ─────────── */
-  function claimWelcomePack() {
+  function claimWelcomePack(confirmed = false) {
     ensureGrowthState();
     const me = getMe();
     if (!me) return;
     if (me.welcomePackClaimed) {
       toast('ℹ️ Hoş Geldin İlk Yükleme Paketini zaten kullandın.');
+      return;
+    }
+    if (!confirmed) {
+      openLegalPurchaseConfirm({
+        title: 'Hoş Geldin İlk Yükleme Paketi (+1.000 Loby Gold + 3G Mini VIP)',
+        priceText: '19,00 ₺',
+        periodText: 'Tek seferlik',
+        onConfirm: () => claimWelcomePack(true),
+      });
       return;
     }
     me.welcomePackClaimed = true;
@@ -181,11 +221,20 @@
     return ['bronze', 'gold', 'royal'].includes(t) ? t : 'royal';
   }
 
-  function activateVipTier(tierId) {
+  function activateVipTier(tierId, confirmed = false) {
     ensureGrowthState();
     const me = getMe();
     const tier = VIP_TIERS.find(t => t.id === tierId);
     if (!me || !tier) return;
+    if (!confirmed) {
+      openLegalPurchaseConfirm({
+        title: `${tier.name} Üyeliği`,
+        priceText: tier.priceText,
+        periodText: '1 ay (30 gün) tek dönemlik',
+        onConfirm: () => activateVipTier(tierId, true),
+      });
+      return;
+    }
     me.vipActive = true;
     me.isVip = true;
     me.vipTier = tier.id;
@@ -418,8 +467,17 @@
   }
   window.addLobyPassXp = addLobyPassXp;
 
-  function activateLobyPass() {
+  function activateLobyPass(confirmed = false) {
     ensureGrowthState();
+    if (!confirmed) {
+      openLegalPurchaseConfirm({
+        title: 'Aylık Loby Pass',
+        priceText: '149,00 ₺',
+        periodText: '1 ay (30 gün) tek dönemlik',
+        onConfirm: () => activateLobyPass(true),
+      });
+      return;
+    }
     window.state.lobyPass.active = true;
     window.state.lobyPass.expiresAtMs = Date.now() + 30 * DAY_MS;
     save();
@@ -523,10 +581,19 @@
       </div>`;
   }
 
-  function triggerWeddingPackage() {
+  function triggerWeddingPackage(confirmed = false) {
     ensureGrowthState();
     const me = getMe();
     if (!me) return;
+    if (!confirmed) {
+      openLegalPurchaseConfirm({
+        title: 'Düğün Odası Paketi (Sunucu Duyurusu & Kutlama)',
+        priceText: '499,00 ₺',
+        periodText: 'Tek seferlik',
+        onConfirm: () => triggerWeddingPackage(true),
+      });
+      return;
+    }
     window.state.notifications = Array.isArray(window.state.notifications) ? window.state.notifications : [];
     window.state.notifications.unshift({
       id: 'wed_' + Date.now(),

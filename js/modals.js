@@ -1140,9 +1140,11 @@ window.renderActiveModal = function(modal) {
       <div class="list-card"><div><div class="list-card-title">Ödeme & Para Hareketi Güvenliği</div><div class="list-card-sub">Double-Entry Ledger • <code>Idempotency-Key</code> • Webhook HMAC • Çekim limiti & 2. Admin Onayı (Maker-Checker)</div></div><span class="badge-pill emerald">Aktif</span></div>
       <div class="list-card"><div><div class="list-card-title">Play Store & Gizlilik Uyumu</div><div class="list-card-sub">API 36 (Android 16) • HTTPS Network Config • <code>debuggable=false</code> • Play Integrity / Billing / RTDN API hazır</div></div><span class="badge-pill emerald">API 36</span></div>
       <div class="grid-2" style="gap:6px;">
-        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/privacy-policy.html">📜 Gizlilik Politikası</a>
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/privacy-policy.html">📜 KVKK &amp; Gizlilik</a>
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/terms.html">⚖️ Kullanım &amp; 5651 Künye</a>
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/copyright.html">©️ Telif &amp; Uyar-Kaldır</a>
+        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/distance-sales.html">💳 Mesafeli Satış &amp; İade</a>
         <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/child-safety.html">🛡️ Çocuk Güvenliği (CSAE)</a>
-        <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/terms.html">⚖️ Kullanım & UGC</a>
         <a class="btn-secondary" style="text-align:center;text-decoration:none;font-size:11px;padding:7px 8px;" href="legal/account-deletion.html">🗑️ Hesap Silme Bilgisi</a>
       </div>
       <button class="btn-secondary" style="width:100%;font-size:11.5px;border-color:rgba(244,63,94,0.4);color:#fecdd3;" onclick="window.openSafetyFeedback()">🚨 Güvenlik / CSAE Endişesi Bildir</button>
@@ -1329,7 +1331,10 @@ window.renderActiveModal = function(modal) {
       <div style="display:flex;flex-direction:column;gap:6px;">
         ${q.methods.map(m => `<button class="${selectedMethod === m ? 'btn-primary' : 'btn-secondary'}" style="justify-content:space-between;padding:9px 12px;font-size:12px;" onclick="window.ui.checkoutMethod='${window.SENTINEL.escAttr(m)}';window.renderOverlays();"><span>${window.esc(m)}</span><span>${selectedMethod === m ? '✓' : ''}</span></button>`).join('')}
       </div>
-      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Güvenli Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
+      <div style="font-size:10.5px;color:#cbd5f5;background:rgba(15,23,42,0.82);border:1px solid rgba(148,163,255,0.28);border-radius:10px;padding:8px 10px;line-height:1.45;">
+        <b>Ön Bilgilendirme (6502 TKHK):</b> Bu paket tek seferlik dijital içeriktir; <b>otomatik yenileme yapılmaz</b>. Mesafeli Sözleşmeler Yön. m.15/ğ uyarınca anında teslim edilen dijital içeriklerde cayma hakkı kullanılamaz. Hatalı veya mükerrer işlemlerde iade talebi için <a href="legal/distance-sales.html" style="color:#67e8f9;">Mesafeli Satış &amp; İade Politikası</a>'nı inceleyin.
+      </div>
+      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Ön Bilgilendirmeyi Okudum, Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
       <p style="font-size:10.5px;color:var(--text-muted);text-align:center;">Kart bilgisi saklanmaz. Üretimde imzalı webhook + idempotency + çift taraflı ledger doğrulaması zorunludur.</p>
       ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Loby Gold</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
     `;
@@ -1840,13 +1845,21 @@ window.renderAuthOverlay = function() {
       <div class="field"><label>LOBIYOGO Şifresi</label><input id="auth-pass" type="password" placeholder="En az 10 karakter, büyük/küçük, rakam, sembol" oninput="window.checkAuthPassword(this.value)" /></div>
       <div class="field"><label>Şifre Tekrar</label><input id="auth-pass-confirm" type="password" placeholder="Şifreni tekrar yaz" /></div>
       <div id="auth-pw-hint" style="font-size:11px;color:var(--text-secondary);">Her girişte ve kayıtta e-postana <b>3 dakika geçerli 6 haneli doğrulama kodu (OTP)</b> gönderilir.</div>
+      <div style="font-size:11px;color:#cbd5f5;background:rgba(34,211,238,0.08);border:1px solid rgba(34,211,238,0.28);border-radius:9px;padding:7px 9px;line-height:1.45;">
+        📜 Kişisel verilerinizin işlenmesi ve yurt dışı aktarımı (Firebase / Resend) hakkında detaylı bilgi için <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);font-weight:700;">KVKK Aydınlatma Metni</a>'ni okuyabilirsiniz.
+      </div>
       <label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--text-secondary);line-height:1.4;cursor:pointer;">
         <input id="auth-consent" type="checkbox" style="margin-top:2px;accent-color:var(--accent-cyan);" />
-        <span>18 yaşında veya büyüğüm; KVKK Aydınlatma Metni, <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; UGC</a>, <a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">Gizlilik Politikası</a>, <a href="legal/copyright.html" style="color:var(--accent-cyan);">Telif &amp; Marka (FSEK/DMCA)</a>, <a href="legal/distance-sales.html" style="color:var(--accent-cyan);">Mesafeli Satış &amp; İade</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> standartlarını kabul ediyorum.</span>
+        <span>18 yaşında veya büyüğüm; <a href="legal/terms.html" style="color:var(--accent-cyan);">Kullanım Koşulları &amp; 5651 Künye</a>, <a href="legal/copyright.html" style="color:var(--accent-cyan);">Telif &amp; Marka (FSEK/DMCA)</a>, <a href="legal/distance-sales.html" style="color:var(--accent-cyan);">Mesafeli Satış &amp; İade</a> ve <a href="legal/child-safety.html" style="color:var(--accent-cyan);">Çocuk Güvenliği (CSAE)</a> metinlerini kabul ediyorum.</span>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:10.5px;color:var(--text-secondary);line-height:1.4;cursor:pointer;">
+        <input id="auth-kvkk-read" type="checkbox" style="margin-top:2px;accent-color:var(--accent-cyan);" />
+        <span><a href="legal/privacy-policy.html" style="color:var(--accent-cyan);">KVKK Aydınlatma Metni</a>'ni okudum ve anladım (ticari tanıtım e-postası gönderilmez; yalnızca OTP doğrulama kodu iletilir).</span>
       </label>
       <button class="btn-primary" style="width:100%;padding:12px;" onclick="window.completeAuth()">LOBIYOGO'ya Giriş Yap &amp; Keşfet</button>
       <button class="btn-secondary" style="width:100%;padding:11px;margin-top:4px;" onclick="window.LOBI_FIREBASE && window.LOBI_FIREBASE.signInWithGoogle()">🔐 Google ile Giriş Yap (Firebase)</button>
       <button type="button" class="btn-secondary" style="width:100%;padding:10px;margin-top:6px;border-color:rgba(34,211,238,0.45);color:#67e8f9;font-weight:700;" onclick="window.GROWTH && window.GROWTH.enterGuestPreview()">👀 Önce Göz At (Misafir Önizleme)</button>
+      <div style="font-size:10px;color:var(--text-muted);text-align:center;">Misafir önizlemede hesap oluşturulmaz; <a href="legal/privacy-policy.html" style="color:#67e8f9;">Gizlilik &amp; KVKK</a> • <a href="legal/terms.html" style="color:#67e8f9;">Künye</a></div>
     </div>
   </div>`;
 };

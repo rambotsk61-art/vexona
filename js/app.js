@@ -456,7 +456,12 @@ window.openAuthScreen = () => { window.state.authenticated = false; window.rende
 window.completeAuth = function() {
   const consentEl = document.getElementById('auth-consent');
   if (consentEl && !consentEl.checked) {
-    window.showToast('Devam etmek için 18+ ve politika koşullarını onayla');
+    window.showToast('Devam etmek için 18+ ve kullanım koşullarını onayla');
+    return;
+  }
+  const kvkkEl = document.getElementById('auth-kvkk-read');
+  if (kvkkEl && !kvkkEl.checked) {
+    window.showToast('Devam etmek için KVKK Aydınlatma Metni kutucuğunu onayla');
     return;
   }
   const email = (document.getElementById('auth-email')?.value || '').trim().toLowerCase();
