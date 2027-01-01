@@ -111,8 +111,9 @@ window.renderVoiceRoomOverlay = function(roomId) {
   const track = trackList.find(t => t.id === (room.musicTrack || 'lofi_night')) || { id: 'lofi_night', name: 'Gece Lo-Fi Beats', icon: '🌙' };
   const vol = typeof room.musicVolume === 'number' ? room.musicVolume : 60;
 
+  const designCls = typeof window.getRoomDesignThemeClasses === 'function' ? window.getRoomDesignThemeClasses(room) : '';
   return `
-  <div class="voice-room-overlay room-fx-${window.esc(effect)}${window.ui._renderNoAnimRoom ? ' no-anim' : ''}">
+  <div class="voice-room-overlay room-fx-${window.esc(effect)}${designCls ? ' ' + designCls : ''}${window.ui._renderNoAnimRoom ? ' no-anim' : ''}">
     <div class="voice-room-bg${room.customBg ? ' has-custom-bg' : ''}">${room.customBg && room.cover ? `<img src="${room.cover}" alt="" />` : ''}</div>
     <div class="room-fx-layer" aria-hidden="true"></div>
     <header class="voice-room-header">
@@ -465,7 +466,9 @@ window.renderActiveModal = function(modal) {
       </div>
       ${(() => {
         const ownedIds = Array.isArray(window.state.ownedRoomBgs) ? window.state.ownedRoomBgs : [];
-        const ownedBgs = (window.ROOM_BACKGROUNDS || []).filter(bg => ownedIds.includes(bg.id));
+        const ownedBgs = typeof window.findAnyRoomBackground === 'function'
+          ? ownedIds.map(id => window.findAnyRoomBackground(id)).filter(Boolean)
+          : (window.ROOM_BACKGROUNDS || []).filter(bg => ownedIds.includes(bg.id));
         if (!ownedBgs.length) {
           return `<button type="button" class="list-card" style="cursor:pointer;justify-content:center;padding:12px;font-size:12px;color:#fde68a;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Henüz arka plan satın almadın • Mağazaya Git</button>`;
         }
