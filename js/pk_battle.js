@@ -498,6 +498,7 @@
     save();
     ensureTickLoop();
     rerenderRoom();
+    if (typeof window.renderApp === 'function') window.renderApp();
     toast(`⚔️ PK Başladı: ${leftName} vs ${rightName}!`);
     return { ok: true, battle: pk };
   }
@@ -554,6 +555,7 @@
     }
     save();
     rerenderRoom();
+    if (typeof window.renderApp === 'function') window.renderApp();
     toast(resultMsg);
     return pk;
   }

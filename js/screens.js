@@ -353,7 +353,12 @@ window.renderMessagesScreen = function() {
 window.renderFeedScreen = function() {
   if (typeof window.pruneExpiredPosts === 'function') window.pruneExpiredPosts();
   const me = window.getMe();
-  const ftab = window.ui.feedFilter || 'all';
+  const rawFtab = window.ui.feedFilter || 'all';
+  const ftab = rawFtab === 'saved' ? 'pk_aura' : rawFtab;
+  const activePkRooms = (window.state.rooms || []).filter(r =>
+    r && r.pkBattle && r.pkBattle.status === 'active' &&
+    (!window.PK_BATTLE || typeof window.PK_BATTLE.getRemainingSec !== 'function' || window.PK_BATTLE.getRemainingSec(r.pkBattle) > 0)
+  );
   const blocked = window.state.blockedUsers || [];
   let posts = window.state.posts.filter(p =>
     typeof window.canViewerSeeLocalItem === 'function'
@@ -362,8 +367,6 @@ window.renderFeedScreen = function() {
   );
   if (ftab === 'popular') {
     posts = [...posts].sort((a, b) => b.likes - a.likes);
-  } else if (ftab === 'saved') {
-    posts = posts.filter(p => p.saved);
   }
 
   return `
@@ -385,11 +388,45 @@ window.renderFeedScreen = function() {
     <div class="pill-tabs" style="margin-bottom:2px;">
       <button class="pill-tab ${ftab === 'all' ? 'active' : ''}" onclick="window.setFeedFilter('all')">Takip Ettiklerim</button>
       <button class="pill-tab ${ftab === 'popular' ? 'active' : ''}" onclick="window.setFeedFilter('popular')">En Beğenilen</button>
-      <button class="pill-tab ${ftab === 'saved' ? 'active' : ''}" onclick="window.setFeedFilter('saved')">Kayıtlılar</button>
+      <button class="pill-tab ${ftab === 'pk_aura' ? 'active' : ''}" onclick="window.setFeedFilter('pk_aura')">⚔️ PK Aura${activePkRooms.length ? ` (${activePkRooms.length})` : ''}</button>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:12px;">
-      ${posts.length ? posts.map(p => {
+      ${ftab === 'pk_aura' ? (activePkRooms.length ? activePkRooms.map(r => {
+        const pk = r.pkBattle;
+        const owner = window.getUser(r.ownerId) || { id: r.ownerId, name: 'Oda Sahibi' };
+        const leftU = window.getUser(pk.leftUserId) || { id: pk.leftUserId, name: pk.leftSnapshot?.name || 'Sol' };
+        const rightU = window.getUser(pk.rightUserId) || { id: pk.rightUserId, name: pk.rightSnapshot?.name || 'Sağ' };
+        const rem = (window.PK_BATTLE && typeof window.PK_BATTLE.getRemainingSec === 'function') ? window.PK_BATTLE.getRemainingSec(pk) : 0;
+        const mult = (window.PK_BATTLE && typeof window.PK_BATTLE.getMultiplierForRemaining === 'function') ? window.PK_BATTLE.getMultiplierForRemaining(rem) : 1;
+        const timeTxt = (window.PK_BATTLE && typeof window.PK_BATTLE.formatCountdown === 'function') ? window.PK_BATTLE.formatCountdown(rem) : '00:00';
+        return `
+        <div class="post-card" style="border-color:rgba(251,191,36,0.5);background:linear-gradient(155deg,rgba(30,14,58,0.92),rgba(15,23,42,0.95));gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="badge-pill amber" style="font-weight:900;">⚔️ CANLI PK • ${mult}X</span>
+            <span style="font-size:12px;font-weight:900;color:#fde047;letter-spacing:0.04em;">⏱ ${timeTxt}</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(r.name || 'Sohbet Odası')}</div>
+              ${r.roomCode ? `<div style="font-size:10.5px;color:#67e8f9;font-weight:700;">Oda ID: ${window.esc(r.roomCode)}</div>` : ''}
+            </div>
+            <button type="button" class="btn-gold" style="padding:7px 12px;font-size:11.5px;font-weight:900;white-space:nowrap;" onclick="window.joinVoiceRoom('${window.esc(r.id)}')">Odaya Katıl →</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.2);">
+            ${window.renderUserAvatar(owner, 30, false)}
+            <div style="min-width:0;flex:1;">
+              <div style="font-size:10px;color:#94a3b8;font-weight:700;">Oda Sahibi</div>
+              <div style="font-size:12.5px;color:#fff;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(owner.name)}</div>
+            </div>
+            <span class="badge-pill" style="font-size:10px;color:#cbd5e1;">${window.esc(leftU.name)} ${(Number(pk.leftScore) || 0).toLocaleString('tr-TR')} vs ${(Number(pk.rightScore) || 0).toLocaleString('tr-TR')} ${window.esc(rightU.name)}</span>
+          </div>
+        </div>`;
+      }).join('') : `<div class="list-card" style="flex-direction:column;text-align:center;gap:8px;padding:22px;">
+        <span style="font-size:28px;">⚔️</span>
+        <span style="color:#fff;font-size:13px;font-weight:800;">Şu anda aktif PK Aura savaşı yok</span>
+        <span style="color:var(--text-secondary);font-size:11.5px;">Herhangi bir odada PK başlatıldığında oda adı ve oda sahibi burada canlı olarak görünür; PK bitince otomatik silinir.</span>
+      </div>`) : posts.length ? posts.map(p => {
         const u = window.getUser(p.userId);
         const isFollowing = (me.followingIds || []).includes(u.id);
         const eco = typeof window.renderPostEcosystemExtras === 'function'
