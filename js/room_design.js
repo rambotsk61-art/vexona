@@ -16,7 +16,6 @@ window.ROOM_DESIGN_SECTIONS = [
   { id: 'backgrounds', label: 'Arka Planlar', icon: '🖼️' },
   { id: 'seats', label: 'Koltuklar', icon: '💺' },
   { id: 'minichat', label: 'Mini Chat', icon: '💬' },
-  { id: 'effects', label: 'Efektler', icon: '✨' },
   { id: 'mine', label: 'Tasarımlarım', icon: '🎒' },
 ];
 
@@ -667,8 +666,7 @@ function getSectionItems(section) {
   if (section === 'backgrounds') return { kind: 'bg', items: window.getFilteredRoomBgs(window.ui.roomBgFilter || 'all') };
   if (section === 'seats') return { kind: 'seat', items: window.ROOM_SEAT_THEMES || [] };
   if (section === 'minichat') return { kind: 'minichat', items: window.ROOM_MINICHAT_THEMES || [] };
-  if (section === 'effects') return { kind: 'effect', items: window.ROOM_EFFECT_THEMES || [] };
-  return { kind: 'mine', items: [] };
+  return { kind: 'bg', items: window.getFilteredRoomBgs(window.ui.roomBgFilter || 'all') };
 }
 
 window.buildRoomBgCardsHtml = function(roomId, room, filter) {
@@ -686,11 +684,9 @@ function buildMineSectionHtml(roomId, room) {
   const ownedBgs = ownedBgIds.map(id => window.findAnyRoomBackground(id)).filter(Boolean);
   const ownedSeats = (window.ROOM_SEAT_THEMES || []).filter(x => window.isDesignOwned('seat', x));
   const ownedMcs = (window.ROOM_MINICHAT_THEMES || []).filter(x => window.isDesignOwned('minichat', x));
-  const ownedFxs = (window.ROOM_EFFECT_THEMES || []).filter(x => window.isDesignOwned('effect', x));
   const activeBg = room && room.customBg ? window.findAnyRoomBackground(room.backgroundId) : null;
   const activeSeat = (window.ROOM_SEAT_THEMES || []).find(x => x.id === (room?.seatThemeId || 'classic'));
   const activeMc = (window.ROOM_MINICHAT_THEMES || []).find(x => x.id === (room?.miniChatThemeId || 'default'));
-  const activeFx = (window.ROOM_EFFECT_THEMES || []).find(x => x.id === (room?.effect || 'none'));
 
   return `
     <div style="background:rgba(15,23,42,0.9);border:1px solid rgba(34,211,238,0.35);border-radius:14px;padding:12px;margin-bottom:12px;">
@@ -701,8 +697,7 @@ function buildMineSectionHtml(roomId, room) {
       <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;font-size:11px;color:#cbd5e1;">
         <div>🖼️ Arka Plan: <b style="color:#fff;">${window.esc(activeBg ? activeBg.name : 'Varsayılan')}</b></div>
         <div>💺 Koltuk: <b style="color:#fff;">${window.esc(activeSeat ? activeSeat.name : 'Klasik')}</b></div>
-        <div>💬 Mini Chat: <b style="color:#fff;">${window.esc(activeMc ? activeMc.name : 'Varsayılan')}</b></div>
-        <div>✨ Efekt: <b style="color:#fff;">${window.esc(activeFx ? activeFx.name : 'Efekt Yok')}</b></div>
+        <div style="grid-column:1/-1;">💬 Mini Chat: <b style="color:#fff;">${window.esc(activeMc ? activeMc.name : 'Varsayılan')}</b></div>
       </div>
     </div>
     <div style="font-size:12px;font-weight:800;color:#fde68a;margin-bottom:8px;">Satın Aldığım Arka Planlar (${ownedBgs.length})</div>
@@ -711,8 +706,6 @@ function buildMineSectionHtml(roomId, room) {
     <div class="rds-grid">${ownedSeats.map(s => renderFixedCardHtml(roomId, room, 'seat', s)).join('')}</div>
     <div style="font-size:12px;font-weight:800;color:#c084fc;margin:6px 0 8px;">Mini Chat Tasarımlarım (${ownedMcs.length})</div>
     <div class="rds-grid">${ownedMcs.map(m => renderFixedCardHtml(roomId, room, 'minichat', m)).join('')}</div>
-    <div style="font-size:12px;font-weight:800;color:#34d399;margin:6px 0 8px;">Oda Efektlerim (${ownedFxs.length})</div>
-    <div class="rds-grid">${ownedFxs.map(f => renderFixedCardHtml(roomId, room, 'effect', f)).join('')}</div>
   `;
 }
 
@@ -804,7 +797,7 @@ window.syncRoomBgStoreUI = function(roomId) {
 window.renderRoomBgStoreBody = function(roomId) {
   window.ensureGoldState();
   const room = (window.state.rooms || []).find(r => r.id === roomId);
-  if (!window.ui.rdsSection) window.ui.rdsSection = 'backgrounds';
+  if (!window.ui.rdsSection || window.ui.rdsSection === 'effects') window.ui.rdsSection = 'backgrounds';
   if (!window.ui.roomBgFilter) window.ui.roomBgFilter = 'all';
   if (!window.ui.rdsPageLimit) window.ui.rdsPageLimit = window.RDS_PAGE_SIZE;
   const section = window.ui.rdsSection;
