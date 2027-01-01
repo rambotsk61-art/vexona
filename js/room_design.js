@@ -85,6 +85,13 @@ window.ROOM_BACKGROUNDS = [
   { id: 'bg_purple_smoke', name: 'Mor Duman', collection: 'fantasy', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_purple_smoke.jpg' },
   { id: 'bg_velvet_roses', name: 'Kırmızı Kadife & Gül', collection: 'romantic', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_velvet_roses.jpg' },
   { id: 'bg_cyan_wave', name: 'Turkuaz Enerji Dalgası', collection: 'nature', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_cyan_wave.jpg' },
+
+  // G. Özel Konsept Koleksiyon (62-66)
+  { id: 'bg_penthouse_fireplace', name: 'Şömineli Penthouse', collection: 'luxury', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_penthouse_fireplace.jpg' },
+  { id: 'bg_istanbul_terrace', name: 'İstanbul Terası', collection: 'romantic', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_istanbul_terrace.jpg' },
+  { id: 'bg_romantic_candles', name: 'Kalpli Mum & Güller', collection: 'romantic', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_romantic_candles.jpg' },
+  { id: 'bg_cosmic_library', name: 'Kozmik Kütüphane', collection: 'fantasy', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_cosmic_library.jpg' },
+  { id: 'bg_neon_gaming_club', name: 'Neon Espor Odası', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_neon_gaming_club.jpg' },
 ];
 
 window.ensureGoldState = function() {
