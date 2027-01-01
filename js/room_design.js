@@ -32,8 +32,10 @@ window.ROOM_BG_COLLECTIONS = [
   { id: 'vip', label: 'VIP Özel' },
 ];
 
-/* ── Active Store Catalog (Cleared — awaiting new backgrounds) ───────────── */
-window.ROOM_BACKGROUNDS = [];
+/* ── Active Store Catalog (1 Room Background) ────────────────────────────── */
+window.ROOM_BACKGROUNDS = [
+  { id: 'bg_ay_isigi_kopru_lounge', name: 'Ay Işığı & Şömine', collection: 'romantic', categoryLabel: 'Romantik', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_ay_isigi_kopru_lounge.jpg' },
+];
 
 /* ── Archived Legacy Backgrounds (Cleared) ───────────────────────────────── */
 window.LEGACY_ROOM_BACKGROUNDS = [];
