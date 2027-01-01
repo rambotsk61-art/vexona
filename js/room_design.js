@@ -58,6 +58,33 @@ window.ROOM_BACKGROUNDS = [
   { id: 'bg_ask_sevgi_odasi', name: 'Aşk & Sevgi Odası', collection: 'romantic', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_ask_sevgi_odasi.jpg' },
   { id: 'bg_bilgi_odasi', name: 'Bilgi Odası', collection: 'nature', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_bilgi_odasi.jpg' },
   { id: 'bg_oyun_odasi', name: 'Oyun Odası', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_oyun_odasi.jpg' },
+
+  // F. Özel Premium Koleksiyon (37-61)
+  { id: 'bg_vip_gold_crown', name: 'Altın Taç Lounge', collection: 'luxury', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_vip_gold_crown.jpg' },
+  { id: 'bg_ice_castle_moon', name: 'Buz Şatosu & Dolunay', collection: 'fantasy', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_ice_castle_moon.jpg' },
+  { id: 'bg_purple_neon_tunnel', name: 'Mor Neon Tünel', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_purple_neon_tunnel.jpg' },
+  { id: 'bg_crystal_waterfall', name: 'Kristal Şelale', collection: 'nature', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_crystal_waterfall.jpg' },
+  { id: 'bg_rose_silk', name: 'Gül İpeği', collection: 'romantic', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_rose_silk.jpg' },
+  { id: 'bg_neon_skyline', name: 'Neon Gökdelenler', collection: 'luxury', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_neon_skyline.jpg' },
+  { id: 'bg_violet_nebula', name: 'Mor Nebula', collection: 'fantasy', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_violet_nebula.jpg' },
+  { id: 'bg_aurora_lake', name: 'Kuzey Işıkları Gölü', collection: 'nature', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_aurora_lake.jpg' },
+  { id: 'bg_deep_ocean', name: 'Derin Okyanus', collection: 'nature', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_deep_ocean.jpg' },
+  { id: 'bg_gold_obsidian', name: 'Siyah Mermer & Altın', collection: 'luxury', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_gold_obsidian.jpg' },
+  { id: 'bg_eternal_rings', name: 'Altın Alyanslar', collection: 'romantic', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_eternal_rings.jpg' },
+  { id: 'bg_amethyst_crystal', name: 'Ametist Kristalleri', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_amethyst_crystal.jpg' },
+  { id: 'bg_neon_orchid', name: 'Mor Orkide', collection: 'romantic', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_neon_orchid.jpg' },
+  { id: 'bg_gold_arches', name: 'Altın Kemerler', collection: 'luxury', tier: 'Koleksiyon', priceGold: 500, img: 'assets/room_bgs/bg_gold_arches.jpg' },
+  { id: 'bg_aurora_silk', name: 'Neon İpek Dalga', collection: 'luxury', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_aurora_silk.jpg' },
+  { id: 'bg_cyber_cubes', name: 'Siber Küpler', collection: 'fantasy', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_cyber_cubes.jpg' },
+  { id: 'bg_royal_corridor', name: 'Kraliyet Sarayı', collection: 'luxury', tier: 'Koleksiyon', priceGold: 500, img: 'assets/room_bgs/bg_royal_corridor.jpg' },
+  { id: 'bg_star_observatory', name: 'Gözlemevi & Yıldızlar', collection: 'nature', tier: 'VIP', priceGold: 350, img: 'assets/room_bgs/bg_star_observatory.jpg' },
+  { id: 'bg_cyber_street', name: 'Neon Yağmur Sokağı', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_cyber_street.jpg' },
+  { id: 'bg_gold_dust_wave', name: 'Altın Tozu', collection: 'luxury', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_gold_dust_wave.jpg' },
+  { id: 'bg_sapphire_diamond', name: 'Safir Elmas', collection: 'luxury', tier: 'Koleksiyon', priceGold: 500, img: 'assets/room_bgs/bg_sapphire_diamond.jpg' },
+  { id: 'bg_moonlit_waves', name: 'Ay Işığı Dalgaları', collection: 'nature', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_moonlit_waves.jpg' },
+  { id: 'bg_purple_smoke', name: 'Mor Duman', collection: 'fantasy', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_purple_smoke.jpg' },
+  { id: 'bg_velvet_roses', name: 'Kırmızı Kadife & Gül', collection: 'romantic', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_velvet_roses.jpg' },
+  { id: 'bg_cyan_wave', name: 'Turkuaz Enerji Dalgası', collection: 'nature', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_cyan_wave.jpg' },
 ];
 
 window.ensureGoldState = function() {
