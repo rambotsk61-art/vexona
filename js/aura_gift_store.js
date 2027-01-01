@@ -453,6 +453,16 @@
       if (window.FAMILY && typeof window.FAMILY.recordMutualAura === 'function') {
         window.FAMILY.recordMutualAura(me.id, target.id, auraAward);
       }
+      if (window.ui?.activeRoomId && window.PK_BATTLE && typeof window.PK_BATTLE.recordGift === 'function') {
+        window.PK_BATTLE.recordGift({
+          roomId: window.ui.activeRoomId,
+          senderId: me.id,
+          targetId: target.id,
+          gift,
+          baseAuraValue: auraAward,
+          txId,
+        });
+      }
       if (typeof window.addTx === 'function') window.addTx(`${target.name} ← ${gift.name}`, -gift.cost, 'spend');
       if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
       if (typeof window.renderTopbar === 'function') window.renderTopbar();

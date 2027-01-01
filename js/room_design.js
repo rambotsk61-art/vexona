@@ -466,6 +466,13 @@ window.resizeRoomSeats = function(roomId, newCount) {
   }
   const target = parseInt(newCount, 10);
   if (!Number.isInteger(target) || target < 2 || target > 12) return;
+  if (window.PK_BATTLE && typeof window.PK_BATTLE.canShrinkSeats === 'function') {
+    const pkCheck = window.PK_BATTLE.canShrinkSeats(room, target);
+    if (!pkCheck.ok) {
+      window.showToast(`⚠️ ${pkCheck.reason}`);
+      return;
+    }
+  }
   const occupiedSeats = (room.seats || []).filter(Boolean);
   if (target < occupiedSeats.length) {
     window.showToast(`⚠️ Dolu koltuk sayısı (${occupiedSeats.length}) hedef sayıdan (${target}) fazla. Önce oyuncular ayrılmalı.`);

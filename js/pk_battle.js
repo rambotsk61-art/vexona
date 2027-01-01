@@ -1,0 +1,619 @@
+/* LOBIYOGO — PK / AURA BATTLE System
+ * - Independent center-mounted 2-side battle panel (unaffected by 8/10/12 seat count)
+ * - Minimum 8 total seat capacity required to start (cannot shrink below 8 during active PK)
+ * - 3-minute battle with 3X (min 1) -> 2X (min 2) -> 1X (min 3) multiplier
+ * - Uses existing Aura & Gift systems (never creates a duplicate gift economy)
+ * - Preserves BOTH winner and loser gifts + normal profile aura balances permanently
+ * - Deduplicated unique txId protection against double-counting
+ * - Multi-step owner start flow & red X early stop confirmation
+ * - Server-ready state schema (room.pkBattle) for future real-time Firestore sync
+ */
+(function () {
+  'use strict';
+
+  const MIN_PK_SEATS = 8;
+  const PK_DURATION_MS = 3 * 60 * 1000; // 180 seconds
+  let _tickTimer = null;
+  let _flyCounter = 0;
+
+  function esc(s) {
+    return typeof window.esc === 'function'
+      ? window.esc(s)
+      : String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function toast(msg) {
+    if (typeof window.showToast === 'function') window.showToast(msg);
+  }
+  function getMe() {
+    return typeof window.getMe === 'function' ? window.getMe() : null;
+  }
+  function getUser(id) {
+    if (typeof window.getUser === 'function') return window.getUser(id);
+    return (window.state?.users || []).find(u => u.id === id) || null;
+  }
+  function getRoom(roomId) {
+    return (window.state?.rooms || []).find(r => r.id === roomId) || null;
+  }
+  function save() {
+    if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  }
+  function rerenderRoom() {
+    if (typeof window.renderOverlays === 'function') window.renderOverlays();
+  }
+  function getRoomCapacity(room) {
+    if (!room) return 0;
+    return Math.max(Number(room.maxUsers) || 0, Array.isArray(room.seats) ? room.seats.length : 0);
+  }
+  function getUserLevel(u) {
+    if (!u) return 1;
+    if (typeof u.level === 'number' && u.level > 0) return u.level;
+    const pop = Number(u.popularity) || 0;
+    return Math.max(1, Math.floor(Math.sqrt(pop / 25)) + 1);
+  }
+  function renderAvatar(u, size) {
+    if (typeof window.renderUserAvatar === 'function' && u) {
+      return window.renderUserAvatar(u, size, false);
+    }
+    return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:#1e293b;display:inline-flex;align-items:center;justify-content:center;font-size:${Math.round(size * 0.45)}px;">👤</div>`;
+  }
+
+  /* ── Multiplier & Time Helpers (Server-Ready Deterministic Logic) ──────── */
+  function getRemainingSec(pk, nowMs = Date.now()) {
+    if (!pk || pk.status !== 'active') return 0;
+    return Math.max(0, Math.ceil((Number(pk.endsAtMs) - nowMs) / 1000));
+  }
+
+  function getMultiplierForRemaining(remSec) {
+    if (remSec > 120) return 3; // First minute (180..121s left)
+    if (remSec > 60) return 2;  // Second minute (120..61s left)
+    return 1;                   // Final minute (60..0s left)
+  }
+
+  function formatCountdown(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function getGiftSizePx(cost) {
+    const c = Number(cost) || 0;
+    if (c >= 250) return 32; // Expensive / special
+    if (c >= 50) return 26;  // Medium
+    return 20;               // Cheap
+  }
+
+  function makeTxId(prefix = 'pk') {
+    const rand = Math.random().toString(36).slice(2, 8);
+    return `${prefix}_${Date.now()}_${rand}`;
+  }
+
+  /* ── Sub-overlay Helper ─────────────────────────────────────────────────── */
+  function closeOverlay(id) {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  }
+
+  function openOverlay(id, html) {
+    if (typeof document === 'undefined') return;
+    closeOverlay(id);
+    const wrap = document.createElement('div');
+    wrap.id = id;
+    wrap.className = 'pk-modal-overlay';
+    wrap.onclick = (e) => { if (e.target === wrap) closeOverlay(id); };
+    wrap.innerHTML = html;
+    document.body.appendChild(wrap);
+  }
+
+  /* ── State Guards ───────────────────────────────────────────────────────── */
+  function isActivePk(room) {
+    return Boolean(room && room.pkBattle && room.pkBattle.status === 'active');
+  }
+
+  function hasVisiblePk(room) {
+    return Boolean(room && room.pkBattle && (room.pkBattle.status === 'active' || room.pkBattle.status === 'ended'));
+  }
+
+  function canShrinkSeats(room, targetCount) {
+    if (isActivePk(room) && Number(targetCount) < MIN_PK_SEATS) {
+      return { ok: false, reason: `Aktif PK sırasında koltuk sayısı ${MIN_PK_SEATS}'in altına düşürülemez.` };
+    }
+    return { ok: true };
+  }
+
+  /* ── 3-Step Owner Start Flow ────────────────────────────────────────────── */
+  function openStartFlow(roomId) {
+    const room = getRoom(roomId);
+    const me = getMe();
+    if (!room || !me) return;
+    if (room.ownerId !== me.id) {
+      toast('⛔ PK savaşını yalnızca oda sahibi başlatabilir.');
+      return;
+    }
+    if (isActivePk(room)) {
+      toast('⚔️ Bu odada zaten aktif bir PK savaşı var.');
+      return;
+    }
+    const cap = getRoomCapacity(room);
+    if (cap < MIN_PK_SEATS) {
+      openOverlay('pk-cap-warn', `
+        <div class="pk-dialog-card">
+          <div style="font-size:28px;">⚠️</div>
+          <div style="font-size:14px;font-weight:800;color:#fde68a;line-height:1.4;">PK başlatmak için odanın toplam koltuk kapasitesi en az 8 olmalıdır.</div>
+          <div style="font-size:12px;color:#94a3b8;">Mevcut oda kapasitesi: <b>${cap} koltuk</b>. (8, 10 veya 12 koltuklu odalarda başlatılabilir.)</div>
+          <button type="button" class="btn-primary" style="width:100%;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-cap-warn')">Tamam</button>
+        </div>`);
+      return;
+    }
+
+    // Only seated users excluding owner
+    const seatedOpponents = [];
+    const seen = new Set();
+    for (const s of (room.seats || [])) {
+      if (!s || !s.userId || s.userId === me.id || seen.has(s.userId)) continue;
+      const u = getUser(s.userId);
+      if (u) {
+        seen.add(u.id);
+        seatedOpponents.push(u);
+      }
+    }
+
+    if (!seatedOpponents.length) {
+      openOverlay('pk-no-opp', `
+        <div class="pk-dialog-card">
+          <div style="font-size:28px;">💺</div>
+          <div style="font-size:14px;font-weight:800;color:#fff;line-height:1.4;">Koltuklarda rakip olarak seçebileceğin başka bir kullanıcı yok.</div>
+          <div style="font-size:11.5px;color:#94a3b8;">İzleyiciler rakip olarak seçilemez; önce en az bir kullanıcının koltuğa oturması gerekir.</div>
+          <button type="button" class="btn-primary" style="width:100%;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-no-opp')">Tamam</button>
+        </div>`);
+      return;
+    }
+
+    openOverlay('pk-select-opponent', `
+      <div class="pk-dialog-card" style="max-height:82vh;display:flex;flex-direction:column;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="font-size:14px;font-weight:800;color:#fff;">PK yapmak istediğiniz kullanıcıyı seçin</div>
+          <button type="button" class="icon-btn" onclick="window.PK_BATTLE.closeOverlay('pk-select-opponent')">✕</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;margin-top:6px;">
+          ${seatedOpponents.map(u => `
+            <button type="button" class="pk-opp-row" onclick="window.PK_BATTLE.confirmOpponent('${esc(room.id)}','${esc(u.id)}')">
+              ${renderAvatar(u, 40)}
+              <div style="flex:1;text-align:left;min-width:0;">
+                <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(u.name)}</div>
+                <div style="font-size:10.5px;color:#94a3b8;">Sv. ${getUserLevel(u)} • Aura: ${(Number(u.popularity) || 0).toLocaleString('tr-TR')}</div>
+              </div>
+              <span class="btn-gold" style="padding:5px 10px;font-size:11px;font-weight:800;border-radius:8px;">Seç</span>
+            </button>`).join('')}
+        </div>
+      </div>`);
+  }
+
+  function confirmOpponent(roomId, opponentId) {
+    const room = getRoom(roomId);
+    const me = getMe();
+    const opp = getUser(opponentId);
+    if (!room || !me || !opp || opp.id === me.id) return;
+    closeOverlay('pk-select-opponent');
+    openOverlay('pk-confirm-opponent', `
+      <div class="pk-dialog-card">
+        <div style="display:flex;justify-content:center;">${renderAvatar(opp, 56)}</div>
+        <div style="font-size:14px;font-weight:800;color:#fff;line-height:1.4;">Bu kullanıcıyı PK rakibiniz olarak seçmek istediğinizden emin misiniz?</div>
+        <div style="font-size:12.5px;color:#67e8f9;font-weight:700;">${esc(opp.name)} (Sv. ${getUserLevel(opp)})</div>
+        <div style="display:flex;gap:10px;width:100%;">
+          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-confirm-opponent');window.PK_BATTLE.openStartFlow('${esc(roomId)}');">Vazgeç</button>
+          <button type="button" class="btn-primary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.confirmStartBattle('${esc(roomId)}','${esc(opponentId)}')">Evet, Seç</button>
+        </div>
+      </div>`);
+  }
+
+  function confirmStartBattle(roomId, opponentId) {
+    closeOverlay('pk-confirm-opponent');
+    openOverlay('pk-confirm-start', `
+      <div class="pk-dialog-card">
+        <div style="font-size:28px;">⚔️</div>
+        <div style="font-size:14.5px;font-weight:800;color:#fff;line-height:1.4;">PK savaşını başlatmak istediğinizden emin misiniz?</div>
+        <div style="font-size:11.5px;color:#cbd5e1;">Süre: <b>3 dk</b> • 1. dk <b>3X</b> • 2. dk <b>2X</b> • 3. dk <b>1X</b></div>
+        <div style="display:flex;gap:10px;width:100%;">
+          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-confirm-start')">Vazgeç</button>
+          <button type="button" class="btn-gold" style="flex:1;padding:10px;font-weight:900;" onclick="window.PK_BATTLE.startBattle('${esc(roomId)}','${esc(opponentId)}')">PK Başlat</button>
+        </div>
+      </div>`);
+  }
+
+  function startBattle(roomId, opponentId) {
+    const room = getRoom(roomId);
+    const me = getMe();
+    const opp = getUser(opponentId);
+    if (!room || !me || !opp) return { ok: false, reason: 'Oda veya kullanıcı bulunamadı.' };
+    if (room.ownerId !== me.id) {
+      toast('⛔ Yetkisiz işlem.');
+      return { ok: false, reason: 'Yetkisiz.' };
+    }
+    if (opponentId === me.id) {
+      toast('⛔ Kendinizi rakip olarak seçemezsiniz.');
+      return { ok: false, reason: 'Kendisi seçilemez.' };
+    }
+    if (getRoomCapacity(room) < MIN_PK_SEATS) {
+      toast(`⚠️ En az ${MIN_PK_SEATS} koltuk kapasitesi gerekli.`);
+      return { ok: false, reason: 'Kapasite yetersiz.' };
+    }
+    const isSeated = (room.seats || []).some(s => s && s.userId === opponentId);
+    if (!isSeated) {
+      toast('⚠️ Rakip koltukta oturmalıdır.');
+      return { ok: false, reason: 'Koltukta değil.' };
+    }
+    if (isActivePk(room)) {
+      toast('⚠️ Zaten aktif bir PK savaşı var.');
+      return { ok: false, reason: 'Zaten aktif.' };
+    }
+
+    const now = Date.now();
+    room.pkBattle = {
+      id: makeTxId('battle'),
+      roomId: room.id,
+      status: 'active',
+      startedAtMs: now,
+      endsAtMs: now + PK_DURATION_MS,
+      endedAtMs: 0,
+      leftUserId: me.id,
+      leftSnapshot: { name: me.name, level: getUserLevel(me) },
+      rightUserId: opp.id,
+      rightSnapshot: { name: opp.name, level: getUserLevel(opp) },
+      leftScore: 0,
+      rightScore: 0,
+      leftGifts: {},  // { [giftId]: { id, name, icon, img, cost, count } }
+      rightGifts: {},
+      processedTxIds: [],
+      winnerSide: null, // 'left' | 'right' | 'draw'
+    };
+
+    closeOverlay('pk-confirm-start');
+    if (typeof window.closeModal === 'function') window.closeModal();
+    if (Array.isArray(room.messages)) {
+      room.messages.push({
+        id: 'pk_sys_' + now,
+        type: 'system',
+        text: `⚔️ AURA BATTLE başladı! ${me.name} vs ${opp.name} (3 dk • İlk dk 3X!)`,
+      });
+    }
+    save();
+    ensureTickLoop();
+    rerenderRoom();
+    toast(`⚔️ PK Başladı: ${me.name} vs ${opp.name}!`);
+    return { ok: true, battle: room.pkBattle };
+  }
+
+  /* ── Stop / End PK Flow ─────────────────────────────────────────────────── */
+  function openStopConfirm(roomId) {
+    const room = getRoom(roomId);
+    const me = getMe();
+    if (!room || !me || !isActivePk(room)) return;
+    if (room.ownerId !== me.id) {
+      toast('⛔ PK savaşını yalnızca oda sahibi sonlandırabilir.');
+      return;
+    }
+    openOverlay('pk-stop-confirm', `
+      <div class="pk-dialog-card">
+        <div style="font-size:14.5px;font-weight:800;color:#fff;line-height:1.4;">PK savaşını sonlandırmak istediğinizden emin misiniz?</div>
+        <div style="font-size:11.5px;color:#94a3b8;">Gönderilen tüm hediyeler ve kazanılan auralar korunur.</div>
+        <div style="display:flex;gap:10px;width:100%;">
+          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-stop-confirm')">Vazgeç</button>
+          <button type="button" class="btn-danger" style="flex:1;padding:10px;font-weight:900;background:#ef4444;color:#fff;border:none;border-radius:10px;" onclick="window.PK_BATTLE.finishBattle('${esc(roomId)}', true)">Sonlandır</button>
+        </div>
+      </div>`);
+  }
+
+  function finishBattle(roomId, endedEarly = false) {
+    const room = getRoom(roomId);
+    if (!room || !room.pkBattle || room.pkBattle.status !== 'active') return null;
+    closeOverlay('pk-stop-confirm');
+    const pk = room.pkBattle;
+    pk.status = 'ended';
+    pk.endedAtMs = Date.now();
+    pk.endedEarly = Boolean(endedEarly);
+    if (pk.leftScore > pk.rightScore) pk.winnerSide = 'left';
+    else if (pk.rightScore > pk.leftScore) pk.winnerSide = 'right';
+    else pk.winnerSide = 'draw';
+
+    const leftU = getUser(pk.leftUserId);
+    const rightU = getUser(pk.rightUserId);
+    const leftName = (leftU && leftU.name) || pk.leftSnapshot?.name || 'Sol';
+    const rightName = (rightU && rightU.name) || pk.rightSnapshot?.name || 'Sağ';
+    const resultMsg = pk.winnerSide === 'draw'
+      ? `🤝 AURA BATTLE berabere bitti! (${leftName} ${pk.leftScore} - ${pk.rightScore} ${rightName})`
+      : `🏆 AURA BATTLE bitti! Kazanan: ${pk.winnerSide === 'left' ? leftName : rightName} (${pk.leftScore} - ${pk.rightScore})`;
+    if (Array.isArray(room.messages)) {
+      room.messages.push({ id: 'pk_end_' + Date.now(), type: 'system', text: resultMsg });
+    }
+    save();
+    rerenderRoom();
+    toast(resultMsg);
+    return pk;
+  }
+
+  function dismissResult(roomId) {
+    const room = getRoom(roomId);
+    if (!room || !room.pkBattle || room.pkBattle.status !== 'ended') return;
+    room.pkBattle = null;
+    save();
+    rerenderRoom();
+  }
+
+  /* ── Gift & Aura Integration (Deduplicated, Both Sides Preserved) ───────── */
+  function recordGift(payload) {
+    const { roomId, senderId, targetId, gift, baseAuraValue, txId } = payload || {};
+    const room = getRoom(roomId);
+    if (!room || !isActivePk(room) || !gift) return { ok: false, skipped: true };
+    const pk = room.pkBattle;
+
+    // Self-support blocked
+    if (!senderId || !targetId || senderId === targetId) {
+      return { ok: false, reason: 'Kullanıcı kendisine destek gönderemez.' };
+    }
+
+    const side = targetId === pk.leftUserId ? 'left' : (targetId === pk.rightUserId ? 'right' : null);
+    if (!side) return { ok: false, skipped: true };
+
+    const uniqueTx = String(txId || makeTxId('pkgift'));
+    if (!Array.isArray(pk.processedTxIds)) pk.processedTxIds = [];
+    if (pk.processedTxIds.includes(uniqueTx)) {
+      return { ok: false, reason: 'Mükerrer işlem engellendi.' };
+    }
+
+    const remSec = getRemainingSec(pk);
+    const mult = getMultiplierForRemaining(remSec);
+    const baseVal = Math.max(0, Number(baseAuraValue ?? gift.cost ?? 0));
+    const addedPoints = baseVal * mult;
+
+    pk.processedTxIds.push(uniqueTx);
+    if (pk.processedTxIds.length > 500) pk.processedTxIds.shift();
+
+    if (side === 'left') pk.leftScore = (pk.leftScore || 0) + addedPoints;
+    else pk.rightScore = (pk.rightScore || 0) + addedPoints;
+
+    const bag = side === 'left' ? (pk.leftGifts = pk.leftGifts || {}) : (pk.rightGifts = pk.rightGifts || {});
+    const gid = String(gift.id || gift.name || 'gift');
+    if (!bag[gid]) {
+      bag[gid] = {
+        id: gid,
+        name: String(gift.name || 'Hediye'),
+        icon: gift.icon || '🎁',
+        img: gift.img || '',
+        cost: Number(gift.cost) || baseVal || 1,
+        count: 0,
+      };
+    }
+    bag[gid].count += 1;
+
+    save();
+    spawnGiftFlyAnim(side, gift, addedPoints, mult);
+    syncLivePkDom(room);
+    return { ok: true, side, addedPoints, multiplier: mult, txId: uniqueTx };
+  }
+
+  function spawnGiftFlyAnim(side, gift, pts, mult) {
+    if (typeof document === 'undefined') return;
+    const panel = document.querySelector('.pk-battle-panel');
+    if (!panel) return;
+    _flyCounter += 1;
+    const el = document.createElement('div');
+    el.className = `pk-gift-fly pk-gift-fly-${side}`;
+    el.style.setProperty('--pk-fly-offset', `${((_flyCounter % 3) - 1) * 14}px`);
+    const iconHtml = gift.img
+      ? `<img src="${esc(gift.img)}" alt="" style="width:24px;height:24px;object-fit:contain;" />`
+      : `<span>${esc(gift.icon || '🎁')}</span>`;
+    el.innerHTML = `${iconHtml}<b>+${pts}</b>${mult > 1 ? `<small>${mult}X</small>` : ''}`;
+    panel.appendChild(el);
+    setTimeout(() => el.remove(), 1450);
+  }
+
+  function openSendSupport(roomId, targetUserId) {
+    const me = getMe();
+    const room = getRoom(roomId);
+    if (!me || !room || !isActivePk(room)) return;
+    if (me.id === targetUserId) {
+      toast('⛔ Kendinize destek gönderemezsiniz.');
+      return;
+    }
+    window.ui._giftTargetId = targetUserId;
+    if (typeof window.openModal === 'function') {
+      window.openModal('send_gift', { roomId, targetUserId });
+    }
+  }
+
+  /* ── Rendering Helpers ──────────────────────────────────────────────────── */
+  function renderGiftsStripHtml(bag) {
+    const list = Object.values(bag || {}).sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0));
+    if (!list.length) {
+      return `<div class="pk-gifts-empty">Henüz hediye yok</div>`;
+    }
+    return list.map(g => {
+      const sz = getGiftSizePx(g.cost);
+      const media = g.img
+        ? `<img src="${esc(g.img)}" alt="${esc(g.name)}" style="width:${sz}px;height:${sz}px;object-fit:contain;" />`
+        : `<span style="font-size:${Math.round(sz * 0.85)}px;line-height:1;">${esc(g.icon || '🎁')}</span>`;
+      return `<div class="pk-gift-chip" title="${esc(g.name)}">${media}<span class="pk-gift-qty">×${g.count}</span></div>`;
+    }).join('');
+  }
+
+  function renderPanelHtml(room) {
+    if (!hasVisiblePk(room)) return '';
+    const pk = room.pkBattle;
+    const me = getMe();
+    const isOwner = Boolean(me && room.ownerId === me.id);
+    const leftU = getUser(pk.leftUserId) || { id: pk.leftUserId, name: pk.leftSnapshot?.name || 'Sol', level: pk.leftSnapshot?.level || 1 };
+    const rightU = getUser(pk.rightUserId) || { id: pk.rightUserId, name: pk.rightSnapshot?.name || 'Sağ', level: pk.rightSnapshot?.level || 1 };
+    const leftScore = Number(pk.leftScore) || 0;
+    const rightScore = Number(pk.rightScore) || 0;
+    const total = Math.max(1, leftScore + rightScore);
+    const leftPct = Math.round((leftScore / total) * 100);
+    const rightPct = 100 - leftPct;
+
+    if (pk.status === 'ended') {
+      const isDraw = pk.winnerSide === 'draw';
+      const winSide = pk.winnerSide === 'right' ? 'right' : 'left';
+      const winU = winSide === 'left' ? leftU : rightU;
+      const winScore = winSide === 'left' ? leftScore : rightScore;
+      const winGifts = winSide === 'left' ? pk.leftGifts : pk.rightGifts;
+      const loseU = winSide === 'left' ? rightU : leftU;
+      const loseScore = winSide === 'left' ? rightScore : leftScore;
+      const loseGifts = winSide === 'left' ? pk.rightGifts : pk.leftGifts;
+
+      return `
+        <div class="pk-battle-panel pk-result-mode" data-pk-room="${esc(room.id)}">
+          <div class="pk-panel-top">
+            <span class="pk-result-tag">${isDraw ? '🤝 BERABERLİK' : '🏆 PK SONUCU'}</span>
+            <button type="button" class="pk-close-x" onclick="window.PK_BATTLE.dismissResult('${esc(room.id)}')" aria-label="Kapat">✕</button>
+          </div>
+          <div class="pk-result-winner${isDraw ? ' is-draw' : ''}">
+            <div class="pk-winner-crown">${isDraw ? '🤝' : '🏆 1.'}</div>
+            ${renderAvatar(winU, 46)}
+            <div class="pk-side-name">${esc(winU.name)}</div>
+            <div class="pk-side-lvl">Sv. ${getUserLevel(winU)}</div>
+            <div class="pk-side-score">${winScore.toLocaleString('tr-TR')}</div>
+            <div class="pk-gifts-title">Hediyelerim</div>
+            <div class="pk-gifts-strip">${renderGiftsStripHtml(winGifts)}</div>
+          </div>
+          <div class="pk-result-loser">
+            <div style="display:flex;align-items:center;gap:6px;width:100%;">
+              ${renderAvatar(loseU, 28)}
+              <div style="flex:1;min-width:0;text-align:left;">
+                <div class="pk-side-name" style="font-size:10.5px;">${isDraw ? '🤝 ' : ''}${esc(loseU.name)}</div>
+                <div class="pk-side-lvl">Sv. ${getUserLevel(loseU)} • ${loseScore.toLocaleString('tr-TR')} puan</div>
+              </div>
+            </div>
+            <div class="pk-gifts-title" style="margin-top:3px;">Hediyelerim</div>
+            <div class="pk-gifts-strip">${renderGiftsStripHtml(loseGifts)}</div>
+          </div>
+        </div>`;
+    }
+
+    const remSec = getRemainingSec(pk);
+    const mult = getMultiplierForRemaining(remSec);
+    const urgentCls = remSec <= 10 ? ' is-critical' : (remSec <= 30 ? ' is-urgent' : '');
+
+    return `
+      <div class="pk-battle-panel${urgentCls}" data-pk-room="${esc(room.id)}">
+        <div class="pk-panel-top">
+          <span class="pk-mult-pill mult-${mult}" id="pk-mult-pill">${mult}X</span>
+          <span class="pk-timer${urgentCls}" id="pk-timer-val">${formatCountdown(remSec)}</span>
+          ${isOwner ? `<button type="button" class="pk-stop-x" onclick="window.PK_BATTLE.openStopConfirm('${esc(room.id)}')" title="PK Sonlandır" aria-label="PK Sonlandır">✕</button>` : '<span style="width:20px;"></span>'}
+        </div>
+        <div class="pk-tug-bar">
+          <div class="pk-tug-left" id="pk-tug-left" style="width:${leftScore === 0 && rightScore === 0 ? 50 : leftPct}%;"></div>
+          <div class="pk-tug-right" id="pk-tug-right" style="width:${leftScore === 0 && rightScore === 0 ? 50 : rightPct}%;"></div>
+        </div>
+        <div class="pk-sides">
+          <div class="pk-side pk-side-left" onclick="window.PK_BATTLE.openSendSupport('${esc(room.id)}','${esc(leftU.id)}')">
+            ${renderAvatar(leftU, 38)}
+            <div class="pk-side-name">${esc(leftU.name)}</div>
+            <div class="pk-side-lvl">Sv. ${getUserLevel(leftU)}</div>
+            <div class="pk-side-score" id="pk-score-left">${leftScore.toLocaleString('tr-TR')}</div>
+            <button type="button" class="pk-aura-btn" onclick="event.stopPropagation();window.PK_BATTLE.openSendSupport('${esc(room.id)}','${esc(leftU.id)}')">Aura Gönder</button>
+            <div class="pk-gifts-title">Hediyelerim</div>
+            <div class="pk-gifts-strip" id="pk-gifts-left">${renderGiftsStripHtml(pk.leftGifts)}</div>
+          </div>
+          <div class="pk-side pk-side-right" onclick="window.PK_BATTLE.openSendSupport('${esc(room.id)}','${esc(rightU.id)}')">
+            ${renderAvatar(rightU, 38)}
+            <div class="pk-side-name">${esc(rightU.name)}</div>
+            <div class="pk-side-lvl">Sv. ${getUserLevel(rightU)}</div>
+            <div class="pk-side-score" id="pk-score-right">${rightScore.toLocaleString('tr-TR')}</div>
+            <button type="button" class="pk-aura-btn pk-aura-btn-right" onclick="event.stopPropagation();window.PK_BATTLE.openSendSupport('${esc(room.id)}','${esc(rightU.id)}')">Aura Gönder</button>
+            <div class="pk-gifts-title">Hediyelerim</div>
+            <div class="pk-gifts-strip" id="pk-gifts-right">${renderGiftsStripHtml(pk.rightGifts)}</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ── In-Place Live DOM Sync (Zero Flicker) ──────────────────────────────── */
+  function syncLivePkDom(room) {
+    if (typeof document === 'undefined' || !room || !isActivePk(room)) return;
+    const panel = document.querySelector(`.pk-battle-panel[data-pk-room="${room.id}"]`);
+    if (!panel) return;
+    const pk = room.pkBattle;
+    const remSec = getRemainingSec(pk);
+    const mult = getMultiplierForRemaining(remSec);
+    const leftScore = Number(pk.leftScore) || 0;
+    const rightScore = Number(pk.rightScore) || 0;
+    const total = Math.max(1, leftScore + rightScore);
+    const leftPct = (leftScore === 0 && rightScore === 0) ? 50 : Math.round((leftScore / total) * 100);
+    const rightPct = 100 - leftPct;
+
+    panel.classList.toggle('is-urgent', remSec <= 30 && remSec > 10);
+    panel.classList.toggle('is-critical', remSec <= 10);
+
+    const timerEl = document.getElementById('pk-timer-val');
+    if (timerEl) {
+      timerEl.textContent = formatCountdown(remSec);
+      timerEl.classList.toggle('is-urgent', remSec <= 30 && remSec > 10);
+      timerEl.classList.toggle('is-critical', remSec <= 10);
+    }
+    const multEl = document.getElementById('pk-mult-pill');
+    if (multEl) {
+      multEl.textContent = `${mult}X`;
+      multEl.className = `pk-mult-pill mult-${mult}`;
+    }
+    const lBar = document.getElementById('pk-tug-left');
+    const rBar = document.getElementById('pk-tug-right');
+    if (lBar) lBar.style.width = `${leftPct}%`;
+    if (rBar) rBar.style.width = `${rightPct}%`;
+    const lScore = document.getElementById('pk-score-left');
+    const rScore = document.getElementById('pk-score-right');
+    if (lScore) lScore.textContent = leftScore.toLocaleString('tr-TR');
+    if (rScore) rScore.textContent = rightScore.toLocaleString('tr-TR');
+    const lGifts = document.getElementById('pk-gifts-left');
+    const rGifts = document.getElementById('pk-gifts-right');
+    if (lGifts) lGifts.innerHTML = renderGiftsStripHtml(pk.leftGifts);
+    if (rGifts) rGifts.innerHTML = renderGiftsStripHtml(pk.rightGifts);
+  }
+
+  function ensureTickLoop() {
+    if (_tickTimer) return;
+    _tickTimer = setInterval(() => {
+      const rooms = window.state?.rooms || [];
+      let anyActive = false;
+      for (const room of rooms) {
+        if (!isActivePk(room)) continue;
+        anyActive = true;
+        const rem = getRemainingSec(room.pkBattle);
+        if (rem <= 0) {
+          finishBattle(room.id, false);
+        } else if (window.ui?.activeRoomId === room.id) {
+          syncLivePkDom(room);
+        }
+      }
+      if (!anyActive && _tickTimer) {
+        clearInterval(_tickTimer);
+        _tickTimer = null;
+      }
+    }, 1000);
+  }
+
+  window.PK_BATTLE = {
+    MIN_PK_SEATS,
+    PK_DURATION_MS,
+    getRemainingSec,
+    getMultiplierForRemaining,
+    formatCountdown,
+    getGiftSizePx,
+    isActivePk,
+    hasVisiblePk,
+    canShrinkSeats,
+    openStartFlow,
+    confirmOpponent,
+    confirmStartBattle,
+    startBattle,
+    openStopConfirm,
+    finishBattle,
+    dismissResult,
+    recordGift,
+    openSendSupport,
+    renderPanelHtml,
+    syncLivePkDom,
+    ensureTickLoop,
+    closeOverlay,
+  };
+})();

@@ -1430,6 +1430,17 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
   target.giftCollection = target.giftCollection || {};
   target.giftCollection[gift.id] = (target.giftCollection[gift.id] || 0) + 1;
   const effectiveRoomId = roomId || (!fromDm ? (window.ui.activeRoomId || '') : '');
+  const pkTxId = 'gf_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+  if (effectiveRoomId && window.PK_BATTLE && typeof window.PK_BATTLE.recordGift === 'function') {
+    window.PK_BATTLE.recordGift({
+      roomId: effectiveRoomId,
+      senderId: me.id,
+      targetId: target.id,
+      gift,
+      baseAuraValue: totalAuraGain,
+      txId: pkTxId,
+    });
+  }
   window.recordSocialGiftEvent({
     targetId: target.id,
     kind: 'gift',

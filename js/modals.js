@@ -133,16 +133,10 @@ window.renderVoiceRoomOverlay = function(roomId) {
       </div>
     </header>
     ${window.GROWTH && typeof window.GROWTH.renderRoomEntryBannerHtml === 'function' ? window.GROWTH.renderRoomEntryBannerHtml(room.id) : ''}
-    ${window.GROWTH && typeof window.GROWTH.renderRoomPkBarHtml === 'function' ? window.GROWTH.renderRoomPkBarHtml(room.id) : ''}
-
-    <div style="position:relative;z-index:2;padding:6px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5f5;">
-      <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📜 ${window.esc(room.rules)}</span>
-      ${room.roomCode ? `<button type="button" onclick="window.copyRoomCode('${window.esc(room.roomCode)}')" title="Oda ID Kopyala" style="flex-shrink:0;display:inline-flex;align-items:center;gap:2px;padding:1.5px 5px;border-radius:99px;background:rgba(34,211,238,0.16);border:1px solid rgba(34,211,238,0.45);color:#67e8f9;font-size:6.5px;font-weight:800;letter-spacing:0.02em;line-height:1.2;cursor:pointer;">ID: ${window.esc(room.roomCode)} <span>📋</span></button>` : ''}
-    </div>
-
-    <!-- Circular Seats Stage -->
-    <div class="seats-stage" style="--seat-rows:${Math.max(2, Math.ceil((room.maxUsers || room.seats.length) / 2))};">
-      ${room.seats.map((seat, idx) => {
+    ${(() => {
+      const pkVisible = window.PK_BATTLE && typeof window.PK_BATTLE.hasVisiblePk === 'function' && window.PK_BATTLE.hasVisiblePk(room);
+      if (pkVisible && typeof window.PK_BATTLE.ensureTickLoop === 'function') window.PK_BATTLE.ensureTickLoop();
+      const renderOneSeat = (seat, idx) => {
         const isLockedSeat = lockedSeats.includes(idx);
         if (!seat) {
           return `
@@ -160,7 +154,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
         <div class="seat-slot" data-seat-idx="${idx}" onclick="window.clickSeat('${room.id}', ${idx})">
           <div class="seat-circle occupied ${isSpeaking ? 'speaking' : ''} ${seat.muted ? 'is-muted' : ''}">
             ${isSpeaking ? '<span class="seat-speaking-waves" aria-hidden="true"><span></span><span></span></span>' : ''}
-            ${window.renderUserAvatar(u, 38, false)}
+            ${window.renderUserAvatar(u, pkVisible ? 32 : 38, false)}
             ${ownerTag}
             ${isSpeaking ? '<span class="seat-speaking-mic" aria-label="Konuşuyor">🎤</span>' : ''}
             ${seat.muted ? '<span class="seat-muted-pill">Susturuldu</span>' : ''}
@@ -168,8 +162,32 @@ window.renderVoiceRoomOverlay = function(roomId) {
           </div>
           <div class="seat-label">${window.esc(u.name)}</div>
         </div>`;
-      }).join('')}
-    </div>
+      };
+
+      const rulesRow = `
+      <div style="position:relative;z-index:2;padding:6px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5f5;">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📜 ${window.esc(room.rules)}</span>
+        ${room.roomCode ? `<button type="button" onclick="window.copyRoomCode('${window.esc(room.roomCode)}')" title="Oda ID Kopyala" style="flex-shrink:0;display:inline-flex;align-items:center;gap:2px;padding:1.5px 5px;border-radius:99px;background:rgba(34,211,238,0.16);border:1px solid rgba(34,211,238,0.45);color:#67e8f9;font-size:6.5px;font-weight:800;letter-spacing:0.02em;line-height:1.2;cursor:pointer;">ID: ${window.esc(room.roomCode)} <span>📋</span></button>` : ''}
+      </div>`;
+
+      if (pkVisible) {
+        const half = Math.ceil(room.seats.length / 2);
+        const leftSeats = room.seats.slice(0, half).map((s, i) => renderOneSeat(s, i)).join('');
+        const rightSeats = room.seats.slice(half).map((s, i) => renderOneSeat(s, half + i)).join('');
+        return `${rulesRow}
+        <div class="seats-pk-wrapper">
+          <div class="pk-seat-col">${leftSeats}</div>
+          ${window.PK_BATTLE.renderPanelHtml(room)}
+          <div class="pk-seat-col">${rightSeats}</div>
+        </div>`;
+      }
+
+      return `${rulesRow}
+      <!-- Circular Seats Stage -->
+      <div class="seats-stage" style="--seat-rows:${Math.max(2, Math.ceil((room.maxUsers || room.seats.length) / 2))};">
+        ${room.seats.map((seat, idx) => renderOneSeat(seat, idx)).join('')}
+      </div>`;
+    })()}
 
     ${(() => {
       const seatedIds = new Set(room.seats.filter(Boolean).map(s => s.userId));
@@ -409,7 +427,7 @@ window.renderActiveModal = function(modal) {
         </div>
       </div>
       <button class="btn-gold" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Oda Tasarım Mağazası</button>
-      <button class="btn-primary" style="width:100%;padding:9px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;" onclick="window.GROWTH&&window.GROWTH.startRoomPkDuel('${room.id}')">⚔️ PK Düellosu Başlat (5 dk)</button>
+      <button class="btn-primary" style="width:100%;padding:9px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;" onclick="window.PK_BATTLE&&window.PK_BATTLE.openStartFlow('${room.id}')">⚔️ PK Başlat (Aura Battle • 3 dk)</button>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${(room.locked || room.passwordHash || room.password) ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>Şifreyi Kaldır' : '🔒 Odayı Kilitle'}</button>
         <button class="btn-secondary" onclick="window.toggleRoomMatch('${room.id}')">${room.autoMatch ? '⏸ Eşleşmeyi Durdur' : '⚡ Eşleşmeyi Başlat'}</button>
