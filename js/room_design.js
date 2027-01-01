@@ -516,8 +516,8 @@ function renderDesignMediaHtml(kind, item) {
     </div>`;
   }
   if (kind === 'minichat') {
-    return `<div class="${window.esc(item.cls)}" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:10px;background:radial-gradient(circle,${item.color}28,#0f172a 75%);">
-      <div class="chat-bubble" style="font-size:10.5px;width:100%;text-align:left;"><span class="chat-author">Örnek</span>${window.esc(item.sample || 'Merhaba!')}</div>
+    return `<div class="${window.esc(item.cls)}" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;padding:26px 10px 10px;box-sizing:border-box;background:radial-gradient(circle,${item.color}28,#0f172a 75%);">
+      <div class="chat-bubble" style="align-self:center;margin:auto 0;font-size:10.5px;max-width:100%;width:100%;text-align:center;padding:6px 8px;"><span class="chat-author">Örnek</span>${window.esc(item.sample || 'Merhaba!')}</div>
     </div>`;
   }
   return `<div class="room-fx-${window.esc(item.id)}" style="position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#0f172a;overflow:hidden;">
