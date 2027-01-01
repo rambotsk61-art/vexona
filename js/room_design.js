@@ -32,19 +32,8 @@ window.ROOM_BG_COLLECTIONS = [
   { id: 'vip', label: 'VIP Özel' },
 ];
 
-/* ── Active Store Catalog (10 Vertical Room Backgrounds) ─────────────────── */
-window.ROOM_BACKGROUNDS = [
-  { id: 'bg_sohbet_sarayi', name: 'Sohbet Sarayı', collection: 'luxury', categoryLabel: 'Lüks', tier: 'VIP Özel', priceGold: 500, vipRequired: true, img: 'assets/room_bgs/bg_sohbet_sarayi.jpg' },
-  { id: 'bg_eglence_odasi', name: 'Eğlence Odası', collection: 'fun', categoryLabel: 'Eğlence', tier: 'VIP Özel', priceGold: 300, vipRequired: true, img: 'assets/room_bgs/bg_eglence_odasi.jpg' },
-  { id: 'bg_bogaz_sohbeti', name: 'Boğaz Sohbeti', collection: 'romantic', categoryLabel: 'Romantik', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_bogaz_sohbeti.jpg' },
-  { id: 'bg_ask_sevgi_odasi', name: 'Aşk & Sevgi Odası', collection: 'romantic', categoryLabel: 'Romantik', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_ask_sevgi_odasi.jpg' },
-  { id: 'bg_bilgi_odasi', name: 'Bilgi Odası', collection: 'galaxy', categoryLabel: 'Galaksi', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_bilgi_odasi.jpg' },
-  { id: 'bg_oyun_odasi', name: 'Oyun Odası', collection: 'neon', categoryLabel: 'Neon', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_oyun_odasi.jpg' },
-  { id: 'bg_luks_dunyasi', name: 'Lüks Dünyası', collection: 'luxury', categoryLabel: 'Lüks', tier: 'VIP Özel', priceGold: 500, vipRequired: true, img: 'assets/room_bgs/bg_luks_dunyasi.jpg' },
-  { id: 'bg_hayal_dunyasi', name: 'Hayal Dünyası', collection: 'fantasy', categoryLabel: 'Fantastik', tier: 'Özel', priceGold: 300, vipRequired: false, img: 'assets/room_bgs/bg_hayal_dunyasi.jpg' },
-  { id: 'bg_gul_bahcesi', name: 'Gül Bahçesi', collection: 'romantic', categoryLabel: 'Romantik', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_gul_bahcesi.jpg' },
-  { id: 'bg_ay_isigi_odasi', name: 'Ay Işığı Odası', collection: 'nature', categoryLabel: 'Doğa', tier: 'Özel', priceGold: 100, vipRequired: false, img: 'assets/room_bgs/bg_ay_isigi_odasi.jpg' },
-];
+/* ── Active Store Catalog (Cleared — awaiting new backgrounds) ───────────── */
+window.ROOM_BACKGROUNDS = [];
 
 /* ── Archived Legacy Backgrounds (Cleared) ───────────────────────────────── */
 window.LEGACY_ROOM_BACKGROUNDS = [];
