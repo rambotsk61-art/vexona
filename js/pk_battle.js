@@ -107,45 +107,78 @@
   }
 
   /* ── State Guards ───────────────────────────────────────────────────────── */
+  function isReadyPk(room) {
+    return Boolean(room && room.pkBattle && room.pkBattle.status === 'ready');
+  }
+
   function isActivePk(room) {
     return Boolean(room && room.pkBattle && room.pkBattle.status === 'active');
   }
 
   function hasVisiblePk(room) {
-    return Boolean(room && room.pkBattle && (room.pkBattle.status === 'active' || room.pkBattle.status === 'ended'));
+    return Boolean(room && room.pkBattle && (room.pkBattle.status === 'ready' || room.pkBattle.status === 'active' || room.pkBattle.status === 'ended'));
   }
 
   function canShrinkSeats(room, targetCount) {
-    if (isActivePk(room) && Number(targetCount) < MIN_PK_SEATS) {
+    if ((isActivePk(room) || isReadyPk(room)) && Number(targetCount) < MIN_PK_SEATS) {
       return { ok: false, reason: `Aktif PK sırasında koltuk sayısı ${MIN_PK_SEATS}'in altına düşürülemez.` };
     }
     return { ok: true };
   }
 
-  /* ── PK Test Bot (Auto-seeded for BR-9T3PGW & one-tap test helper) ───────── */
-  const TEST_BOT_ID = 'bot_pk_test_1';
+  /* ── PK Test Bots (3 bots auto-seeded for BR-9T3PGW) ────────────────────── */
   const TARGET_TEST_ROOM_CODE = 'BR-9T3PGW';
+  const TEST_BOTS = [
+    {
+      id: 'bot_pk_test_1',
+      profileId: 'VX-PKBOT1',
+      name: 'PK Test Bot',
+      username: '@pktestbot',
+      bio: 'PK / Aura Battle test bot hesabı 1',
+      gender: 'male',
+      level: 7,
+      popularity: 420,
+      protection: 80,
+      orbs: 10000,
+    },
+    {
+      id: 'bot_pk_test_2',
+      profileId: 'VX-PKBOT2',
+      name: 'Arena Bot 2',
+      username: '@arenabot2',
+      bio: 'PK / Aura Battle test bot hesabı 2',
+      gender: 'female',
+      level: 9,
+      popularity: 680,
+      protection: 120,
+      orbs: 10000,
+    },
+    {
+      id: 'bot_pk_test_3',
+      profileId: 'VX-PKBOT3',
+      name: 'Star Bot 3',
+      username: '@starbot3',
+      bio: 'PK / Aura Battle test bot hesabı 3',
+      gender: 'male',
+      level: 6,
+      popularity: 310,
+      protection: 60,
+      orbs: 10000,
+    },
+  ];
+  const TEST_BOT_IDS = new Set(TEST_BOTS.map(b => b.id));
 
   function normCode(c) {
     return String(c || '').trim().toUpperCase();
   }
 
-  function ensureTestBotUser() {
+  function ensureTestBotUser(def) {
     window.state = window.state || {};
     if (!Array.isArray(window.state.users)) window.state.users = [];
-    let bot = window.state.users.find(u => u && u.id === TEST_BOT_ID);
+    let bot = window.state.users.find(u => u && u.id === def.id);
     if (!bot) {
       bot = {
-        id: TEST_BOT_ID,
-        profileId: 'VX-PKBOT1',
-        name: 'PK Test Bot',
-        username: '@pktestbot',
-        bio: 'PK / Aura Battle test bot hesabı',
-        gender: 'male',
-        level: 7,
-        popularity: 420,
-        protection: 80,
-        orbs: 10000,
+        ...def,
         giftsReceived: 0,
         giftCollection: {},
         isBot: true,
@@ -160,35 +193,47 @@
     const room = getRoom(roomId);
     if (!room) return { ok: false, reason: 'Oda bulunamadı.' };
     if (!Array.isArray(room.seats)) room.seats = [];
-    const bot = ensureTestBotUser();
-    const alreadySeated = room.seats.some(s => s && s.userId === bot.id);
-    if (alreadySeated) {
-      if (!silent) toast('🤖 PK Test Bot zaten bu odada koltukta oturuyor.');
-      return { ok: true, alreadySeated: true, bot };
+    const added = [];
+    const isTargetRoom = normCode(room.roomCode) === TARGET_TEST_ROOM_CODE;
+
+    for (const def of TEST_BOTS) {
+      const bot = ensureTestBotUser(def);
+      if (room.seats.some(s => s && s.userId === bot.id)) continue;
+      const emptyIdx = room.seats.findIndex(s => !s);
+      if (emptyIdx < 0) break;
+      room.seats[emptyIdx] = {
+        userId: bot.id,
+        micOn: false,
+        muted: false,
+        speaking: false,
+        isBot: true,
+      };
+      added.push({ bot, seatIdx: emptyIdx });
+      if (!isTargetRoom) break;
     }
-    const emptyIdx = room.seats.findIndex(s => !s);
-    if (emptyIdx < 0) {
-      if (!silent) toast('⚠️ Odada boş koltuk yok.');
-      return { ok: false, reason: 'Boş koltuk yok.' };
+
+    if (added.length) {
+      if (Array.isArray(room.messages)) {
+        const names = added.map(x => `${x.bot.name} (K${x.seatIdx + 1})`).join(', ');
+        room.messages.push({
+          id: 'bot_join_' + Date.now(),
+          type: 'system',
+          text: `🤖 PK test botları odaya oturdu: ${names}`,
+        });
+      }
+      save();
+      rerenderRoom();
+      if (!silent) toast(`🤖 ${added.length} test botu odaya eklendi!`);
+      return { ok: true, added, seatIdx: added[0].seatIdx, bot: added[0].bot };
     }
-    room.seats[emptyIdx] = {
-      userId: bot.id,
-      micOn: false,
-      muted: false,
-      speaking: false,
-      isBot: true,
-    };
-    if (Array.isArray(room.messages)) {
-      room.messages.push({
-        id: 'bot_join_' + Date.now(),
-        type: 'system',
-        text: `🤖 ${bot.name} PK testi için Koltuk ${emptyIdx + 1}'e oturdu.`,
-      });
+
+    const anySeated = room.seats.some(s => s && TEST_BOT_IDS.has(s.userId));
+    if (anySeated) {
+      if (!silent) toast('🤖 Test botları zaten bu odada koltuklarda oturuyor.');
+      return { ok: true, alreadySeated: true };
     }
-    save();
-    rerenderRoom();
-    if (!silent) toast(`🤖 ${bot.name} Koltuk ${emptyIdx + 1}'e eklendi!`);
-    return { ok: true, seatIdx: emptyIdx, bot };
+    if (!silent) toast('⚠️ Odada boş koltuk yok.');
+    return { ok: false, reason: 'Boş koltuk yok.' };
   }
 
   function removeTestBotFromRoom(roomId) {
@@ -196,7 +241,7 @@
     if (!room || !Array.isArray(room.seats)) return false;
     let removed = false;
     for (let i = 0; i < room.seats.length; i++) {
-      if (room.seats[i] && room.seats[i].userId === TEST_BOT_ID) {
+      if (room.seats[i] && TEST_BOT_IDS.has(room.seats[i].userId)) {
         room.seats[i] = null;
         removed = true;
       }
@@ -204,13 +249,15 @@
     if (removed) {
       save();
       rerenderRoom();
-      toast('🤖 PK Test Bot odadan çıkarıldı.');
+      toast('🤖 PK test botları odadan çıkarıldı.');
     }
     return removed;
   }
 
-  /* ── 3-Step Owner Start Flow ────────────────────────────────────────────── */
-  function openStartFlow(roomId) {
+  /* ── Owner Start Flow (Self vs Opponent OR Match Any 2 Seated Users) ───── */
+  let _pairLeftId = '';
+
+  function openStartFlow(roomId, mode = 'self', pickStep = 1) {
     const room = getRoom(roomId);
     const me = getMe();
     if (!room || !me) return;
@@ -234,109 +281,129 @@
       return;
     }
 
-    // Auto-seat PK Test Bot specifically for BR-9T3PGW
+    // Auto-seat all 3 PK test bots specifically for BR-9T3PGW
     if (normCode(room.roomCode) === TARGET_TEST_ROOM_CODE) {
       addTestBotToRoom(room.id, true);
     }
 
-    // Only seated users excluding owner
-    const seatedOpponents = [];
+    if (mode !== 'pair') _pairLeftId = '';
+
+    // Seated users excluding owner
+    const seatedOthers = [];
     const seen = new Set();
     for (const s of (room.seats || [])) {
       if (!s || !s.userId || s.userId === me.id || seen.has(s.userId)) continue;
       const u = getUser(s.userId);
       if (u) {
         seen.add(u.id);
-        seatedOpponents.push(u);
+        seatedOthers.push(u);
       }
     }
 
-    if (!seatedOpponents.length) {
+    const minNeeded = mode === 'pair' ? 2 : 1;
+    if (seatedOthers.length < minNeeded) {
       openOverlay('pk-no-opp', `
         <div class="pk-dialog-card">
           <div style="font-size:28px;">💺</div>
-          <div style="font-size:14px;font-weight:800;color:#fff;line-height:1.4;">Koltuklarda rakip olarak seçebileceğin başka bir kullanıcı yok.</div>
-          <div style="font-size:11.5px;color:#94a3b8;">İzleyiciler rakip olarak seçilemez; önce en az bir kullanıcının koltuğa oturması gerekir.</div>
+          <div style="font-size:14px;font-weight:800;color:#fff;line-height:1.4;">${mode === 'pair' ? '2 kişi eşleştirmek için koltuklarda en az 2 farklı kullanıcı olmalı.' : 'Koltuklarda rakip olarak seçebileceğin başka bir kullanıcı yok.'}</div>
+          <div style="font-size:11.5px;color:#94a3b8;">İzleyiciler rakip olarak seçilemez; önce kullanıcıların koltuğa oturması gerekir.</div>
           <div style="display:flex;gap:8px;width:100%;">
-            <button type="button" class="btn-gold" style="flex:1;padding:10px;font-weight:800;font-size:12px;" onclick="window.PK_BATTLE.closeOverlay('pk-no-opp');window.PK_BATTLE.addTestBotToRoom('${esc(room.id)}');window.PK_BATTLE.openStartFlow('${esc(room.id)}');">🤖 Test Botu Ekle</button>
+            <button type="button" class="btn-gold" style="flex:1;padding:10px;font-weight:800;font-size:12px;" onclick="window.PK_BATTLE.closeOverlay('pk-no-opp');window.PK_BATTLE.addTestBotToRoom('${esc(room.id)}');window.PK_BATTLE.openStartFlow('${esc(room.id)}','${mode}');">🤖 Test Botu Ekle</button>
             <button type="button" class="btn-secondary" style="padding:10px 14px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-no-opp')">Tamam</button>
           </div>
         </div>`);
       return;
     }
 
+    const list = (mode === 'pair' && pickStep === 2)
+      ? seatedOthers.filter(u => u.id !== _pairLeftId)
+      : seatedOthers;
+    const titleText = mode === 'pair'
+      ? (pickStep === 1 ? '1. PK oyuncusunu seçin (Sol Taraf)' : '2. PK oyuncusunu seçin (Sağ Taraf)')
+      : 'PK yapmak istediğiniz kullanıcıyı seçin';
+
     openOverlay('pk-select-opponent', `
-      <div class="pk-dialog-card" style="max-height:82vh;display:flex;flex-direction:column;">
+      <div class="pk-dialog-card" style="max-height:84vh;display:flex;flex-direction:column;gap:8px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div style="font-size:14px;font-weight:800;color:#fff;">PK yapmak istediğiniz kullanıcıyı seçin</div>
+          <div style="font-size:13.5px;font-weight:800;color:#fff;text-align:left;">${titleText}</div>
           <button type="button" class="icon-btn" onclick="window.PK_BATTLE.closeOverlay('pk-select-opponent')">✕</button>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;margin-top:6px;">
-          ${seatedOpponents.map(u => `
-            <button type="button" class="pk-opp-row" onclick="window.PK_BATTLE.confirmOpponent('${esc(room.id)}','${esc(u.id)}')">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button type="button" class="${mode === 'self' ? 'btn-primary' : 'btn-secondary'}" style="padding:7px 6px;font-size:11px;font-weight:800;" onclick="window.PK_BATTLE.openStartFlow('${esc(room.id)}','self',1)">Ben vs Rakip</button>
+          <button type="button" class="${mode === 'pair' ? 'btn-primary' : 'btn-secondary'}" style="padding:7px 6px;font-size:11px;font-weight:800;" onclick="window.PK_BATTLE.openStartFlow('${esc(room.id)}','pair',1)">2 Kişiyi Eşleştir</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;overflow-y:auto;">
+          ${list.map(u => {
+            const clickFn = mode === 'pair'
+              ? (pickStep === 1
+                ? `window.PK_BATTLE.selectPairLeft('${esc(room.id)}','${esc(u.id)}')`
+                : `window.PK_BATTLE.confirmOpponent('${esc(room.id)}','${esc(u.id)}','pair')`)
+              : `window.PK_BATTLE.confirmOpponent('${esc(room.id)}','${esc(u.id)}','self')`;
+            return `
+            <button type="button" class="pk-opp-row" onclick="${clickFn}">
               ${renderAvatar(u, 40)}
               <div style="flex:1;text-align:left;min-width:0;">
                 <div style="font-size:13px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(u.name)}</div>
                 <div style="font-size:10.5px;color:#94a3b8;">Sv. ${getUserLevel(u)} • Aura: ${(Number(u.popularity) || 0).toLocaleString('tr-TR')}</div>
               </div>
               <span class="btn-gold" style="padding:5px 10px;font-size:11px;font-weight:800;border-radius:8px;">Seç</span>
-            </button>`).join('')}
+            </button>`;
+          }).join('')}
         </div>
       </div>`);
   }
 
-  function confirmOpponent(roomId, opponentId) {
+  function selectPairLeft(roomId, leftUserId) {
+    _pairLeftId = leftUserId;
+    openStartFlow(roomId, 'pair', 2);
+  }
+
+  function confirmOpponent(roomId, rightUserId, mode = 'self') {
     const room = getRoom(roomId);
     const me = getMe();
-    const opp = getUser(opponentId);
-    if (!room || !me || !opp || opp.id === me.id) return;
+    const isPair = mode === 'pair' && _pairLeftId;
+    const leftId = isPair ? _pairLeftId : (me ? me.id : '');
+    const leftU = getUser(leftId);
+    const rightU = getUser(rightUserId);
+    if (!room || !me || !leftU || !rightU || leftU.id === rightU.id) return;
     closeOverlay('pk-select-opponent');
     openOverlay('pk-confirm-opponent', `
       <div class="pk-dialog-card">
-        <div style="display:flex;justify-content:center;">${renderAvatar(opp, 56)}</div>
-        <div style="font-size:14px;font-weight:800;color:#fff;line-height:1.4;">Bu kullanıcıyı PK rakibiniz olarak seçmek istediğinizden emin misiniz?</div>
-        <div style="font-size:12.5px;color:#67e8f9;font-weight:700;">${esc(opp.name)} (Sv. ${getUserLevel(opp)})</div>
+        <div style="display:flex;justify-content:center;align-items:center;gap:10px;">
+          ${isPair ? `${renderAvatar(leftU, 46)}<span style="font-weight:900;color:#fde047;">VS</span>` : ''}
+          ${renderAvatar(rightU, isPair ? 46 : 56)}
+        </div>
+        <div style="font-size:14px;font-weight:800;color:#fff;line-height:1.4;">${isPair ? 'Bu iki kullanıcıyı PK için seçmek istediğinizden emin misiniz?' : 'Bu kullanıcıyı PK rakibiniz olarak seçmek istediğinizden emin misiniz?'}</div>
+        <div style="font-size:12.5px;color:#67e8f9;font-weight:700;">${isPair ? `${esc(leftU.name)} vs ${esc(rightU.name)}` : `${esc(rightU.name)} (Sv. ${getUserLevel(rightU)})`}</div>
         <div style="display:flex;gap:10px;width:100%;">
-          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-confirm-opponent');window.PK_BATTLE.openStartFlow('${esc(roomId)}');">Vazgeç</button>
-          <button type="button" class="btn-primary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.confirmStartBattle('${esc(roomId)}','${esc(opponentId)}')">Evet, Seç</button>
+          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-confirm-opponent');window.PK_BATTLE.openStartFlow('${esc(roomId)}','${isPair ? 'pair' : 'self'}',1);">Vazgeç</button>
+          <button type="button" class="btn-primary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.prepareReadyBattle('${esc(roomId)}','${esc(leftId)}','${esc(rightUserId)}')">Evet, Seç</button>
         </div>
       </div>`);
   }
 
-  function confirmStartBattle(roomId, opponentId) {
-    closeOverlay('pk-confirm-opponent');
-    openOverlay('pk-confirm-start', `
-      <div class="pk-dialog-card">
-        <div style="font-size:28px;">⚔️</div>
-        <div style="font-size:14.5px;font-weight:800;color:#fff;line-height:1.4;">PK savaşını başlatmak istediğinizden emin misiniz?</div>
-        <div style="font-size:11.5px;color:#cbd5e1;">Süre: <b>3 dk</b> • 1. dk <b>3X</b> • 2. dk <b>2X</b> • 3. dk <b>1X</b></div>
-        <div style="display:flex;gap:10px;width:100%;">
-          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-confirm-start')">Vazgeç</button>
-          <button type="button" class="btn-gold" style="flex:1;padding:10px;font-weight:900;" onclick="window.PK_BATTLE.startBattle('${esc(roomId)}','${esc(opponentId)}')">PK Başlat</button>
-        </div>
-      </div>`);
-  }
-
-  function startBattle(roomId, opponentId) {
+  function prepareReadyBattle(roomId, leftUserId, rightUserId) {
     const room = getRoom(roomId);
     const me = getMe();
-    const opp = getUser(opponentId);
-    if (!room || !me || !opp) return { ok: false, reason: 'Oda veya kullanıcı bulunamadı.' };
+    const leftU = getUser(leftUserId);
+    const rightU = getUser(rightUserId);
+    if (!room || !me || !leftU || !rightU) return { ok: false, reason: 'Oda veya kullanıcı bulunamadı.' };
     if (room.ownerId !== me.id) {
       toast('⛔ Yetkisiz işlem.');
       return { ok: false, reason: 'Yetkisiz.' };
     }
-    if (opponentId === me.id) {
-      toast('⛔ Kendinizi rakip olarak seçemezsiniz.');
-      return { ok: false, reason: 'Kendisi seçilemez.' };
+    if (leftUserId === rightUserId) {
+      toast('⛔ İki farklı kullanıcı seçilmelidir.');
+      return { ok: false, reason: 'Aynı kullanıcı seçilemez.' };
     }
     if (getRoomCapacity(room) < MIN_PK_SEATS) {
       toast(`⚠️ En az ${MIN_PK_SEATS} koltuk kapasitesi gerekli.`);
       return { ok: false, reason: 'Kapasite yetersiz.' };
     }
-    const isSeated = (room.seats || []).some(s => s && s.userId === opponentId);
-    if (!isSeated) {
-      toast('⚠️ Rakip koltukta oturmalıdır.');
+    const leftSeated = (room.seats || []).some(s => s && s.userId === leftUserId);
+    const rightSeated = (room.seats || []).some(s => s && s.userId === rightUserId);
+    if (!leftSeated || !rightSeated) {
+      toast('⚠️ Seçilen kullanıcılar koltukta oturmalıdır.');
       return { ok: false, reason: 'Koltukta değil.' };
     }
     if (isActivePk(room)) {
@@ -344,40 +411,103 @@
       return { ok: false, reason: 'Zaten aktif.' };
     }
 
-    const now = Date.now();
+    _pairLeftId = '';
     room.pkBattle = {
       id: makeTxId('battle'),
       roomId: room.id,
-      status: 'active',
-      startedAtMs: now,
-      endsAtMs: now + PK_DURATION_MS,
+      status: 'ready',
+      startedAtMs: 0,
+      endsAtMs: 0,
       endedAtMs: 0,
-      leftUserId: me.id,
-      leftSnapshot: { name: me.name, level: getUserLevel(me) },
-      rightUserId: opp.id,
-      rightSnapshot: { name: opp.name, level: getUserLevel(opp) },
+      leftUserId: leftU.id,
+      leftSnapshot: { name: leftU.name, level: getUserLevel(leftU) },
+      rightUserId: rightU.id,
+      rightSnapshot: { name: rightU.name, level: getUserLevel(rightU) },
       leftScore: 0,
       rightScore: 0,
-      leftGifts: {},  // { [giftId]: { id, name, icon, img, cost, count } }
+      leftGifts: {},
       rightGifts: {},
       processedTxIds: [],
-      winnerSide: null, // 'left' | 'right' | 'draw'
+      winnerSide: null,
     };
 
+    closeOverlay('pk-confirm-opponent');
+    closeOverlay('pk-select-opponent');
+    if (typeof window.closeAllModals === 'function') window.closeAllModals();
+    else if (typeof window.closeModal === 'function') window.closeModal();
+    save();
+    rerenderRoom();
+    toast(`⚔️ PK hazır: ${leftU.name} vs ${rightU.name}! Başlatmak için "PK'yı Başlat" butonuna dokun.`);
+    return { ok: true, battle: room.pkBattle };
+  }
+
+  function cancelReadyBattle(roomId) {
+    const room = getRoom(roomId);
+    const me = getMe();
+    if (!room || !me || !isReadyPk(room)) return;
+    if (room.ownerId !== me.id) {
+      toast('⛔ Yetkisiz işlem.');
+      return;
+    }
+    room.pkBattle = null;
+    save();
+    rerenderRoom();
+    toast('PK hazırlığı iptal edildi.');
+  }
+
+  function confirmStartBattle(roomId, opponentId = '') {
+    closeOverlay('pk-confirm-opponent');
+    const actionFn = opponentId
+      ? `window.PK_BATTLE.startBattle('${esc(roomId)}','${esc(opponentId)}')`
+      : `window.PK_BATTLE.startReadyBattle('${esc(roomId)}')`;
+    openOverlay('pk-confirm-start', `
+      <div class="pk-dialog-card">
+        <div style="font-size:28px;">⚔️</div>
+        <div style="font-size:14.5px;font-weight:800;color:#fff;line-height:1.4;">PK savaşını başlatmak istediğinizden emin misiniz?</div>
+        <div style="font-size:11.5px;color:#cbd5e1;">Süre: <b>3 dk</b> • 1. dk <b>3X</b> • 2. dk <b>2X</b> • 3. dk <b>1X</b></div>
+        <div style="display:flex;gap:10px;width:100%;">
+          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-confirm-start')">Vazgeç</button>
+          <button type="button" class="btn-gold" style="flex:1;padding:10px;font-weight:900;" onclick="${actionFn}">PK Başlat</button>
+        </div>
+      </div>`);
+  }
+
+  function startReadyBattle(roomId) {
+    const room = getRoom(roomId);
+    const me = getMe();
+    if (!room || !me || !isReadyPk(room)) return { ok: false, reason: 'Hazır PK bulunamadı.' };
+    if (room.ownerId !== me.id) {
+      toast('⛔ Yetkisiz işlem.');
+      return { ok: false, reason: 'Yetkisiz.' };
+    }
+    const pk = room.pkBattle;
+    const now = Date.now();
+    pk.status = 'active';
+    pk.startedAtMs = now;
+    pk.endsAtMs = now + PK_DURATION_MS;
     closeOverlay('pk-confirm-start');
-    if (typeof window.closeModal === 'function') window.closeModal();
+    const leftName = (getUser(pk.leftUserId)?.name) || pk.leftSnapshot?.name || 'Sol';
+    const rightName = (getUser(pk.rightUserId)?.name) || pk.rightSnapshot?.name || 'Sağ';
     if (Array.isArray(room.messages)) {
       room.messages.push({
         id: 'pk_sys_' + now,
         type: 'system',
-        text: `⚔️ AURA BATTLE başladı! ${me.name} vs ${opp.name} (3 dk • İlk dk 3X!)`,
+        text: `⚔️ AURA BATTLE başladı! ${leftName} vs ${rightName} (3 dk • İlk dk 3X!)`,
       });
     }
     save();
     ensureTickLoop();
     rerenderRoom();
-    toast(`⚔️ PK Başladı: ${me.name} vs ${opp.name}!`);
-    return { ok: true, battle: room.pkBattle };
+    toast(`⚔️ PK Başladı: ${leftName} vs ${rightName}!`);
+    return { ok: true, battle: pk };
+  }
+
+  function startBattle(roomId, opponentId, customLeftId = '') {
+    const me = getMe();
+    const leftId = customLeftId || (me ? me.id : '');
+    const prep = prepareReadyBattle(roomId, leftId, opponentId);
+    if (!prep.ok) return prep;
+    return startReadyBattle(roomId);
   }
 
   /* ── Stop / End PK Flow ─────────────────────────────────────────────────── */
@@ -546,6 +676,34 @@
     const leftPct = Math.round((leftScore / total) * 100);
     const rightPct = 100 - leftPct;
 
+    if (pk.status === 'ready') {
+      return `
+        <div class="pk-battle-panel pk-ready-mode" data-pk-room="${esc(room.id)}">
+          <div class="pk-panel-top" style="position:relative;z-index:6;">
+            <span class="pk-mult-pill mult-3">HAZIR</span>
+            <span class="pk-timer" style="font-size:11px;color:#fde68a;">03:00</span>
+            ${isOwner ? `<button type="button" class="pk-stop-x" onclick="window.PK_BATTLE.cancelReadyBattle('${esc(room.id)}')" title="İptal Et" aria-label="İptal Et">✕</button>` : '<span style="width:20px;"></span>'}
+          </div>
+          <div class="pk-sides" style="opacity:0.9;">
+            <div class="pk-side pk-side-left" style="cursor:default;">
+              ${renderAvatar(leftU, 42)}
+              <div class="pk-side-name">${esc(leftU.name)}</div>
+              <div class="pk-side-lvl">Sv. ${getUserLevel(leftU)}</div>
+            </div>
+            <div class="pk-side pk-side-right" style="cursor:default;">
+              ${renderAvatar(rightU, 42)}
+              <div class="pk-side-name">${esc(rightU.name)}</div>
+              <div class="pk-side-lvl">Sv. ${getUserLevel(rightU)}</div>
+            </div>
+          </div>
+          <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,0.46);z-index:5;padding:10px;pointer-events:none;">
+            ${isOwner
+              ? `<button type="button" class="btn-gold" style="pointer-events:auto;padding:11px 18px;font-size:13px;font-weight:900;border-radius:12px;box-shadow:0 6px 20px rgba(245,158,11,0.5);" onclick="window.PK_BATTLE.confirmStartBattle('${esc(room.id)}')">⚔️ PK'yı Başlat</button>`
+              : `<div style="background:rgba(15,23,42,0.9);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:11px;font-weight:800;padding:8px 12px;border-radius:10px;">Oda sahibi PK'yı başlatabilir</div>`}
+          </div>
+        </div>`;
+    }
+
     if (pk.status === 'ended') {
       const isDraw = pk.winnerSide === 'draw';
       const winSide = pk.winnerSide === 'right' ? 'right' : 'left';
@@ -694,12 +852,17 @@
     getMultiplierForRemaining,
     formatCountdown,
     getGiftSizePx,
+    isReadyPk,
     isActivePk,
     hasVisiblePk,
     canShrinkSeats,
     openStartFlow,
+    selectPairLeft,
     confirmOpponent,
+    prepareReadyBattle,
+    cancelReadyBattle,
     confirmStartBattle,
+    startReadyBattle,
     startBattle,
     openStopConfirm,
     finishBattle,
