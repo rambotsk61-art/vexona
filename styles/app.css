@@ -976,10 +976,13 @@
 .voice-room-overlay {
   position: absolute;
   inset: 0;
+  height: 100%;
+  max-height: 100%;
   z-index: 60;
   background: var(--bg-void);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   animation: fadeSlideUp 0.22s ease;
@@ -1022,11 +1025,12 @@
 .voice-room-header {
   position: relative;
   z-index: 2;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(8, 10, 22, 0.55);
   backdrop-filter: blur(14px);
@@ -1035,14 +1039,18 @@
 .seats-stage {
   position: relative;
   z-index: 2;
-  padding: 6px 26px 4px 8px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 24px 4px 8px;
   display: grid;
   grid-template-rows: repeat(var(--seat-rows, 5), auto);
   grid-template-columns: auto auto;
   grid-auto-flow: column;
   justify-content: space-between;
   align-content: start;
-  gap: 6px 8px;
+  gap: 4px 8px;
 }
 
 .seat-slot {
@@ -1327,9 +1335,9 @@
 .room-chat-frame {
   position: relative;
   z-index: 2;
-  flex: 1 1 auto;
-  min-height: 180px;
-  margin: 4px 10px 6px;
+  flex: 1 1 0;
+  min-height: 88px;
+  margin: 3px 10px 4px;
   border-radius: 14px;
   border: 1px solid rgba(167, 139, 250, 0.36);
   background: rgba(8, 11, 26, 0.72);
@@ -1340,12 +1348,14 @@
 }
 
 .room-chat-area {
-  flex: 1;
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
-  padding: 7px 9px;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 9px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
 }
 
 .chat-bubble {
@@ -1387,12 +1397,55 @@
 .room-controls-bar {
   position: relative;
   z-index: 3;
-  padding: 9px 10px 12px;
+  flex: 0 0 auto;
+  padding: 7px 10px 10px;
   background: rgba(9, 12, 26, 0.96);
   border-top: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   gap: 7px;
+}
+
+/* Proportional Compact Scaling When Soft Keyboard Opens or Viewport is Short */
+.voice-room-overlay.kb-open .voice-room-header {
+  padding: 6px 12px;
+}
+.voice-room-overlay.kb-open .seats-stage {
+  max-height: 36%;
+  gap: 2px 6px;
+  padding: 2px 18px 2px 6px;
+}
+.voice-room-overlay.kb-open .seat-slot {
+  width: 48px;
+}
+.voice-room-overlay.kb-open .seat-circle {
+  width: 32px;
+  height: 32px;
+}
+.voice-room-overlay.kb-open .seat-label {
+  font-size: 8.5px;
+}
+.voice-room-overlay.kb-open .room-audience-bar {
+  margin: 0 10px 3px;
+  padding: 3px 7px;
+}
+.voice-room-overlay.kb-open .room-chat-frame {
+  min-height: 68px;
+  margin: 2px 10px 3px;
+}
+.voice-room-overlay.kb-open .room-controls-bar {
+  padding: 5px 8px 6px;
+}
+
+@media (max-height: 580px) {
+  .voice-room-header { padding: 6px 12px; }
+  .seats-stage { max-height: 38%; gap: 2px 6px; padding: 2px 18px 2px 6px; }
+  .seat-slot { width: 48px; }
+  .seat-circle { width: 32px; height: 32px; }
+  .seat-label { font-size: 8.5px; }
+  .room-audience-bar { margin: 0 10px 3px; padding: 3px 7px; }
+  .room-chat-frame { min-height: 68px; margin: 2px 10px 3px; }
+  .room-controls-bar { padding: 5px 8px 6px; }
 }
 
 .room-chat-input {

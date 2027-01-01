@@ -990,6 +990,7 @@ window.sendRoomMessage = function(roomId) {
 window.syncRoomInputTypingState = function(isFocused) {
   const bar = document.getElementById('room-controls-bar');
   const input = document.getElementById('room-chat-input');
+  const overlay = document.querySelector('.voice-room-overlay');
   if (window.ui && window.ui.activeRoomId && input) {
     window.ui._roomChatDraftByRoom = window.ui._roomChatDraftByRoom || {};
     if (input.value.length > 0) {
@@ -998,10 +999,40 @@ window.syncRoomInputTypingState = function(isFocused) {
       delete window.ui._roomChatDraftByRoom[window.ui.activeRoomId];
     }
   }
-  if (!bar) return;
   const hasText = !!(input && input.value.trim().length > 0);
-  bar.classList.toggle('typing-active', !!isFocused || hasText);
+  if (bar) {
+    bar.classList.toggle('typing-active', !!isFocused || hasText);
+  }
+  if (overlay) {
+    overlay.classList.toggle('kb-open', !!isFocused);
+    overlay.scrollTop = 0;
+    const chatScroll = document.getElementById('room-chat-scroll');
+    if (chatScroll && isFocused) {
+      requestAnimationFrame(() => {
+        overlay.scrollTop = 0;
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+        chatScroll.scrollTop = chatScroll.scrollHeight;
+      });
+    }
+  }
 };
+
+if (typeof window !== 'undefined' && window.visualViewport && !window._lobiVvBound) {
+  window._lobiVvBound = true;
+  window.visualViewport.addEventListener('resize', () => {
+    const overlay = document.querySelector('.voice-room-overlay');
+    if (!overlay) return;
+    const ratio = window.visualViewport.height / Math.max(1, window.innerHeight || screen.height || 700);
+    const inputFocused = document.activeElement && document.activeElement.id === 'room-chat-input';
+    overlay.classList.toggle('kb-open', inputFocused || ratio < 0.78);
+    if (inputFocused || ratio < 0.78) {
+      overlay.scrollTop = 0;
+      const chatScroll = document.getElementById('room-chat-scroll');
+      if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+  });
+}
 
 window.toggleEmojiPicker = function() {
   window.ui.emojiPickerOpen = !window.ui.emojiPickerOpen;
