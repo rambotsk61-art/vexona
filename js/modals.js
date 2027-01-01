@@ -470,10 +470,9 @@ window.renderActiveModal = function(modal) {
             </div>
             ${u.id !== window.state.currentUserId ? `
               <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${s.muted ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','voice_toggle')">${s.muted ? '🎤 Sesi Aç' : '🔇 Sesli Sustur'}</button>
-                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isTM ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','text_toggle')">${isTM ? '💬 Yazı Aç' : '🚫 Yazılı Sustur'}</button>
-                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isMB ? 'border-color:#fbbf24;color:#fde68a;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','mini_chat_toggle')">${isMB ? '✅ Mini Aç' : '⛔ Mini Engelle'}</button>
-                <button class="btn-danger" style="padding:4px 7px;font-size:10.5px;" onclick="window.ownerModAction('${room.id}','${u.id}','kick')">🚪 Çıkar</button>
+                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${s.muted ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','voice_toggle')">${s.muted ? '🎤 Konuşmasını Aç' : '🔇 Konuşmasını Engelle'}</button>
+                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isTM ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','text_toggle')">${isTM ? '💬 Yazmasını Aç' : '🚫 Yazmasını Engelle'}</button>
+                <button class="btn-danger" style="padding:4px 7px;font-size:10.5px;" onclick="window.ownerModAction('${room.id}','${u.id}','kick')">🚪 Odadan At</button>
               </div>` : ''}
           </div>`;
         }).join('')}

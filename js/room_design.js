@@ -419,36 +419,33 @@ window.ownerModAction = function(roomId, targetUserId, action) {
 
   if (action === 'kick') {
     if (targetUserId === me.id) {
-      window.showToast('⚠️ Oda sahibi kendi hesabını odadan çıkaramaz.');
+      window.showToast('⚠️ Oda sahibi kendi hesabını odadan atamaz.');
       return;
     }
     if (seatIdx >= 0) room.seats[seatIdx] = null;
     room.audienceIds = (room.audienceIds || []).filter(uid => uid !== targetUserId);
-    room.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} oda sahibi tarafından odadan çıkarıldı.` });
-    window.showToast(`🚪 ${u.name} odadan çıkarıldı.`);
+    if (typeof window.setRoomKickBan === 'function') {
+      window.setRoomKickBan(room, targetUserId);
+    } else {
+      room.kickedBans = (room.kickedBans && typeof room.kickedBans === 'object') ? room.kickedBans : {};
+      room.kickedBans[targetUserId] = Date.now() + 9 * 60 * 1000;
+    }
+    room.messages.push({ id: 'k_' + Date.now(), type: 'system', text: `${u.name} oda sahibi tarafından odadan atıldı.` });
+    window.showToast(`🚪 ${u.name} odadan atıldı (9 dk boyunca giremez).`);
   } else if (action === 'voice_toggle') {
     if (seatIdx >= 0 && room.seats[seatIdx]) {
       room.seats[seatIdx].muted = !room.seats[seatIdx].muted;
       room.seats[seatIdx].speaking = false;
-      window.showToast(room.seats[seatIdx].muted ? `🔇 ${u.name} sesli susturuldu.` : `🎤 ${u.name} sesi açıldı.`);
+      window.showToast(room.seats[seatIdx].muted ? `🔇 ${u.name} kullanıcısının konuşması engellendi.` : `🎤 ${u.name} kullanıcısının konuşması açıldı.`);
     }
   } else if (action === 'text_toggle') {
     const i = room.textMutedUsers.indexOf(targetUserId);
     if (i >= 0) {
       room.textMutedUsers.splice(i, 1);
-      window.showToast(`💬 ${u.name} yazılı sohbeti açıldı.`);
+      window.showToast(`💬 ${u.name} kullanıcısının yazması açıldı.`);
     } else {
       room.textMutedUsers.push(targetUserId);
-      window.showToast(`🔇 ${u.name} yazılı olarak susturuldu.`);
-    }
-  } else if (action === 'mini_chat_toggle') {
-    const i = room.miniChatBlockedUsers.indexOf(targetUserId);
-    if (i >= 0) {
-      room.miniChatBlockedUsers.splice(i, 1);
-      window.showToast(`✅ ${u.name} mini chat engeli kaldırıldı.`);
-    } else {
-      room.miniChatBlockedUsers.push(targetUserId);
-      window.showToast(`🚫 ${u.name} mini chat mesajları engellendi.`);
+      window.showToast(`🚫 ${u.name} kullanıcısının yazması engellendi.`);
     }
   }
 
