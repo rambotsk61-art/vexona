@@ -2584,10 +2584,17 @@ window.submitBlogPost = function() {
 };
 
 window.deleteBlogPost = function(id) {
+  if (!id) return;
+  window.openModal('delete_blog_confirm', id);
+};
+
+window.confirmDeleteBlogPost = function(id) {
   const me = window.getMe();
-  if (!Array.isArray(me.blogPosts)) return;
+  if (!Array.isArray(me.blogPosts)) { window.closeModal(); return; }
   me.blogPosts = me.blogPosts.filter(bp => bp.id !== id);
   window.vibrateTap(10);
+  if (typeof window.saveVexonaState === 'function') window.saveVexonaState();
+  window.closeModal();
   window.renderApp();
   window.showToast('Blog kaydı silindi');
 };

@@ -1682,6 +1682,19 @@ window.renderActiveModal = function(modal) {
         </div>
       </div>
     </div>`;
+  } else if (type === 'delete_blog_confirm') {
+    const postId = payload;
+    const safePostId = window.SENTINEL ? window.SENTINEL.escAttr(postId) : window.esc(postId);
+    return `<div class="exit-dialog-backdrop" onclick="if(event.target===this)window.closeModal()">
+      <div class="exit-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="delete-blog-dialog-title">
+        <div class="exit-dialog-icon">🗑️</div>
+        <div id="delete-blog-dialog-title" class="exit-dialog-title">Silmek istediğinize emin misiniz?</div>
+        <div class="grid-2" style="gap:10px;width:100%;">
+          <button type="button" class="btn-danger" style="padding:12px;font-weight:800;" onclick="window.confirmDeleteBlogPost('${safePostId}')">Sil</button>
+          <button type="button" class="btn-secondary" style="padding:12px;font-weight:800;" onclick="window.closeModal()">Vazgeçtim</button>
+        </div>
+      </div>
+    </div>`;
   } else if (type === 'block_user_confirm') {
     const targetUid = payload;
     const safeUid = window.SENTINEL ? window.SENTINEL.escAttr(targetUid) : window.esc(targetUid);
