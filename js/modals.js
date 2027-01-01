@@ -407,7 +407,7 @@ window.renderActiveModal = function(modal) {
           <button class="icon-btn" aria-label="Kapat" onclick="window.closeModal()">${window.VEXONA_ICONS.close}</button>
         </div>
       </div>
-      <button class="btn-gold" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Oda Tasarım Mağazası & Arka Planlarım (${(window.state.ownedRoomBgs || []).length})</button>
+      <button class="btn-gold" style="width:100%;padding:10px;display:flex;align-items:center;justify-content:center;gap:6px;" onclick="window.openModal('room_bg_store','${room.id}')">🎨 Oda Tasarım Mağazası</button>
       <button class="btn-primary" style="width:100%;padding:9px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;" onclick="window.GROWTH&&window.GROWTH.startRoomPkDuel('${room.id}')">⚔️ PK Düellosu Başlat (5 dk)</button>
       <div class="grid-2">
         <button class="btn-secondary" onclick="window.toggleRoomLock('${room.id}')">${(room.locked || room.passwordHash || room.password) ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px;" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></svg>Şifreyi Kaldır' : '🔒 Odayı Kilitle'}</button>

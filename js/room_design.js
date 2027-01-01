@@ -50,6 +50,14 @@ window.ROOM_BACKGROUNDS = [
   { id: 'bg_coffee_lounge', name: 'Kahve Salonu', collection: 'romantic', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_coffee_lounge.jpg' },
   { id: 'bg_modern_party', name: 'Modern Parti', collection: 'romantic', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_modern_party.jpg' },
   { id: 'bg_sunrise', name: 'Gün Doğumu', collection: 'romantic', tier: 'Standart', priceGold: 50, img: 'assets/room_bgs/bg_sunrise.jpg' },
+
+  // E. Temalı Oda Koleksiyonu (31-36)
+  { id: 'bg_sohbet_odasi', name: 'Sohbet Odası', collection: 'romantic', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_sohbet_odasi.jpg' },
+  { id: 'bg_eglence_odasi', name: 'Eğlence Odası', collection: 'luxury', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_eglence_odasi.jpg' },
+  { id: 'bg_dostluk_odasi', name: 'Dostluk Odası', collection: 'romantic', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_dostluk_odasi.jpg' },
+  { id: 'bg_ask_sevgi_odasi', name: 'Aşk & Sevgi Odası', collection: 'romantic', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_ask_sevgi_odasi.jpg' },
+  { id: 'bg_bilgi_odasi', name: 'Bilgi Odası', collection: 'nature', tier: 'Özel', priceGold: 100, img: 'assets/room_bgs/bg_bilgi_odasi.jpg' },
+  { id: 'bg_oyun_odasi', name: 'Oyun Odası', collection: 'fantasy', tier: 'Premium', priceGold: 200, img: 'assets/room_bgs/bg_oyun_odasi.jpg' },
 ];
 
 window.ensureGoldState = function() {
