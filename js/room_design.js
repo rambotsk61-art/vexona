@@ -32,8 +32,19 @@ window.ROOM_BG_COLLECTIONS = [
   { id: 'vip', label: 'VIP Özel' },
 ];
 
-/* ── Active Store Catalog (Cleared — awaiting new backgrounds) ───────────── */
-window.ROOM_BACKGROUNDS = [];
+/* ── Active Store Catalog (10 Vertical Room Backgrounds) ─────────────────── */
+window.ROOM_BACKGROUNDS = [
+  { id: 'bg_sohbet_sarayi', name: 'Sohbet Sarayı', collection: 'luxury', categoryLabel: 'Lüks', tier: 'VIP Özel', priceGold: 500, vipRequired: true, img: 'assets/room_bgs/bg_sohbet_sarayi.jpg' },
+  { id: 'bg_eglence_odasi', name: 'Eğlence Odası', collection: 'fun', categoryLabel: 'Eğlence', tier: 'VIP Özel', priceGold: 300, vipRequired: true, img: 'assets/room_bgs/bg_eglence_odasi.jpg' },
+  { id: 'bg_bogaz_sohbeti', name: 'Boğaz Sohbeti', collection: 'romantic', categoryLabel: 'Romantik', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_bogaz_sohbeti.jpg' },
+  { id: 'bg_ask_sevgi_odasi', name: 'Aşk & Sevgi Odası', collection: 'romantic', categoryLabel: 'Romantik', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_ask_sevgi_odasi.jpg' },
+  { id: 'bg_bilgi_odasi', name: 'Bilgi Odası', collection: 'galaxy', categoryLabel: 'Galaksi', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_bilgi_odasi.jpg' },
+  { id: 'bg_oyun_odasi', name: 'Oyun Odası', collection: 'neon', categoryLabel: 'Neon', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_oyun_odasi.jpg' },
+  { id: 'bg_luks_dunyasi', name: 'Lüks Dünyası', collection: 'luxury', categoryLabel: 'Lüks', tier: 'VIP Özel', priceGold: 500, vipRequired: true, img: 'assets/room_bgs/bg_luks_dunyasi.jpg' },
+  { id: 'bg_hayal_dunyasi', name: 'Hayal Dünyası', collection: 'fantasy', categoryLabel: 'Fantastik', tier: 'Özel', priceGold: 300, vipRequired: false, img: 'assets/room_bgs/bg_hayal_dunyasi.jpg' },
+  { id: 'bg_gul_bahcesi', name: 'Gül Bahçesi', collection: 'romantic', categoryLabel: 'Romantik', tier: 'Premium', priceGold: 200, vipRequired: false, img: 'assets/room_bgs/bg_gul_bahcesi.jpg' },
+  { id: 'bg_ay_isigi_odasi', name: 'Ay Işığı Odası', collection: 'nature', categoryLabel: 'Doğa', tier: 'Özel', priceGold: 100, vipRequired: false, img: 'assets/room_bgs/bg_ay_isigi_odasi.jpg' },
+];
 
 /* ── Archived Legacy Backgrounds (Cleared) ───────────────────────────────── */
 window.LEGACY_ROOM_BACKGROUNDS = [];
@@ -813,10 +824,10 @@ window.openDesignPreviewOverlay = function(kind, itemId, roomId) {
       <header class="voice-room-header">
         <div style="font-family:var(--font-display);font-size:15px;font-weight:700;color:#fff;">${window.esc(room.name)} <span style="font-size:11px;color:#fde68a;">• ${window.esc(item.name)}</span></div>
       </header>
-      <div class="seats-stage" style="--seat-rows:2;flex:0 0 auto;padding:18px 14px;">
-        ${['Oda Sahibi', 'Misafir 1', 'Misafir 2', 'Boş'].map((lbl, i) => `
+      <div class="seats-stage" style="--seat-rows:5;flex:1 1 auto;padding:12px 14px;align-content:center;">
+        ${['Oda Sahibi', 'Misafir 1', 'Misafir 2', 'Misafir 3', 'Koltuk 5', 'Koltuk 6', 'Koltuk 7', 'Koltuk 8', 'Koltuk 9', 'Koltuk 10'].map((lbl, i) => `
           <div class="seat-slot">
-            <div class="seat-circle${i < 3 ? ' occupied' : ''}" style="width:58px;height:58px;font-size:20px;">${i < 3 ? '👤' : '+'}</div>
+            <div class="seat-circle${i < 4 ? ' occupied' : ''}" style="width:50px;height:50px;font-size:18px;">${i < 4 ? '👤' : '+'}</div>
             <div class="seat-label">${lbl}</div>
           </div>`).join('')}
       </div>
