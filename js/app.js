@@ -717,6 +717,9 @@ window.joinVoiceRoom = function(roomId, bypassed = false) {
   window.ui.activeRoomId = room.id;
   room.emptySince = null;
   room.audienceIds = room.audienceIds || [];
+  if (String(room.roomCode || '').trim().toUpperCase() === 'BR-9T3PGW' && window.PK_BATTLE && typeof window.PK_BATTLE.addTestBotToRoom === 'function') {
+    window.PK_BATTLE.addTestBotToRoom(room.id, true);
+  }
   const seated = room.seats.some(s => s && s.userId === me.id);
   if (!seated && !room.audienceIds.includes(me.id)) {
     room.audienceIds.push(me.id);

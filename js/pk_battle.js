@@ -122,6 +122,93 @@
     return { ok: true };
   }
 
+  /* ── PK Test Bot (Auto-seeded for BR-9T3PGW & one-tap test helper) ───────── */
+  const TEST_BOT_ID = 'bot_pk_test_1';
+  const TARGET_TEST_ROOM_CODE = 'BR-9T3PGW';
+
+  function normCode(c) {
+    return String(c || '').trim().toUpperCase();
+  }
+
+  function ensureTestBotUser() {
+    window.state = window.state || {};
+    if (!Array.isArray(window.state.users)) window.state.users = [];
+    let bot = window.state.users.find(u => u && u.id === TEST_BOT_ID);
+    if (!bot) {
+      bot = {
+        id: TEST_BOT_ID,
+        profileId: 'VX-PKBOT1',
+        name: 'PK Test Bot',
+        username: '@pktestbot',
+        bio: 'PK / Aura Battle test bot hesabı',
+        gender: 'male',
+        level: 7,
+        popularity: 420,
+        protection: 80,
+        orbs: 10000,
+        giftsReceived: 0,
+        giftCollection: {},
+        isBot: true,
+        online: true,
+      };
+      window.state.users.push(bot);
+    }
+    return bot;
+  }
+
+  function addTestBotToRoom(roomId, silent = false) {
+    const room = getRoom(roomId);
+    if (!room) return { ok: false, reason: 'Oda bulunamadı.' };
+    if (!Array.isArray(room.seats)) room.seats = [];
+    const bot = ensureTestBotUser();
+    const alreadySeated = room.seats.some(s => s && s.userId === bot.id);
+    if (alreadySeated) {
+      if (!silent) toast('🤖 PK Test Bot zaten bu odada koltukta oturuyor.');
+      return { ok: true, alreadySeated: true, bot };
+    }
+    const emptyIdx = room.seats.findIndex(s => !s);
+    if (emptyIdx < 0) {
+      if (!silent) toast('⚠️ Odada boş koltuk yok.');
+      return { ok: false, reason: 'Boş koltuk yok.' };
+    }
+    room.seats[emptyIdx] = {
+      userId: bot.id,
+      micOn: false,
+      muted: false,
+      speaking: false,
+      isBot: true,
+    };
+    if (Array.isArray(room.messages)) {
+      room.messages.push({
+        id: 'bot_join_' + Date.now(),
+        type: 'system',
+        text: `🤖 ${bot.name} PK testi için Koltuk ${emptyIdx + 1}'e oturdu.`,
+      });
+    }
+    save();
+    rerenderRoom();
+    if (!silent) toast(`🤖 ${bot.name} Koltuk ${emptyIdx + 1}'e eklendi!`);
+    return { ok: true, seatIdx: emptyIdx, bot };
+  }
+
+  function removeTestBotFromRoom(roomId) {
+    const room = getRoom(roomId);
+    if (!room || !Array.isArray(room.seats)) return false;
+    let removed = false;
+    for (let i = 0; i < room.seats.length; i++) {
+      if (room.seats[i] && room.seats[i].userId === TEST_BOT_ID) {
+        room.seats[i] = null;
+        removed = true;
+      }
+    }
+    if (removed) {
+      save();
+      rerenderRoom();
+      toast('🤖 PK Test Bot odadan çıkarıldı.');
+    }
+    return removed;
+  }
+
   /* ── 3-Step Owner Start Flow ────────────────────────────────────────────── */
   function openStartFlow(roomId) {
     const room = getRoom(roomId);
@@ -147,6 +234,11 @@
       return;
     }
 
+    // Auto-seat PK Test Bot specifically for BR-9T3PGW
+    if (normCode(room.roomCode) === TARGET_TEST_ROOM_CODE) {
+      addTestBotToRoom(room.id, true);
+    }
+
     // Only seated users excluding owner
     const seatedOpponents = [];
     const seen = new Set();
@@ -165,7 +257,10 @@
           <div style="font-size:28px;">💺</div>
           <div style="font-size:14px;font-weight:800;color:#fff;line-height:1.4;">Koltuklarda rakip olarak seçebileceğin başka bir kullanıcı yok.</div>
           <div style="font-size:11.5px;color:#94a3b8;">İzleyiciler rakip olarak seçilemez; önce en az bir kullanıcının koltuğa oturması gerekir.</div>
-          <button type="button" class="btn-primary" style="width:100%;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-no-opp')">Tamam</button>
+          <div style="display:flex;gap:8px;width:100%;">
+            <button type="button" class="btn-gold" style="flex:1;padding:10px;font-weight:800;font-size:12px;" onclick="window.PK_BATTLE.closeOverlay('pk-no-opp');window.PK_BATTLE.addTestBotToRoom('${esc(room.id)}');window.PK_BATTLE.openStartFlow('${esc(room.id)}');">🤖 Test Botu Ekle</button>
+            <button type="button" class="btn-secondary" style="padding:10px 14px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-no-opp')">Tamam</button>
+          </div>
         </div>`);
       return;
     }
@@ -614,6 +709,8 @@
     renderPanelHtml,
     syncLivePkDom,
     ensureTickLoop,
+    addTestBotToRoom,
+    removeTestBotFromRoom,
     closeOverlay,
   };
 })();
