@@ -717,6 +717,7 @@
       const loseU = winSide === 'left' ? rightU : leftU;
       const loseScore = winSide === 'left' ? rightScore : leftScore;
       const loseGifts = winSide === 'left' ? pk.rightGifts : pk.leftGifts;
+      const auraIco = (sz = 11) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.3 6.2L20.5 10.5l-6.2 2.3L12 19l-2.3-6.2L3.5 10.5l6.2-2.3L12 2z"/></svg>`;
 
       return `
         <div class="pk-battle-panel pk-result-mode" data-pk-room="${esc(room.id)}">
@@ -729,20 +730,23 @@
             ${renderAvatar(winU, 46)}
             <div class="pk-side-name">${esc(winU.name)}</div>
             <div class="pk-side-lvl">Sv. ${getUserLevel(winU)}</div>
-            <div class="pk-side-score">${winScore.toLocaleString('tr-TR')}</div>
+            <div class="pk-side-score pk-score-aura">${winScore.toLocaleString('tr-TR')} <span class="pk-aura-unit">${auraIco(11)} Aura</span></div>
             <div class="pk-gifts-title">Hediyelerim</div>
             <div class="pk-gifts-strip">${renderGiftsStripHtml(winGifts)}</div>
           </div>
           <div class="pk-result-loser">
-            <div style="display:flex;align-items:center;gap:6px;width:100%;">
-              ${renderAvatar(loseU, 28)}
-              <div style="flex:1;min-width:0;text-align:left;">
-                <div class="pk-side-name" style="font-size:10.5px;">${isDraw ? '🤝 ' : ''}${esc(loseU.name)}</div>
-                <div class="pk-side-lvl">Sv. ${getUserLevel(loseU)} • ${loseScore.toLocaleString('tr-TR')} puan</div>
+            <div class="pk-result-loser-info">
+              ${renderAvatar(loseU, 30)}
+              <div style="min-width:0;text-align:left;">
+                <div class="pk-side-name" style="font-size:10.5px;color:#fff;">${isDraw ? '🤝 ' : ''}${esc(loseU.name)}</div>
+                <div class="pk-side-lvl" style="color:#fecdd3;">Sv. ${getUserLevel(loseU)}</div>
+                <div class="pk-loser-aura">${loseScore.toLocaleString('tr-TR')} <span class="pk-aura-unit">${auraIco(9)} Aura</span></div>
               </div>
             </div>
-            <div class="pk-gifts-title" style="margin-top:3px;">Hediyelerim</div>
-            <div class="pk-gifts-strip">${renderGiftsStripHtml(loseGifts)}</div>
+            <div class="pk-result-loser-gifts">
+              <div class="pk-gifts-title" style="color:#fecdd3;text-align:right;width:100%;">Hediyelerim</div>
+              <div class="pk-gifts-strip pk-loser-gifts-strip">${renderGiftsStripHtml(loseGifts)}</div>
+            </div>
           </div>
         </div>`;
     }

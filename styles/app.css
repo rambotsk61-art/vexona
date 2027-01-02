@@ -4564,15 +4564,64 @@
   font-weight: 900;
   color: #fde047;
 }
+.pk-score-aura {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pk-aura-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: #fde047;
+  line-height: 1;
+}
 .pk-result-loser {
   flex: 0 0 auto;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 5px 6px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 7px;
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid rgba(148, 163, 184, 0.26);
+  background: linear-gradient(135deg, rgba(159, 18, 57, 0.78), rgba(190, 18, 60, 0.52));
+  border: 1.5px solid rgba(251, 113, 133, 0.8);
+  box-shadow: 0 4px 14px rgba(190, 18, 60, 0.36), inset 0 1px 0 rgba(254, 205, 211, 0.22);
+}
+.pk-result-loser-info {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  max-width: 52%;
+  min-width: 0;
+}
+.pk-loser-aura {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #fde047;
+  line-height: 1.2;
+}
+.pk-result-loser-gifts {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+.pk-loser-gifts-strip {
+  background: rgba(88, 12, 34, 0.45);
+  border: 1px solid rgba(254, 205, 211, 0.22);
+  justify-content: flex-end;
 }
 
 /* Directed Gift Fly Animations */
