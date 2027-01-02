@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const MIN_PK_SEATS = 8;
+  const MIN_PK_SEATS = 2;
   const PK_DURATION_MS = 3 * 60 * 1000; // 180 seconds
   let _tickTimer = null;
   let _flyCounter = 0;
@@ -119,10 +119,7 @@
     return Boolean(room && room.pkBattle && (room.pkBattle.status === 'ready' || room.pkBattle.status === 'active' || room.pkBattle.status === 'ended'));
   }
 
-  function canShrinkSeats(room, targetCount) {
-    if ((isActivePk(room) || isReadyPk(room)) && Number(targetCount) < MIN_PK_SEATS) {
-      return { ok: false, reason: `Aktif PK sırasında koltuk sayısı ${MIN_PK_SEATS}'in altına düşürülemez.` };
-    }
+  function canShrinkSeats() {
     return { ok: true };
   }
 

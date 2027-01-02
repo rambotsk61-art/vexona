@@ -449,6 +449,7 @@ window.renderActiveModal = function(modal) {
             ${u.id !== window.state.currentUserId ? `
               <div style="display:flex;flex-wrap:wrap;gap:5px;">
                 <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isTM ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','text_toggle')">${isTM ? '💬 Yazmasını Aç' : '🚫 Yazmasını Engelle'}</button>
+                <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;" onclick="window.ownerModAction('${room.id}','${u.id}','to_audience')">👀 İzleyiciye At</button>
                 <button class="btn-danger" style="padding:4px 7px;font-size:10.5px;" onclick="window.ownerModAction('${room.id}','${u.id}','kick')">🚪 Odadan At</button>
               </div>` : ''}
           </div>`;
@@ -1532,8 +1533,9 @@ window.renderActiveModal = function(modal) {
         <button class="btn-secondary" onclick="window.closeModal();window.openUserProfileModal('${u.id}')">👤 Profil</button>
         <button class="btn-gold" onclick="window.closeModal();window.openSendGiftModal('g_rose','${room.id}','${u.id}')">🎁 Hediye</button>
         <button class="btn-secondary" onclick="window.modToggleRole('${room.id}','${u.id}');window.closeModal()">${isMod ? 'Mod Al' : '🛡️ Mod Yap'}</button>
-        <button class="btn-danger" onclick="window.modKickSeat('${room.id}',${seatIdx});window.closeModal()">🚪 Odadan At</button>
+        <button class="btn-secondary" onclick="window.moveSeatToAudience('${room.id}',${seatIdx});window.closeModal()">👀 İzleyiciye At</button>
       </div>
+      <button class="btn-danger" style="width:100%;" onclick="window.modKickSeat('${room.id}',${seatIdx});window.closeModal()">🚪 Odadan At</button>
     `;
   } else if (type === 'notifications') {
     if (typeof window.pruneExpiredNotifications === 'function') window.pruneExpiredNotifications();

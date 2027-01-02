@@ -441,6 +441,17 @@ window.ownerModAction = function(roomId, targetUserId, action) {
       room.textMutedUsers.push(targetUserId);
       window.showToast(`🚫 ${u.name} kullanıcısının yazması engellendi.`);
     }
+  } else if (action === 'to_audience') {
+    if (seatIdx < 0 || !room.seats[seatIdx]) {
+      window.showToast('ℹ️ Bu kullanıcı zaten koltukta değil.');
+      return;
+    }
+    room.seats[seatIdx] = null;
+    room.audienceIds = Array.isArray(room.audienceIds) ? room.audienceIds : [];
+    if (!room.audienceIds.includes(targetUserId)) room.audienceIds.push(targetUserId);
+    room.messages = Array.isArray(room.messages) ? room.messages : [];
+    room.messages.push({ id: 'aud_' + Date.now(), type: 'system', text: `${u.name} koltuktan kaldırılarak izleyici konumuna alındı.` });
+    window.showToast(`👀 ${u.name} izleyici yerine alındı.`);
   }
 
   window.addLog(`Oda sahibi (${room.name}): ${action} → ${u.name}`);

@@ -893,11 +893,7 @@ window.clickSeat = function(roomId, idx) {
   window.vibrateTap(10);
   if (!seat) {
     if (lockedSeats.includes(idx)) {
-      if (isModOrOwner) {
-        window.toggleSeatLock(roomId, idx);
-      } else {
-        window.showToast('🔒 Bu koltuk oda yöneticisi tarafından kilitlendi');
-      }
+      window.showToast('🔒 Bu koltuk kilitli.');
       return;
     }
     // Move from previous seat if seated
@@ -2370,12 +2366,31 @@ window.toggleSeatLock = function(roomId, idx) {
     r.lockedSeats.splice(pos, 1);
     window.showToast(`Koltuk ${idx + 1} kilidi açıldı`);
   } else {
+    if (r.seats && r.seats[idx]) {
+      window.showToast('Bu koltuk dolu.');
+      return;
+    }
     r.lockedSeats.push(idx);
     window.showToast(`🔒 Koltuk ${idx + 1} kilitlendi`);
   }
   window.vibrateTap(12);
   window.renderOverlays();
   window.saveVexonaState();
+};
+window.moveSeatToAudience = function(roomId, idx) {
+  const r = (window.state.rooms || []).find(x => x.id === roomId);
+  if (!r || !r.seats || !r.seats[idx]) return;
+  const uid = r.seats[idx].userId;
+  const u = window.getUser(uid);
+  r.seats[idx] = null;
+  r.audienceIds = Array.isArray(r.audienceIds) ? r.audienceIds : [];
+  if (!r.audienceIds.includes(uid)) r.audienceIds.push(uid);
+  r.messages = Array.isArray(r.messages) ? r.messages : [];
+  r.messages.push({ id: 'aud_' + Date.now(), type: 'system', text: `${u.name} koltuktan kaldırılarak izleyici konumuna alındı.` });
+  window.vibrateTap(10);
+  window.renderOverlays();
+  window.saveVexonaState();
+  window.showToast(`👀 ${u.name} izleyici yerine alındı.`);
 };
 window.toggleRoomMusic = function(roomId) {
   const r = window.state.rooms.find(x => x.id === roomId);
