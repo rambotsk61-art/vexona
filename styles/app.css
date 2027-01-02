@@ -1349,46 +1349,41 @@
   gap: 7px;
 }
 
-/* Proportional Compact Scaling When Soft Keyboard Opens or Viewport is Short */
-.voice-room-overlay.kb-open .voice-room-header {
-  padding: 6px 12px;
+/* Floating Message Bar When Soft Keyboard Opens (Room Keeps Full Size) */
+.voice-room-overlay.kb-open {
+  overflow: hidden;
 }
-.voice-room-overlay.kb-open .seats-stage {
-  max-height: 36%;
-  gap: 2px 6px;
-  padding: 2px 18px 2px 6px;
+.room-controls-bar.kb-float {
+  position: fixed !important;
+  left: 0;
+  right: 0;
+  bottom: var(--kb-offset, 0px);
+  z-index: 90;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 8px 10px 9px;
+  background: rgba(9, 12, 26, 0.98);
+  border-top: 1px solid rgba(34, 211, 238, 0.35);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
+  transition: bottom 0.14s ease-out;
 }
-.voice-room-overlay.kb-open .seat-slot {
-  width: 48px;
-}
-.voice-room-overlay.kb-open .seat-circle {
-  width: 32px;
-  height: 32px;
-}
-.voice-room-overlay.kb-open .seat-label {
-  font-size: 8.5px;
-}
-.voice-room-overlay.kb-open .room-audience-bar {
-  margin: 0 10px 3px;
-  padding: 3px 7px;
-}
-.voice-room-overlay.kb-open .room-chat-frame {
-  min-height: 68px;
-  margin: 2px 10px 3px;
-}
-.voice-room-overlay.kb-open .room-controls-bar {
-  padding: 5px 8px 6px;
-}
-
-@media (max-height: 580px) {
-  .voice-room-header { padding: 6px 12px; }
-  .seats-stage { max-height: 38%; gap: 2px 6px; padding: 2px 18px 2px 6px; }
-  .seat-slot { width: 48px; }
-  .seat-circle { width: 32px; height: 32px; }
-  .seat-label { font-size: 8.5px; }
-  .room-audience-bar { margin: 0 10px 3px; padding: 3px 7px; }
-  .room-chat-frame { min-height: 68px; margin: 2px 10px 3px; }
-  .room-controls-bar { padding: 5px 8px 6px; }
+.chat-seat-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  margin-right: 4px;
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fde047;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: middle;
 }
 
 .room-chat-input {

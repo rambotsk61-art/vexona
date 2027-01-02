@@ -445,6 +445,7 @@
           msgs.forEach((m) => {
             if (!seen.has(m.id)) {
               const entry = { id: m.id, author: m.senderName || 'Oyuncu', text: m.text, type: m.type || 'text', remote: true };
+              if (Number(m.seatNum) > 0) entry.seatNum = Math.round(Number(m.seatNum));
               room.messages.push(entry);
               added = true;
             }
@@ -472,6 +473,7 @@
         type: String(msg.type || 'text').slice(0, 24),
         createdAtMs: Date.now(),
       };
+      if (Number(msg.seatNum) > 0) docData.seatNum = Math.round(Number(msg.seatNum));
       await state.sdk.fsMod.setDoc(ref, docData);
       return { ok: true, id: msgId };
     } catch (err) {

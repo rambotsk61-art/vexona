@@ -211,8 +211,10 @@ window.renderVoiceRoomOverlay = function(roomId) {
       <div class="room-chat-area" id="room-chat-scroll">
         ${room.messages.filter(m => m && m.type !== 'voice').map(m => {
           if (m.type === 'system') return `<div class="chat-bubble system">${window.esc(m.text)}</div>`;
-          if (m.type === 'gift') return `<div class="chat-bubble system">🎁 <b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
-          return `<div class="chat-bubble"><span class="chat-author">${window.esc(m.author)}</span>${window.esc(m.text)}</div>`;
+          const sNum = Number(m.seatNum) > 0 ? Number(m.seatNum) : 0;
+          const seatTag = sNum ? `<span class="chat-seat-num" title="Koltuk ${sNum}">${sNum}</span>` : '';
+          if (m.type === 'gift') return `<div class="chat-bubble system">🎁 ${seatTag}<b>${window.esc(m.author)}</b> ${window.esc(m.text)}</div>`;
+          return `<div class="chat-bubble">${seatTag}<span class="chat-author">${window.esc(m.author)}</span>${window.esc(m.text)}</div>`;
         }).join('')}
       </div>
     </div>

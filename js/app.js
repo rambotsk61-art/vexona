@@ -947,7 +947,9 @@ window.sendRoomMessage = function(roomId) {
     window.showToast('🔇 Bu odada yazılı mesajların oda sahibi tarafından susturuldu.');
     return;
   }
+  const mySeatIdx = Array.isArray(room.seats) ? room.seats.findIndex(s => s && s.userId === me.id) : -1;
   const msgObj = { id: 'rm_' + Date.now(), author: me.name, text };
+  if (mySeatIdx >= 0) msgObj.seatNum = mySeatIdx + 1;
   room.messages.push(msgObj);
   if (window.LOBI_FIREBASE && typeof window.LOBI_FIREBASE.sendRoomMessageToFirestore === 'function') {
     window.LOBI_FIREBASE.sendRoomMessageToFirestore(roomId, msgObj);
@@ -979,35 +981,69 @@ window.syncRoomInputTypingState = function(isFocused) {
   const hasText = !!(input && input.value.trim().length > 0);
   if (bar) {
     bar.classList.toggle('typing-active', !!isFocused || hasText);
+    bar.classList.toggle('kb-float', !!isFocused);
+    if (!isFocused) {
+      bar.style.removeProperty('--kb-offset');
+    }
   }
   if (overlay) {
-    overlay.classList.toggle('kb-open', !!isFocused);
-    overlay.scrollTop = 0;
-    const chatScroll = document.getElementById('room-chat-scroll');
-    if (chatScroll && isFocused) {
-      requestAnimationFrame(() => {
-        overlay.scrollTop = 0;
-        if (document.documentElement) document.documentElement.scrollTop = 0;
-        if (document.body) document.body.scrollTop = 0;
-        chatScroll.scrollTop = chatScroll.scrollHeight;
-      });
+    if (isFocused) {
+      if (!overlay.dataset.baseHeight) {
+        const h = Math.max(window.innerHeight || 0, overlay.getBoundingClientRect().height || 0);
+        if (h > 300) {
+          overlay.dataset.baseHeight = String(Math.round(h));
+          overlay.style.height = `${Math.round(h)}px`;
+        }
+      }
+      overlay.classList.add('kb-open');
+      overlay.scrollTop = 0;
+      const chatScroll = document.getElementById('room-chat-scroll');
+      if (chatScroll) {
+        requestAnimationFrame(() => {
+          overlay.scrollTop = 0;
+          if (document.documentElement) document.documentElement.scrollTop = 0;
+          if (document.body) document.body.scrollTop = 0;
+          chatScroll.scrollTop = chatScroll.scrollHeight;
+        });
+      }
+    } else {
+      overlay.classList.remove('kb-open');
+      overlay.style.removeProperty('height');
+      delete overlay.dataset.baseHeight;
     }
+  }
+  if (typeof window._lobiSyncRoomKbOffset === 'function') {
+    window._lobiSyncRoomKbOffset();
+  }
+};
+
+window._lobiSyncRoomKbOffset = function() {
+  const bar = document.getElementById('room-controls-bar');
+  const overlay = document.querySelector('.voice-room-overlay');
+  if (!bar || !overlay || !window.visualViewport) return;
+  const inputFocused = document.activeElement && document.activeElement.id === 'room-chat-input';
+  const vv = window.visualViewport;
+  const kbInset = Math.max(0, Math.round((window.innerHeight || 0) - vv.height - (vv.offsetTop || 0)));
+  const isKbActive = inputFocused || kbInset > 80;
+  bar.classList.toggle('kb-float', isKbActive);
+  overlay.classList.toggle('kb-open', isKbActive);
+  if (isKbActive) {
+    bar.style.setProperty('--kb-offset', `${kbInset}px`);
+    overlay.scrollTop = 0;
+  } else {
+    bar.style.removeProperty('--kb-offset');
+    overlay.style.removeProperty('height');
+    delete overlay.dataset.baseHeight;
   }
 };
 
 if (typeof window !== 'undefined' && window.visualViewport && !window._lobiVvBound) {
   window._lobiVvBound = true;
   window.visualViewport.addEventListener('resize', () => {
-    const overlay = document.querySelector('.voice-room-overlay');
-    if (!overlay) return;
-    const ratio = window.visualViewport.height / Math.max(1, window.innerHeight || screen.height || 700);
-    const inputFocused = document.activeElement && document.activeElement.id === 'room-chat-input';
-    overlay.classList.toggle('kb-open', inputFocused || ratio < 0.78);
-    if (inputFocused || ratio < 0.78) {
-      overlay.scrollTop = 0;
-      const chatScroll = document.getElementById('room-chat-scroll');
-      if (chatScroll) chatScroll.scrollTop = chatScroll.scrollHeight;
-    }
+    window._lobiSyncRoomKbOffset();
+  });
+  window.visualViewport.addEventListener('scroll', () => {
+    window._lobiSyncRoomKbOffset();
   });
 }
 
