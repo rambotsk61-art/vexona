@@ -34,9 +34,12 @@ window.renderOverlays = function() {
   window.ui._renderNoAnimRoom = sameRoom;
   window.ui._renderNoAnimModal = sameModal || (Boolean(nextModalKey) && prevHadSheet);
 
-  // Preserve room chat scroll position across re-renders
+  // Preserve room chat scroll position across re-renders (only auto-scroll if already at bottom)
   const prevChatScrollEl = document.getElementById('room-chat-scroll');
   const prevChatScrollTop = (sameRoom && prevChatScrollEl) ? prevChatScrollEl.scrollTop : 0;
+  const wasChatAtBottom = (!sameRoom || !prevChatScrollEl)
+    ? true
+    : (prevChatScrollEl.scrollHeight - prevChatScrollEl.scrollTop - prevChatScrollEl.clientHeight <= 24);
   const activeRoomObj = nextRoomId ? (window.state.rooms || []).find(r => r.id === nextRoomId) : null;
   const nextMsgCount = activeRoomObj && Array.isArray(activeRoomObj.messages) ? activeRoomObj.messages.length : 0;
   const prevMsgCount = sameRoom ? (window.ui._lastRoomMsgCount || 0) : 0;
@@ -95,10 +98,14 @@ window.renderOverlays = function() {
   window.ui._lastModalKey = nextModalKey;
   window.ui._lastRoomMsgCount = nextMsgCount;
 
-  if (sameRoom) {
-    const nextChatScrollEl = document.getElementById('room-chat-scroll');
-    if (nextChatScrollEl) {
-      nextChatScrollEl.scrollTop = gotNewRoomMsg ? nextChatScrollEl.scrollHeight : prevChatScrollTop;
+  const nextChatScrollEl = document.getElementById('room-chat-scroll');
+  if (nextChatScrollEl) {
+    if (!sameRoom || (wasChatAtBottom && gotNewRoomMsg) || (wasChatAtBottom && !prevChatScrollEl)) {
+      nextChatScrollEl.scrollTop = nextChatScrollEl.scrollHeight;
+    } else if (sameRoom && wasChatAtBottom) {
+      nextChatScrollEl.scrollTop = nextChatScrollEl.scrollHeight;
+    } else {
+      nextChatScrollEl.scrollTop = prevChatScrollTop;
     }
   }
 
@@ -128,8 +135,6 @@ window.renderOverlays = function() {
     }
   }
 
-  const chatBox = document.getElementById('room-chat-scroll');
-  if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
   const dmBox = document.getElementById('dm-scroll');
   if (dmBox) dmBox.scrollTop = dmBox.scrollHeight;
 };
