@@ -500,28 +500,61 @@ window.renderActiveModal = function(modal) {
     const { giftId, roomId, targetUserId } = payload || {};
     const me = window.getMe();
     const targets = window.state.users.filter(u => u.id !== me.id);
-    const savedTarget = window.ui._giftTargetId && targets.some(u => u.id === window.ui._giftTargetId) ? window.ui._giftTargetId : '';
-    const preselect = savedTarget || (targetUserId && targets.some(u => u.id === targetUserId) ? targetUserId : (targets[0]?.id || ''));
+    const resolvedTargetId = (targetUserId && window.getUser(targetUserId))
+      ? targetUserId
+      : (window.ui._giftTargetId && targets.some(u => u.id === window.ui._giftTargetId) ? window.ui._giftTargetId : (targets[0]?.id || ''));
+    const targetUser = (resolvedTargetId && window.getUser(resolvedTargetId)) || targets[0] || me;
+    const preselect = targetUser ? targetUser.id : '';
+    window.ui._giftTargetId = preselect;
     const ctxKey = `room:${roomId || 'modal'}`;
     const ps = window.ui.giftPickerState || {};
+    const activeCat = window.ui.sendGiftCat || 'all';
+    const giftCats = [
+      { id: 'all', label: 'Tümü' },
+      { id: 'klasik', label: 'Klasik' },
+      { id: 'eglence', label: 'Eğlence' },
+      { id: 'oyun', label: 'Oyun' },
+      { id: 'luks', label: 'Lüks' },
+      { id: 'efsanevi', label: 'Efsanevi' }
+    ];
+    const sortedGifts = [...(window.VEXONA_GIFTS || [])]
+      .filter(g => activeCat === 'all' || (g.cat || 'klasik') === activeCat)
+      .sort((a, b) => (Number(a.cost) || 0) - (Number(b.cost) || 0));
+    const auraSvg = (sz = 13) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.3 6.2L20.5 10.5l-6.2 2.3L12 19l-2.3-6.2L3.5 10.5l6.2-2.3L12 2z"/></svg>`;
+    const activeGiftId = (ps.ctxKey === ctxKey && ps.giftId) ? ps.giftId : (giftId || (sortedGifts[0]?.id || ''));
+    const activeGift = (window.VEXONA_GIFTS || []).find(g => g.id === activeGiftId) || sortedGifts[0] || null;
     const selectedHint = (ps.ctxKey === ctxKey && ps.stage === 'confirm')
-      ? 'Göndermek için <b>Gönder</b> butonuna dokun.'
+      ? 'Göndermek için gold <b style="color:#fde047;">Aurala</b> butonuna dokun.'
       : (ps.ctxKey === ctxKey && ps.stage === 'selected')
-        ? 'Gönder yazısını görmek için seçili hediyeye tekrar dokun.'
-        : 'Hediyeyi çerçevelemek için bir kez dokun.';
+        ? '<b style="color:#fde047;">Aurala</b> yazısını görmek için seçili hediyeye tekrar dokun.'
+        : 'Hediyeyi seçmek için bir kez dokun.';
     body = `
-      <div class="sheet-header"><div class="sheet-title">🎁 Dijital Hediye Gönder</div><button class="icon-btn" aria-label="Kapat" onclick="window.ui.giftPickerState=null;window.ui._giftTargetId=null;window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
-      <div class="field"><label>Alıcı</label>
-        <select id="gift-target" onchange="window.ui._giftTargetId=this.value">${targets.map(u => `<option value="${u.id}" ${u.id === preselect ? 'selected' : ''}>${window.esc(u.name)} (${window.esc(u.username)})</option>`).join('')}</select>
+      <div class="sheet-header"><div class="sheet-title">🎁 Hediye Gönder</div><button class="icon-btn" aria-label="Kapat" onclick="window.ui.giftPickerState=null;window.ui._giftTargetId=null;window.ui.sendGiftCat='all';window.closeModal()">${window.VEXONA_ICONS.close}</button></div>
+      <div class="field">
+        <label>Alıcı</label>
+        <input type="hidden" id="gift-target" value="${window.SENTINEL ? window.SENTINEL.escAttr(preselect) : window.esc(preselect)}" />
+        <div class="list-card" style="padding:8px 10px;gap:10px;border-color:rgba(251,191,36,0.38);background:rgba(15,23,42,0.85);">
+          <div class="list-card-left" style="min-width:0;gap:9px;">
+            ${window.renderUserAvatar(targetUser, 38, false)}
+            <div style="min-width:0;">
+              <div class="list-card-title" style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${window.esc(targetUser.name || 'Kullanıcı')}</div>
+              <div class="list-card-sub" style="font-size:11px;">${window.esc(targetUser.username || '')} • Sv.${targetUser.level || 1}</div>
+            </div>
+          </div>
+          <span class="badge-pill amber" style="font-size:10px;flex-shrink:0;">Seçili</span>
+        </div>
       </div>
-      <div id="gift-picker-grid" class="grid-3" style="max-height:280px;overflow-y:auto;padding:4px 2px;">
-        ${window.VEXONA_GIFTS.map(g => {
+      <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;">
+        ${giftCats.map(c => `<button type="button" class="pill-tab ${activeCat === c.id ? 'active' : ''}" style="flex-shrink:0;padding:5px 10px;font-size:11px;" onclick="window.ui.sendGiftCat='${c.id}';window.renderOverlays();">${c.label}</button>`).join('')}
+      </div>
+      <div id="gift-picker-grid" class="grid-3" style="max-height:255px;overflow-y:auto;padding:4px 2px;">
+        ${sortedGifts.map(g => {
           const isFramed = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'selected';
           const isConfirm = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'confirm';
           const stateCls = isConfirm ? ' gift-card-confirm' : (isFramed ? ' gift-card-framed' : '');
           return `
-          <button type="button" class="store-card gift-card-tier-${window.esc(g.cat || 'klasik')}${stateCls}" style="cursor:pointer;position:relative;${(!isFramed && !isConfirm && g.id === giftId) ? 'border-color:var(--accent-amber);' : ''}" onclick="window.handleGiftCardClick('${g.id}', document.getElementById('gift-target').value, '${roomId || ''}', false)">
-            ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
+          <button type="button" class="store-card gift-card-tier-${window.esc(g.cat || 'klasik')}${stateCls}" style="cursor:pointer;position:relative;${(!isFramed && !isConfirm && g.id === activeGiftId) ? 'border-color:var(--accent-amber);' : ''}" onclick="window.handleGiftCardClick('${g.id}', '${window.SENTINEL ? window.SENTINEL.escAttr(preselect) : window.esc(preselect)}', '${roomId || ''}', false)">
+            ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">${auraSvg(12)} Aurala</span></div>` : ''}
             <div style="font-size:28px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 42) : g.icon}</div>
             <div style="font-size:10px;font-weight:700;">${window.esc(g.name)}</div>
             <div class="store-price-tag">${window.VEXONA_ICONS.orb(11)} ${g.cost.toLocaleString('tr-TR')}</div>
@@ -529,8 +562,14 @@ window.renderActiveModal = function(modal) {
         }).join('')}
       </div>
       <div style="font-size:11px;color:#cbd5e1;text-align:center;">${selectedHint}</div>
-      <div style="font-size:11.5px;color:var(--text-secondary);text-align:center;">Bakiyen: <b style="color:#fde68a;">${me.orbs.toLocaleString('tr-TR')} Loby Gold</b></div>
-      <button type="button" class="btn-gold" style="width:100%;padding:9px;font-size:12px;" onclick="window.AURA_STORE&&window.AURA_STORE.openAuraStoreModal(document.getElementById('gift-target').value,'all')">AURA Özel Hediye Mağazası (82 Hediye) →</button>
+      <button type="button" class="btn-gold" style="width:100%;padding:11px;font-size:13px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:6px;" ${!activeGift ? 'disabled' : ''} onclick="window.sendGift('${activeGift ? activeGift.id : ''}','${window.SENTINEL ? window.SENTINEL.escAttr(preselect) : window.esc(preselect)}','${roomId || ''}',false)">${auraSvg(15)} Aurala${activeGift ? ` (${activeGift.cost.toLocaleString('tr-TR')} Loby Gold)` : ''}</button>
+      <div style="display:flex;align-items:center;justify-content:center;gap:7px;">
+        <span style="font-size:11px;color:var(--text-secondary);">Bakiye:</span>
+        <span class="coin-pill" style="cursor:default;padding:5px 12px;">
+          ${window.VEXONA_ICONS.orb(14)}
+          <span>${me.orbs.toLocaleString('tr-TR')}</span>
+        </span>
+      </div>
     `;
   } else if (type === 'direct_chat') {
     const conv = window.state.conversations.find(c => c.userId === payload);
@@ -617,11 +656,10 @@ window.renderActiveModal = function(modal) {
           <div class="dm-fs-drawer">
             <div class="dm-fs-drawer-head">
               <span>${window.esc(u.name)} için Hediye Gönder</span>
-              <span style="color:#fde68a;font-size:11.5px;font-weight:700;">${window.VEXONA_ICONS.orb(12)} ${me.orbs.toLocaleString('tr-TR')}</span>
+              <span class="coin-pill" style="cursor:default;padding:3px 9px;font-size:11px;">${window.VEXONA_ICONS.orb(12)} <span>${me.orbs.toLocaleString('tr-TR')}</span></span>
             </div>
-            <button type="button" class="btn-gold" style="width:100%;padding:6px;font-size:11px;margin-bottom:6px;" onclick="window.AURA_STORE&&window.AURA_STORE.openAuraStoreModal('${u.id}','all')">AURA Özel Hediye Mağazası (82 Hediye) →</button>
             <div id="dm-gift-grid" class="dm-fs-gift-grid">
-              ${window.VEXONA_GIFTS.map(g => {
+              ${[...(window.VEXONA_GIFTS || [])].sort((a, b) => (Number(a.cost) || 0) - (Number(b.cost) || 0)).map(g => {
                 const ctxKey = `dm:${u.id}`;
                 const ps = window.ui.giftPickerState || {};
                 const isFramed = ps.ctxKey === ctxKey && ps.giftId === g.id && ps.stage === 'selected';
@@ -629,10 +667,10 @@ window.renderActiveModal = function(modal) {
                 const stateCls = isConfirm ? ' gift-card-confirm' : (isFramed ? ' gift-card-framed' : '');
                 return `
                 <button type="button" class="store-card${stateCls}" style="padding:8px 5px;cursor:pointer;position:relative;" onclick="window.handleGiftCardClick('${g.id}','${u.id}','', true)">
-                  ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">Gönder</span></div>` : ''}
+                  ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.3 6.2L20.5 10.5l-6.2 2.3L12 19l-2.3-6.2L3.5 10.5l6.2-2.3L12 2z"/></svg> Aurala</span></div>` : ''}
                   <div style="font-size:26px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 38) : g.icon}</div>
                   <div style="font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${window.esc(g.name)}</div>
-                  <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost}</div>
+                  <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost.toLocaleString('tr-TR')}</div>
                 </button>`;
               }).join('')}
             </div>

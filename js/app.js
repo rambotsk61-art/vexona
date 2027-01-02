@@ -397,7 +397,12 @@ window.setOtherProfileSubTab = tab => {
   window.renderOverlays();
 };
 window.openDirectChat = uid => window.openModal('direct_chat', uid);
-window.openSendGiftModal = (giftId, roomId = '', targetUserId = '') => window.openModal('send_gift', { giftId, roomId, targetUserId });
+window.openSendGiftModal = (giftId, roomId = '', targetUserId = '') => {
+  window.ui.sendGiftCat = 'all';
+  window.ui._giftTargetId = targetUserId || '';
+  window.ui.giftPickerState = null;
+  window.openModal('send_gift', { giftId, roomId, targetUserId });
+};
 window.openCommentsModal = pid => window.openModal('comments', pid);
 window.openExternalShareModal = pid => window.openModal('external_share', pid);
 window.LOBYGO_SHARE_URL = 'https://lobiyogo-545997846589.europe-west2.run.app';

@@ -601,7 +601,7 @@
         ? (ownedRing
           ? `<button type="button" class="btn-primary aura-card-btn" onclick="window.AURA_STORE.proposeMarriageWithRing('${ownedRing.id}', window.AURA_STORE.getTargetId())">Teklif Et</button>`
           : `<button type="button" class="btn-gold aura-card-btn" onclick="window.AURA_STORE.buyAuraRing('${g.id}')">Satın Al</button>`)
-        : `<button type="button" class="btn-primary aura-card-btn" onclick="window.AURA_STORE.sendAuraGift('${g.id}', window.AURA_STORE.getTargetId())">Gönder</button>`;
+        : `<button type="button" class="btn-gold aura-card-btn" onclick="window.AURA_STORE.sendAuraGift('${g.id}', window.AURA_STORE.getTargetId())">✨ Aurala</button>`;
       return `
         <div class="aura-gift-card aura-tier-${g.tier}">
           <div class="aura-card-top">
@@ -666,7 +666,7 @@
       <div class="aura-store-wrap${isFullscreen ? ' is-fs' : ''}">
         <div class="aura-store-head">
           <div>
-            <div class="aura-store-title">AURA Hediye Mağazası</div>
+            <div class="aura-store-title" style="color:#fbbf24;background:linear-gradient(135deg,#fef08a,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">AURA Özel Hediye Mağazası</div>
             <div class="aura-store-sub">${AURA_GIFT_CATALOG.length} özel animasyonlu hediye</div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
