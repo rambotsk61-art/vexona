@@ -557,6 +557,7 @@ window.renderActiveModal = function(modal) {
             ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill">${auraSvg(12)} Aurala</span></div>` : ''}
             <div style="font-size:28px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 42) : g.icon}</div>
             <div style="font-size:10px;font-weight:700;">${window.esc(g.name)}</div>
+            <div style="font-size:8.5px;font-weight:800;color:#67e8f9;line-height:1.15;">+${((Number(g.cost) || 0) * 2).toLocaleString('tr-TR')} Aura kazandırır</div>
             <div class="store-price-tag">${window.VEXONA_ICONS.orb(11)} ${g.cost.toLocaleString('tr-TR')}</div>
           </button>`;
         }).join('')}
@@ -670,6 +671,7 @@ window.renderActiveModal = function(modal) {
                   ${isConfirm ? `<div class="gift-send-overlay"><span class="gift-send-pill"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.3 6.2L20.5 10.5l-6.2 2.3L12 19l-2.3-6.2L3.5 10.5l6.2-2.3L12 2z"/></svg> Aurala</span></div>` : ''}
                   <div style="font-size:26px;line-height:1;">${typeof window.renderGiftIcon === 'function' ? window.renderGiftIcon(g, 38) : g.icon}</div>
                   <div style="font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${window.esc(g.name)}</div>
+                  <div style="font-size:8px;font-weight:800;color:#67e8f9;line-height:1.1;">+${((Number(g.cost) || 0) * 2).toLocaleString('tr-TR')} Aura kazandırır</div>
                   <div class="store-price-tag" style="font-size:10px;">${window.VEXONA_ICONS.orb(10)} ${g.cost.toLocaleString('tr-TR')}</div>
                 </button>`;
               }).join('')}

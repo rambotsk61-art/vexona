@@ -4389,7 +4389,8 @@
   letter-spacing: 0.03em;
 }
 .pk-mult-pill.mult-3 { background: linear-gradient(135deg, #f43f5e, #fb923c); color: #fff; }
-.pk-mult-pill.mult-2 { background: linear-gradient(135deg, #fbbf24, #fde047); color: #111827; }
+.pk-mult-pill.mult-2 { background: linear-gradient(135deg, #f43f5e, #fb923c); color: #fff; }
+.pk-mult-pill.mult-1_5 { background: linear-gradient(135deg, #fbbf24, #fde047); color: #111827; }
 .pk-mult-pill.mult-1 { background: rgba(148, 163, 184, 0.35); color: #e2e8f0; }
 
 .pk-timer {

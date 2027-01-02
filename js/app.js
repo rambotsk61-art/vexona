@@ -1456,9 +1456,10 @@ window.sendGift = function(giftId, targetId, roomId = '', fromDm = false) {
     return;
   }
   const auraMult = typeof window.getVipAuraMultiplier === 'function' ? window.getVipAuraMultiplier(me, target) : 1;
-  const popGain = (Number(gift.popularity) || 0) * auraMult;
+  const baseAura = Math.max(0, (Number(gift.cost) || 0) * 2);
+  const popGain = baseAura * auraMult;
   const protGain = (Number(gift.protection) || 0) * auraMult;
-  const totalAuraGain = popGain + protGain;
+  const totalAuraGain = baseAura * auraMult;
   me.orbs -= gift.cost;
   target.popularity = (target.popularity || 0) + popGain;
   target.protection = (target.protection || 0) + protGain;

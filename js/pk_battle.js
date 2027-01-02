@@ -64,9 +64,9 @@
   }
 
   function getMultiplierForRemaining(remSec) {
-    if (remSec > 120) return 3; // First minute (180..121s left)
-    if (remSec > 60) return 2;  // Second minute (120..61s left)
-    return 1;                   // Final minute (60..0s left)
+    if (remSec > 120) return 2;   // 3:00 → 2:01 left (2 katı)
+    if (remSec > 60) return 1.5;  // 2:00 → 1:01 left (1,5 katı)
+    return 1;                     // 1:00 → 0:00 left (normal)
   }
 
   function formatCountdown(sec) {
@@ -594,7 +594,7 @@
     const remSec = getRemainingSec(pk);
     const mult = getMultiplierForRemaining(remSec);
     const baseVal = Math.max(0, Number(baseAuraValue ?? gift.cost ?? 0));
-    const addedPoints = baseVal * mult;
+    const addedPoints = Math.round(baseVal * mult);
 
     pk.processedTxIds.push(uniqueTx);
     if (pk.processedTxIds.length > 500) pk.processedTxIds.shift();
@@ -754,7 +754,7 @@
     return `
       <div class="pk-battle-panel${urgentCls}" data-pk-room="${esc(room.id)}">
         <div class="pk-panel-top">
-          <span class="pk-mult-pill mult-${mult}" id="pk-mult-pill">${mult}X</span>
+          <span class="pk-mult-pill mult-${String(mult).replace('.', '_')}" id="pk-mult-pill">${mult}X</span>
           <span class="pk-timer${urgentCls}" id="pk-timer-val">${formatCountdown(remSec)}</span>
           ${isOwner ? `<button type="button" class="pk-stop-x" onclick="window.PK_BATTLE.openStopConfirm('${esc(room.id)}')" title="PK Sonlandır" aria-label="PK Sonlandır">✕</button>` : '<span style="width:20px;"></span>'}
         </div>
@@ -811,7 +811,7 @@
     const multEl = document.getElementById('pk-mult-pill');
     if (multEl) {
       multEl.textContent = `${mult}X`;
-      multEl.className = `pk-mult-pill mult-${mult}`;
+      multEl.className = `pk-mult-pill mult-${String(mult).replace('.', '_')}`;
     }
     const lBar = document.getElementById('pk-tug-left');
     const rBar = document.getElementById('pk-tug-right');
