@@ -1334,7 +1334,11 @@ window.renderActiveModal = function(modal) {
       <div style="font-size:10.5px;color:#cbd5f5;background:rgba(15,23,42,0.82);border:1px solid rgba(148,163,255,0.28);border-radius:10px;padding:8px 10px;line-height:1.45;">
         <b>Ön Bilgilendirme (6502 TKHK):</b> Bu paket tek seferlik dijital içeriktir; <b>otomatik yenileme yapılmaz</b>. Mesafeli Sözleşmeler Yön. m.15/ğ uyarınca anında teslim edilen dijital içeriklerde cayma hakkı kullanılamaz. Hatalı veya mükerrer işlemlerde iade talebi için <a href="legal/distance-sales.html" style="color:#67e8f9;">Mesafeli Satış &amp; İade Politikası</a>'nı inceleyin.
       </div>
-      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Ön Bilgilendirmeyi Okudum, Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
+      <label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:#e2e8f0;line-height:1.4;cursor:pointer;">
+        <input id="gc-legal-ok" type="checkbox" style="margin-top:2px;accent-color:#f59e0b;" />
+        <span><a href="legal/distance-sales.html" style="color:#67e8f9;">Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi</a>'ni okudum, onaylıyorum.</span>
+      </label>
+      <button class="btn-gold" style="width:100%;padding:12px;font-size:13.5px;" onclick="window.confirmGlobalCheckout('${q.pack.id}','${window.SENTINEL.escAttr(selectedMethod)}')">Ödemeyi Onayla (${window.esc(q.displayTotal)})</button>
       <p style="font-size:10.5px;color:var(--text-muted);text-align:center;">Kart bilgisi saklanmaz. Üretimde imzalı webhook + idempotency + çift taraflı ledger doğrulaması zorunludur.</p>
       ${hist.length ? `<div style="font-size:11px;font-weight:700;color:var(--text-secondary);">Son Ödeme Geçmişi</div>${hist.map(h => `<div class="list-card" style="padding:7px 10px;font-size:11px;"><span>${window.esc(h.orderId)} • ${h.coins} Loby Gold</span><span style="color:#6ee7b7;">${window.esc(h.displayTotal)}</span></div>`).join('')}` : ''}
     `;
@@ -1440,6 +1444,7 @@ window.renderActiveModal = function(modal) {
         <div class="field"><label>Kullanıcı Adı</label><input id="ep-user" type="text" maxlength="24" value="${window.esc(me.username)}" /></div>
         <div class="field"><label>Biyografi</label><textarea id="ep-bio" rows="3" maxlength="160">${window.esc(me.bio)}</textarea></div>
         <button class="btn-primary" style="width:100%;padding:13px;margin-top:4px;" onclick="window.saveProfileEdit()">Değişiklikleri Kaydet</button>
+        <div style="font-size:10px;color:var(--text-muted);text-align:center;margin-top:4px;">Veri işleme hakkında: <a href="legal/privacy-policy.html" style="color:#67e8f9;">Gizlilik &amp; KVKK Aydınlatma Metni</a></div>
       </div>
     </div>`;
   } else if (type === 'lucky_wheel') {

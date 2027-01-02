@@ -248,7 +248,8 @@ window.renderReportModalBody = function(type) {
       </div>
       <div class="field"><label>Açıklama (İsteğe bağlı ban talebinizi belirtebilirsiniz)</label><textarea id="rep-desc" rows="3" placeholder="Yaşanan olayı kısaca açıklayın..."></textarea></div>
       <div style="font-size:11px;color:var(--text-secondary);">LobyGo metin tabanlıdır; şikâyetlerde fotoğraf veya video yüklenemez.</div>
-      <button class="btn-primary" style="width:100%;padding:12px;font-weight:800;" onclick="window.submitUserReport()">YÖNETİME ŞİKÂYET GÖNDER</button>`;
+      <button class="btn-primary" style="width:100%;padding:12px;font-weight:800;" onclick="window.submitUserReport()">YÖNETİME ŞİKÂYET GÖNDER</button>
+      <div style="font-size:10px;color:var(--text-muted);text-align:center;margin-top:4px;">Şikâyet verilerinin işlenmesi hakkında: <a href="legal/privacy-policy.html" style="color:#67e8f9;">Gizlilik &amp; KVKK Aydınlatma Metni</a></div>`;
   }
   if (type === 'report_app') {
     return `

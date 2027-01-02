@@ -1145,6 +1145,7 @@ window.renderMktCreateModal = function() {
           <button class="btn-secondary" style="padding:11px;" onclick="window.mktGoStep(2)">← Geri</button>
           <button id="mkt-publish-btn" class="btn-gold" style="padding:11px;${!d.termsAccepted ? 'opacity:0.45;cursor:not-allowed;' : ''}" ${!d.termsAccepted ? 'disabled' : ''} onclick="window.mktAskConfirm()">${d.editId ? 'Değişiklikleri Kaydet' : 'İlanı Yayınla'}</button>
         </div>
+        <div style="font-size:10px;color:var(--text-muted);text-align:center;">İlan verilerinin işlenmesi hakkında: <a href="legal/privacy-policy.html" style="color:#67e8f9;">Gizlilik &amp; KVKK Aydınlatma Metni</a></div>
       </div>
     `}
   `;
@@ -1447,6 +1448,7 @@ window.renderMktReportModal = function() {
       </div>
       <div class="field"><label>Açıklama (isteğe bağlı)</label><textarea id="mkt-rep-details" rows="3" placeholder="Ek bilgi yazabilirsiniz..."></textarea></div>
       <button class="btn-primary" style="width:100%;padding:11px;" onclick="window.mktSubmitReport()">Şikâyeti Gönder</button>
+      <div style="font-size:10px;color:var(--text-muted);text-align:center;">Şikâyet verilerinin işlenmesi hakkında: <a href="legal/privacy-policy.html" style="color:#67e8f9;">Gizlilik &amp; KVKK Aydınlatma Metni</a></div>
     </div>`;
 };
 

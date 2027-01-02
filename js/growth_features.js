@@ -139,9 +139,18 @@
   }
 
   /* ── Legal Pre-Purchase Disclosure Modal (6502 TKHK) ───────────────────── */
-  function openLegalPurchaseConfirm({ title, priceText, periodText, onConfirm }) {
+  function formatTrDate(ms) {
+    try {
+      const d = new Date(ms);
+      return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+    } catch {
+      return '';
+    }
+  }
+  function openLegalPurchaseConfirm({ title, priceText, periodText, durationDays, onConfirm }) {
     const old = document.getElementById('legal-purchase-confirm');
     if (old) old.remove();
+    const endDateStr = durationDays ? formatTrDate(Date.now() + durationDays * DAY_MS) : '';
     const wrap = document.createElement('div');
     wrap.id = 'legal-purchase-confirm';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:18px;';
@@ -152,11 +161,15 @@
         <div style="background:rgba(30,41,59,0.85);border-radius:11px;padding:10px 12px;font-size:12px;line-height:1.5;display:flex;flex-direction:column;gap:3px;">
           <div><b>Ürün:</b> ${esc(title)}</div>
           <div><b>Toplam Fiyat (KDV Dâhil):</b> <span style="color:#fde047;font-weight:800;">${esc(priceText)}</span></div>
-          <div><b>Süre / Yenileme:</b> ${esc(periodText)} • <b>Otomatik yenileme yapılmaz</b></div>
+          <div><b>Süre / Yenileme:</b> ${esc(periodText)}${endDateStr ? ` (Bitiş: <b>${endDateStr}</b>)` : ''} • <b>Otomatik yenileme yapılmaz</b></div>
         </div>
         <div style="font-size:10.5px;color:#cbd5f5;line-height:1.45;">
           Mesafeli Sözleşmeler Yön. m.15/ğ uyarınca anında ifa edilen dijital içeriklerde cayma hakkı kullanılamaz. Süre bitiminde ücret çekilmez. Hatalı işlem/iade ve satıcı künyesi için <a href="legal/distance-sales.html" style="color:#67e8f9;">Mesafeli Satış &amp; İade Politikası</a>'nı inceleyin. <em>(Demo modda gerçek ödeme alınmaz.)</em>
         </div>
+        <label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;color:#e2e8f0;line-height:1.4;cursor:pointer;">
+          <input id="lpc-consent" type="checkbox" style="margin-top:2px;accent-color:#f59e0b;" />
+          <span><a href="legal/distance-sales.html" style="color:#67e8f9;">Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi</a>'ni okudum, onaylıyorum.</span>
+        </label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;">
           <button type="button" id="lpc-cancel" class="btn-secondary" style="padding:10px;font-weight:700;">Vazgeç</button>
           <button type="button" id="lpc-ok" class="btn-gold" style="padding:10px;font-weight:800;">Onaylıyorum</button>
@@ -165,8 +178,16 @@
     document.body.appendChild(wrap);
     const cancelBtn = wrap.querySelector('#lpc-cancel');
     const okBtn = wrap.querySelector('#lpc-ok');
+    const consentEl = wrap.querySelector('#lpc-consent');
     if (cancelBtn) cancelBtn.onclick = () => wrap.remove();
-    if (okBtn) okBtn.onclick = () => { wrap.remove(); if (typeof onConfirm === 'function') onConfirm(); };
+    if (okBtn) okBtn.onclick = () => {
+      if (consentEl && !consentEl.checked) {
+        toast('Lütfen Ön Bilgilendirme ve Mesafeli Satış onay kutusunu işaretleyin.');
+        return;
+      }
+      wrap.remove();
+      if (typeof onConfirm === 'function') onConfirm();
+    };
   }
 
   /* ── 1. Welcome Pack (19 TL -> 2x Bonus Gold + 3-Day Mini VIP) ─────────── */
@@ -182,7 +203,8 @@
       openLegalPurchaseConfirm({
         title: 'Hoş Geldin İlk Yükleme Paketi (+1.000 Loby Gold + 3G Mini VIP)',
         priceText: '19,00 ₺',
-        periodText: 'Tek seferlik',
+        periodText: 'Tek seferlik (3 gün Mini VIP)',
+        durationDays: 3,
         onConfirm: () => claimWelcomePack(true),
       });
       return;
@@ -231,6 +253,7 @@
         title: `${tier.name} Üyeliği`,
         priceText: tier.priceText,
         periodText: '1 ay (30 gün) tek dönemlik',
+        durationDays: 30,
         onConfirm: () => activateVipTier(tierId, true),
       });
       return;
@@ -474,6 +497,7 @@
         title: 'Aylık Loby Pass',
         priceText: '149,00 ₺',
         periodText: '1 ay (30 gün) tek dönemlik',
+        durationDays: 30,
         onConfirm: () => activateLobyPass(true),
       });
       return;

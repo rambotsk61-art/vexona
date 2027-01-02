@@ -368,6 +368,11 @@ window.openGlobalCheckout = function(packId) {
 };
 
 window.confirmGlobalCheckout = function(packId, method) {
+  const okEl = document.getElementById('gc-legal-ok');
+  if (okEl && !okEl.checked) {
+    window.showToast('Lütfen Ön Bilgilendirme ve Mesafeli Satış onay kutusunu işaretleyin.');
+    return;
+  }
   const q = window.quoteGlobalPack(packId);
   const me = window.getMe();
   const totalCoins = q.pack.coins + (q.pack.bonus || 0);
