@@ -511,34 +511,36 @@
     return startReadyBattle(roomId);
   }
 
-  /* ── Stop / End PK Flow ─────────────────────────────────────────────────── */
+  /* ── Stop / End PK Flow (Locked Until Countdown Ends) ───────────────────── */
   function openStopConfirm(roomId) {
     const room = getRoom(roomId);
-    const me = getMe();
-    if (!room || !me || !isActivePk(room)) return;
-    if (room.ownerId !== me.id) {
-      toast('⛔ PK savaşını yalnızca oda sahibi sonlandırabilir.');
+    if (!room || !isActivePk(room)) return;
+    const remSec = getRemainingSec(room.pkBattle);
+    if (remSec > 0) {
+      toast('⛔ PK bitmeden bu ekran kapatılamaz.');
+      openOverlay('pk-stop-confirm', `
+        <div class="pk-dialog-card">
+          <div style="font-size:15px;font-weight:800;color:#fca5a5;line-height:1.4;">⛔ PK bitmeden bu ekran kapatılamaz.</div>
+          <div style="font-size:11.5px;color:#cbd5f5;line-height:1.45;">Oda sahibi odadan çıksa bile PK devam eder. Kalan süre: <b>${formatCountdown(remSec)}</b></div>
+          <button type="button" class="btn-primary" style="width:100%;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-stop-confirm')">Tamam</button>
+        </div>`);
       return;
     }
-    openOverlay('pk-stop-confirm', `
-      <div class="pk-dialog-card">
-        <div style="font-size:14.5px;font-weight:800;color:#fff;line-height:1.4;">PK savaşını sonlandırmak istediğinizden emin misiniz?</div>
-        <div style="font-size:11.5px;color:#94a3b8;">Gönderilen tüm hediyeler ve kazanılan auralar korunur.</div>
-        <div style="display:flex;gap:10px;width:100%;">
-          <button type="button" class="btn-secondary" style="flex:1;padding:10px;font-weight:800;" onclick="window.PK_BATTLE.closeOverlay('pk-stop-confirm')">Vazgeç</button>
-          <button type="button" class="btn-danger" style="flex:1;padding:10px;font-weight:900;background:#ef4444;color:#fff;border:none;border-radius:10px;" onclick="window.PK_BATTLE.finishBattle('${esc(roomId)}', true)">Sonlandır</button>
-        </div>
-      </div>`);
+    finishBattle(roomId, false);
   }
 
   function finishBattle(roomId, endedEarly = false) {
     const room = getRoom(roomId);
     if (!room || !room.pkBattle || room.pkBattle.status !== 'active') return null;
+    if (endedEarly || getRemainingSec(room.pkBattle) > 0) {
+      toast('⛔ PK bitmeden bu ekran kapatılamaz.');
+      return null;
+    }
     closeOverlay('pk-stop-confirm');
     const pk = room.pkBattle;
     pk.status = 'ended';
     pk.endedAtMs = Date.now();
-    pk.endedEarly = Boolean(endedEarly);
+    pk.endedEarly = false;
     if (pk.leftScore > pk.rightScore) pk.winnerSide = 'left';
     else if (pk.rightScore > pk.leftScore) pk.winnerSide = 'right';
     else pk.winnerSide = 'draw';

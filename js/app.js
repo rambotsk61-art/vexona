@@ -830,6 +830,11 @@ window.deleteOwnRoom = function(roomId) {
     window.showToast('Bu odayı yalnızca oda sahibi silebilir.');
     return;
   }
+  if (window.PK_BATTLE && typeof window.PK_BATTLE.isActivePk === 'function' && window.PK_BATTLE.isActivePk(target)) {
+    if (window.ui.modal && window.ui.modal.type === 'delete_room_confirm') window.closeModal();
+    window.showToast('⛔ PK bitmeden bu ekran kapatılamaz.');
+    return;
+  }
   window.state.rooms = window.state.rooms.filter(r => r.id !== roomId);
   if (window.ui.activeRoomId === roomId) window.ui.activeRoomId = null;
   if (window.ui.modal && window.ui.modal.type === 'delete_room_confirm') window.closeModal();
