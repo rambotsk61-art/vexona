@@ -564,7 +564,7 @@ window.renderActiveModal = function(modal) {
         }).join('')}
       </div>
       <div style="font-size:11px;color:#cbd5e1;text-align:center;">${selectedHint}</div>
-      <button type="button" class="btn-gold" style="width:100%;padding:11px;font-size:13px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:6px;" ${!activeGift ? 'disabled' : ''} onclick="window.sendGift('${activeGift ? activeGift.id : ''}','${window.SENTINEL ? window.SENTINEL.escAttr(preselect) : window.esc(preselect)}','${roomId || ''}',false)">${auraSvg(15)} Aurala${activeGift ? ` (${activeGift.cost.toLocaleString('tr-TR')} Loby Gold)` : ''}</button>
+      <button type="button" class="btn-gold" style="width:100%;padding:11px;font-size:13px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:6px;" ${!activeGift ? 'disabled' : ''} onclick="window.sendGift('${activeGift ? activeGift.id : ''}','${window.SENTINEL ? window.SENTINEL.escAttr(preselect) : window.esc(preselect)}','${roomId || ''}',false)">${auraSvg(15)} Aurala${activeGift ? ` (${activeGift.cost.toLocaleString('tr-TR')} Loby Gold harcanacak)` : ''}</button>
       <div style="display:flex;align-items:center;justify-content:center;gap:7px;">
         <span style="font-size:11px;color:var(--text-secondary);">Bakiye:</span>
         <span class="coin-pill" style="cursor:default;padding:5px 12px;">
