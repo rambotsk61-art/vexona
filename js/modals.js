@@ -34,18 +34,34 @@ window.renderOverlays = function() {
   window.ui._renderNoAnimRoom = sameRoom;
   window.ui._renderNoAnimModal = sameModal || (Boolean(nextModalKey) && prevHadSheet);
 
-  let html = '';
+  // Preserve room chat scroll position across re-renders
+  const prevChatScrollEl = document.getElementById('room-chat-scroll');
+  const prevChatScrollTop = (sameRoom && prevChatScrollEl) ? prevChatScrollEl.scrollTop : 0;
+  const activeRoomObj = nextRoomId ? (window.state.rooms || []).find(r => r.id === nextRoomId) : null;
+  const nextMsgCount = activeRoomObj && Array.isArray(activeRoomObj.messages) ? activeRoomObj.messages.length : 0;
+  const prevMsgCount = sameRoom ? (window.ui._lastRoomMsgCount || 0) : 0;
+  const gotNewRoomMsg = sameRoom && nextMsgCount > prevMsgCount;
 
-  if (window.ui.activeRoomId) {
-    html += window.renderVoiceRoomOverlay(window.ui.activeRoomId);
+  // Ensure isolated persistent layers so modal actions don't wipe room DOM & vice versa
+  let roomLayer = document.getElementById('overlay-room-layer');
+  let modalLayer = document.getElementById('overlay-modal-layer');
+  let fxLayer = document.getElementById('overlay-fx-layer');
+  let authLayer = document.getElementById('overlay-auth-layer');
+  if (!roomLayer || !modalLayer || !fxLayer || !authLayer) {
+    root.innerHTML = `<div id="overlay-room-layer"></div><div id="overlay-modal-layer"></div><div id="overlay-fx-layer"></div><div id="overlay-auth-layer"></div>`;
+    roomLayer = document.getElementById('overlay-room-layer');
+    modalLayer = document.getElementById('overlay-modal-layer');
+    fxLayer = document.getElementById('overlay-fx-layer');
+    authLayer = document.getElementById('overlay-auth-layer');
   }
-  if (window.ui.modal) {
-    html += window.renderActiveModal(window.ui.modal);
-  }
+
+  const roomHtml = window.ui.activeRoomId ? window.renderVoiceRoomOverlay(window.ui.activeRoomId) : '';
+  const modalHtml = window.ui.modal ? window.renderActiveModal(window.ui.modal) : '';
+  let fxHtml = '';
   if (window.ui.giftAnim) {
     const ga = window.ui.giftAnim;
     const fxClass = `fx-${String(ga.gift.id || 'g_rose').replace(/^g_/, '')}`;
-    html += `<div class="gift-stage-anim ${fxClass}">
+    fxHtml = `<div class="gift-stage-anim ${fxClass}">
       <div class="gift-ring"></div>
       <div class="gift-burst">
         <div class="gift-particles"><span>✨</span><span>⭐</span><span>💫</span><span>✦</span></div>
@@ -55,16 +71,39 @@ window.renderOverlays = function() {
       </div>
     </div>`;
   }
-  if (!window.state.authenticated) {
-    html += window.renderAuthOverlay();
+  const authHtml = !window.state.authenticated ? window.renderAuthOverlay() : '';
+
+  // Only replace each layer's DOM if its HTML actually changed (prevents flashing/flicker)
+  if (roomLayer.dataset.lastHtml !== roomHtml) {
+    roomLayer.innerHTML = roomHtml;
+    roomLayer.dataset.lastHtml = roomHtml;
+  }
+  if (modalLayer.dataset.lastHtml !== modalHtml) {
+    modalLayer.innerHTML = modalHtml;
+    modalLayer.dataset.lastHtml = modalHtml;
+  }
+  if (fxLayer.dataset.lastHtml !== fxHtml) {
+    fxLayer.innerHTML = fxHtml;
+    fxLayer.dataset.lastHtml = fxHtml;
+  }
+  if (authLayer.dataset.lastHtml !== authHtml) {
+    authLayer.innerHTML = authHtml;
+    authLayer.dataset.lastHtml = authHtml;
   }
 
-  root.innerHTML = html;
   window.ui._lastRoomId = nextRoomId;
   window.ui._lastModalKey = nextModalKey;
+  window.ui._lastRoomMsgCount = nextMsgCount;
+
+  if (sameRoom) {
+    const nextChatScrollEl = document.getElementById('room-chat-scroll');
+    if (nextChatScrollEl) {
+      nextChatScrollEl.scrollTop = gotNewRoomMsg ? nextChatScrollEl.scrollHeight : prevChatScrollTop;
+    }
+  }
 
   if (sameModal) {
-    const nextSheet = root.querySelector('.modal-sheet');
+    const nextSheet = modalLayer.querySelector('.modal-sheet');
     if (nextSheet && prevSheetScroll > 0) nextSheet.scrollTop = prevSheetScroll;
     const nextBgGrid = document.getElementById('room-bg-grid');
     if (nextBgGrid && prevBgGridScroll > 0) nextBgGrid.scrollTop = prevBgGridScroll;
@@ -236,7 +275,7 @@ window.renderVoiceRoomOverlay = function(roomId) {
       <input id="room-chat-input" class="room-chat-input" type="text" value="${_safeDraft}" placeholder="Mesaj yaz..." onfocus="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" oninput="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(true)" onblur="window.syncRoomInputTypingState&&window.syncRoomInputTypingState(false)" onkeydown="if(event.key==='Enter')window.sendRoomMessage('${room.id}')" />
       <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(167,139,250,0.22);color:#e9d5ff;" onclick="window.rollRoomDice('${room.id}')" title="Zar At" aria-label="Zar At">🎲</button>
       <button class="icon-btn room-ctrl-hide-on-type" style="background:rgba(245,158,11,0.2);color:#fde68a;" onclick="window.openSendGiftModal('g_rose','${room.id}')" title="Hediye Gönder">${window.VEXONA_ICONS.gift}</button>
-      <button class="icon-btn room-send-btn" style="background:var(--grad-brand);color:#fff;" onclick="window.sendRoomMessage('${room.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
+      <button class="icon-btn room-send-btn" style="background:var(--grad-brand);color:#fff;" onmousedown="event.preventDefault()" onclick="window.sendRoomMessage('${room.id}')" title="Gönder">${window.VEXONA_ICONS.send}</button>
     </div>`;
     })()}
   </div>`;

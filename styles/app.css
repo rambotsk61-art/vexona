@@ -985,6 +985,8 @@
   overflow: hidden;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: translateZ(0);
+  backface-visibility: hidden;
   animation: fadeSlideUp 0.22s ease;
 }
 
@@ -1366,7 +1368,8 @@
   background: rgba(9, 12, 26, 0.98);
   border-top: 1px solid rgba(34, 211, 238, 0.35);
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
-  transition: bottom 0.14s ease-out;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 .chat-seat-num {
   display: inline-flex;
@@ -2331,6 +2334,7 @@
 .exit-dialog-card.no-anim,
 .story-viewer-card.no-anim {
   animation: none !important;
+  transition: none !important;
 }
 @keyframes vxFadeSlide {
   from { opacity: 0; transform: translateY(10px); }

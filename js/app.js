@@ -957,16 +957,18 @@ window.sendRoomMessage = function(roomId) {
   if (window.ui._roomChatDraftByRoom) {
     delete window.ui._roomChatDraftByRoom[roomId];
   }
+  window.ui._kbClosingFromSend = true;
   if (input) {
     input.value = '';
     input.blur();
   }
-  window.syncRoomInputTypingState(false);
+  window.ui._kbClosingFromSend = false;
+  window.syncRoomInputTypingState(false, true);
   window.renderOverlays();
   window.saveVexonaState();
 };
 
-window.syncRoomInputTypingState = function(isFocused) {
+window.syncRoomInputTypingState = function(isFocused, immediate = false) {
   const bar = document.getElementById('room-controls-bar');
   const input = document.getElementById('room-chat-input');
   const overlay = document.querySelector('.voice-room-overlay');
@@ -978,63 +980,70 @@ window.syncRoomInputTypingState = function(isFocused) {
       delete window.ui._roomChatDraftByRoom[window.ui.activeRoomId];
     }
   }
+  if (window.ui._kbClosingFromSend && !immediate) return;
   const hasText = !!(input && input.value.trim().length > 0);
   if (bar) {
     bar.classList.toggle('typing-active', !!isFocused || hasText);
-    bar.classList.toggle('kb-float', !!isFocused);
-    if (!isFocused) {
-      bar.style.removeProperty('--kb-offset');
-    }
   }
-  if (overlay) {
-    if (isFocused) {
-      if (!overlay.dataset.baseHeight) {
-        const h = Math.max(window.innerHeight || 0, overlay.getBoundingClientRect().height || 0);
-        if (h > 300) {
-          overlay.dataset.baseHeight = String(Math.round(h));
-          overlay.style.height = `${Math.round(h)}px`;
-        }
+  if (!isFocused && !immediate) {
+    if (window._lobiKbBlurTimer) clearTimeout(window._lobiKbBlurTimer);
+    window._lobiKbBlurTimer = setTimeout(() => {
+      window._lobiKbBlurTimer = null;
+      const stillFocused = document.activeElement && document.activeElement.id === 'room-chat-input';
+      if (stillFocused) return;
+      window._lobiApplyRoomKbState(false);
+    }, 60);
+    return;
+  }
+  if (window._lobiKbBlurTimer) {
+    clearTimeout(window._lobiKbBlurTimer);
+    window._lobiKbBlurTimer = null;
+  }
+  window._lobiApplyRoomKbState(!!isFocused);
+};
+
+window._lobiApplyRoomKbState = function(isKbActive) {
+  const bar = document.getElementById('room-controls-bar');
+  const overlay = document.querySelector('.voice-room-overlay');
+  if (!bar || !overlay) return;
+  const vv = window.visualViewport;
+  const kbInset = vv ? Math.max(0, Math.round((window.innerHeight || 0) - vv.height - (vv.offsetTop || 0))) : 0;
+  const active = Boolean(isKbActive || kbInset > 80);
+
+  if (overlay._lastKbActive === active && overlay._lastKbInset === kbInset) return;
+  overlay._lastKbActive = active;
+  overlay._lastKbInset = kbInset;
+
+  if (active) {
+    if (!overlay.dataset.baseHeight) {
+      const h = Math.max(window.innerHeight || 0, overlay.getBoundingClientRect().height || 0);
+      if (h > 300) {
+        overlay.dataset.baseHeight = String(Math.round(h));
+        overlay.style.height = `${Math.round(h)}px`;
       }
-      overlay.classList.add('kb-open');
-      overlay.scrollTop = 0;
-      const chatScroll = document.getElementById('room-chat-scroll');
-      if (chatScroll) {
-        requestAnimationFrame(() => {
-          overlay.scrollTop = 0;
-          if (document.documentElement) document.documentElement.scrollTop = 0;
-          if (document.body) document.body.scrollTop = 0;
-          chatScroll.scrollTop = chatScroll.scrollHeight;
-        });
-      }
-    } else {
-      overlay.classList.remove('kb-open');
+    }
+    overlay.classList.add('kb-open');
+    bar.classList.add('kb-float');
+    bar.style.setProperty('--kb-offset', `${kbInset}px`);
+    if (overlay.scrollTop !== 0) overlay.scrollTop = 0;
+  } else {
+    bar.classList.remove('kb-float');
+    bar.style.removeProperty('--kb-offset');
+    overlay.classList.remove('kb-open');
+    if (overlay.dataset.baseHeight) {
       overlay.style.removeProperty('height');
       delete overlay.dataset.baseHeight;
     }
   }
-  if (typeof window._lobiSyncRoomKbOffset === 'function') {
-    window._lobiSyncRoomKbOffset();
-  }
 };
 
 window._lobiSyncRoomKbOffset = function() {
-  const bar = document.getElementById('room-controls-bar');
-  const overlay = document.querySelector('.voice-room-overlay');
-  if (!bar || !overlay || !window.visualViewport) return;
-  const inputFocused = document.activeElement && document.activeElement.id === 'room-chat-input';
-  const vv = window.visualViewport;
-  const kbInset = Math.max(0, Math.round((window.innerHeight || 0) - vv.height - (vv.offsetTop || 0)));
-  const isKbActive = inputFocused || kbInset > 80;
-  bar.classList.toggle('kb-float', isKbActive);
-  overlay.classList.toggle('kb-open', isKbActive);
-  if (isKbActive) {
-    bar.style.setProperty('--kb-offset', `${kbInset}px`);
-    overlay.scrollTop = 0;
-  } else {
-    bar.style.removeProperty('--kb-offset');
-    overlay.style.removeProperty('height');
-    delete overlay.dataset.baseHeight;
-  }
+  if (window._lobiKbRaf) return;
+  window._lobiKbRaf = requestAnimationFrame(() => {
+    window._lobiKbRaf = null;
+    const inputFocused = document.activeElement && document.activeElement.id === 'room-chat-input';
+    window._lobiApplyRoomKbState(inputFocused);
+  });
 };
 
 if (typeof window !== 'undefined' && window.visualViewport && !window._lobiVvBound) {
