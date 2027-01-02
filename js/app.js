@@ -1002,26 +1002,30 @@ window.syncRoomInputTypingState = function(isFocused, immediate = false) {
   window._lobiApplyRoomKbState(!!isFocused);
 };
 
+window._lobiOnNativeKbHeight = function(kbCssPx) {
+  window._lobiUsingNativeKb = true;
+  window._lobiNativeKbPx = Math.max(0, Math.round(Number(kbCssPx) || 0));
+  window._lobiApplyRoomKbState(window._lobiNativeKbPx > 0);
+};
+
 window._lobiApplyRoomKbState = function(isKbActive) {
   const bar = document.getElementById('room-controls-bar');
   const overlay = document.querySelector('.voice-room-overlay');
   if (!bar || !overlay) return;
-  const vv = window.visualViewport;
-  const kbInset = vv ? Math.max(0, Math.round((window.innerHeight || 0) - vv.height - (vv.offsetTop || 0))) : 0;
-  const active = Boolean(isKbActive || kbInset > 80);
+  let kbInset = 0;
+  if (window._lobiUsingNativeKb) {
+    kbInset = Math.max(0, Number(window._lobiNativeKbPx) || 0);
+  } else if (window.visualViewport) {
+    const vv = window.visualViewport;
+    kbInset = Math.max(0, Math.round((window.innerHeight || 0) - vv.height - (vv.offsetTop || 0)));
+  }
+  const active = Boolean(kbInset > 40 || (isKbActive && !window._lobiUsingNativeKb));
 
   if (overlay._lastKbActive === active && overlay._lastKbInset === kbInset) return;
   overlay._lastKbActive = active;
   overlay._lastKbInset = kbInset;
 
   if (active) {
-    if (!overlay.dataset.baseHeight) {
-      const h = Math.max(window.innerHeight || 0, overlay.getBoundingClientRect().height || 0);
-      if (h > 300) {
-        overlay.dataset.baseHeight = String(Math.round(h));
-        overlay.style.height = `${Math.round(h)}px`;
-      }
-    }
     overlay.classList.add('kb-open');
     bar.classList.add('kb-float');
     bar.style.setProperty('--kb-offset', `${kbInset}px`);
@@ -1030,10 +1034,6 @@ window._lobiApplyRoomKbState = function(isKbActive) {
     bar.classList.remove('kb-float');
     bar.style.removeProperty('--kb-offset');
     overlay.classList.remove('kb-open');
-    if (overlay.dataset.baseHeight) {
-      overlay.style.removeProperty('height');
-      delete overlay.dataset.baseHeight;
-    }
   }
 };
 

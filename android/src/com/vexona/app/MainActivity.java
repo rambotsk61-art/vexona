@@ -44,25 +44,35 @@ public class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#101630"));
 
-        // Handle Android 15+ edge-to-edge: keep WebView clear of status bar, camera cutout, nav bar & keyboard
+        // Handle Android 15+ edge-to-edge: pad ONLY for system bars & cutout (NEVER push WebView/background for keyboard!)
+        // Report exact keyboard (IME) height to JS so ONLY the message bar lifts above the keyboard.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     Insets bars = insets.getInsets(
                             WindowInsets.Type.systemBars()
                                     | WindowInsets.Type.displayCutout()
-                                    | WindowInsets.Type.ime()
                     );
+                    Insets ime = insets.getInsets(WindowInsets.Type.ime());
                     v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                    int kbPx = Math.max(0, ime.bottom - bars.bottom);
+                    float density = getResources().getDisplayMetrics().density;
+                    int kbCssPx = density > 0 ? Math.round(kbPx / density) : kbPx;
+                    if (webView != null) {
+                        webView.post(() -> webView.evaluateJavascript(
+                                "window._lobiOnNativeKbHeight && window._lobiOnNativeKbHeight(" + kbCssPx + ");",
+                                null
+                        ));
+                    }
                     return WindowInsets.CONSUMED;
                 } else {
                     v.setPadding(
                             insets.getSystemWindowInsetLeft(),
                             insets.getSystemWindowInsetTop(),
                             insets.getSystemWindowInsetRight(),
-                            insets.getSystemWindowInsetBottom()
+                            0
                     );
-                    return insets.consumeSystemWindowInsets();
+                    return insets;
                 }
             } catch (Throwable ignored) {
                 return insets;
