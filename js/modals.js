@@ -496,6 +496,30 @@ window.renderActiveModal = function(modal) {
           </div>`;
         }).join('')}
       </div>
+      ${(() => {
+        const seatedIds = new Set((room.seats || []).filter(Boolean).map(s => s.userId));
+        const uniqueAud = [...new Set((room.audienceIds || []).filter(uid => uid && !seatedIds.has(uid)))];
+        return `
+        <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">👀 İzleyiciler (${uniqueAud.length})</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${uniqueAud.length ? uniqueAud.map(uid => {
+            const u = window.getUser(uid);
+            if (!u) return '';
+            const isTM = textMuted.includes(u.id);
+            return `<div class="list-card" style="flex-direction:column;align-items:stretch;gap:7px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div class="list-card-left">${window.renderUserAvatar(u, 30, false)}<div class="list-card-title" style="font-size:12.5px;">${window.esc(u.name)}</div></div>
+                <span style="font-size:10.5px;color:var(--text-muted);">İzleyici</span>
+              </div>
+              ${u.id !== window.state.currentUserId ? `
+                <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                  <button class="btn-secondary" style="padding:4px 7px;font-size:10.5px;${isTM ? 'border-color:#fb7185;color:#fecdd3;' : ''}" onclick="window.ownerModAction('${room.id}','${u.id}','text_toggle')">${isTM ? '💬 Yazmasını Aç' : '🚫 Yazmasını Engelle'}</button>
+                  <button class="btn-danger" style="padding:4px 7px;font-size:10.5px;" onclick="window.ownerModAction('${room.id}','${u.id}','kick')">🚪 Odadan At</button>
+                </div>` : ''}
+            </div>`;
+          }).join('') : `<div class="list-card" style="font-size:11.5px;color:var(--text-muted);justify-content:center;padding:10px;">Şu an izleyici bulunmuyor.</div>`}
+        </div>`;
+      })()}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Oda Arka Planı</div>
         ${room.customBg ? `<button type="button" class="btn-secondary" style="padding:3px 8px;font-size:10px;" onclick="window.resetRoomBackground('${room.id}')">Varsayılan</button>` : ''}
